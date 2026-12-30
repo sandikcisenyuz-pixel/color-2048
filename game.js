@@ -7,6 +7,7 @@
 (() => {
   const WORLDS = window.KRAL_WORLDS;
   const LEVELS = window.KRAL_LEVELS;
+  const ICONS = window.KRAL_ICONS;
 
   const SIZE = 4;
   const MIN_CLEAR = 2;
@@ -34,6 +35,7 @@
   let canvas = document.getElementById('glCanvas');
 
   const mapBtn = document.getElementById('mapBtn');
+  const crestCrownSlot = document.getElementById('crestCrownSlot');
   const levelBadgeEl = document.getElementById('levelBadge');
   const worldNameEl = document.getElementById('worldNameEl');
   const soundBtn = document.getElementById('soundBtn');
@@ -42,17 +44,19 @@
 
   const objectivesBarEl = document.getElementById('objectivesBar');
   const rescueBarWrap = document.getElementById('rescueBarWrap');
+  const rescueEmblemEl = document.getElementById('rescueEmblem');
   const rescueLabelEl = document.getElementById('rescueLabel');
   const rescueFillEl = document.getElementById('rescueFill');
 
   const nextQueueEl = document.getElementById('nextQueueEl');
   const clearMeterEl = document.getElementById('clearMeterEl');
-  const kingPowerTagEl = document.getElementById('kingPowerTag');
+  const scepterOrbBtn = document.getElementById('scepterOrbBtn');
+  const kingReadyRibbonEl = document.getElementById('kingReadyRibbon');
 
   const overlayEl = document.getElementById('overlay');
+  const overlayRibbonEl = document.getElementById('overlayRibbon');
   const overlayBadgeEl = document.getElementById('overlayBadge');
   const overlayStarsEl = document.getElementById('overlayStars');
-  const overlayTitleEl = document.getElementById('overlayTitle');
   const overlaySubtitleEl = document.getElementById('overlaySubtitle');
   const overlayPrimaryBtn = document.getElementById('overlayPrimaryBtn');
   const overlaySecondaryBtn = document.getElementById('overlaySecondaryBtn');
@@ -72,6 +76,8 @@
 
   // Map Modal DOM
   const mapModalEl = document.getElementById('mapModal');
+  const atlasCrownIconEl = document.getElementById('atlasCrownIcon');
+  const atlasStarIconEl = document.getElementById('atlasStarIcon');
   const mapCloseBtn = document.getElementById('mapCloseBtn');
   const mapContentEl = document.getElementById('mapContent');
   const mapStarsTotalEl = document.getElementById('mapStarsTotal');
@@ -324,18 +330,18 @@
     } catch (_) {}
   }
 
-  // ---- Royal 3D King Companion Controller ----
+  // ---- Royal 3D King Companion Controller (Zero System Emojis!) ----
   const KING_LINES = {
     clear2:   ['Harika hamle!', 'Aynen devam!', 'Tertemiz!', 'Güzel yakaladın!'],
     clear3:   ['Üçlü patlama! Bravo!', 'Krallara layık!', 'Muhteşem!'],
     clear4:   ['DÖRTLÜ! Güneş Bombası!', 'Şahane 4’lü!', 'Bomba hazır!'],
     combo:    ['ZİNCİRLEME KOMBO!', 'Yıldırım gibi!', 'Efsane hamle!'],
-    bomb:     ['BÜYÜK PATLAMA! 💥', 'Güneş Bombası uçurdu!'],
-    beam:     ['Yıldırım Işını temizledi! ⚡', 'Boydan boya tertemiz!'],
-    joker:    ['Gökkuşağı Mucizesi! 🌈', 'Mücevher yağmuru!'],
-    chest:    ['Hazine açıldı! Joker geldi! 🎁', 'Kraliyet ganimeti!'],
-    scepter:  ['Altın Asam konuştu! 👑', 'Kraliyet yardımı tamam!'],
-    ready:    ['Altın Asam hazır! Dokun bana! ✨', 'Gücüm doldu! Bana tıkla! 👑'],
+    bomb:     ['BÜYÜK PATLAMA!', 'Güneş Bombası uçurdu!'],
+    beam:     ['Yıldırım Işını temizledi!', 'Boydan boya tertemiz!'],
+    joker:    ['Gökkuşağı Mucizesi!', 'Mücevher yağmuru!'],
+    chest:    ['Hazine açıldı! Joker geldi!', 'Kraliyet ganimeti!'],
+    scepter:  ['Altın Asam konuştu!', 'Kraliyet yardımı tamam!'],
+    ready:    ['Altın Asam hazır! Bana dokun!', 'Gücüm doldu! Asayı kullan!'],
     panic:    ['Çabuk! Tehlike yaklaşıyor!', 'Eyvah, acele et!', 'Hızlı bir kombo lazım!'],
     blocked:  ['O yönde yol kapalı!', 'Başka yön dene!'],
     poke:     ['Ben buradayım, devam!', 'Taç bizde kalacak!', 'Bir bomba daha patlatalım!']
@@ -494,54 +500,47 @@
     }
   }
 
-  // ---- HUD Rendering (Objectives, Rescue Bar, Next Queue, King Scepter Meter) ----
+  // ---- HUD Rendering (Handcrafted Royal Match Plaques & Vector Icons!) ----
   function renderObjectives() {
-    objectivesBarEl.innerHTML = '';
+    objectivesBarEl.innerHTML = '<span class="well-label">HEDEF</span>';
     levelDef.objectives.forEach((obj, idx) => {
       const cur = Math.min(obj.count, objProgress[idx] || 0);
       const rem = Math.max(0, obj.count - cur);
       const done = rem === 0;
-      const pct = Math.min(100, Math.round((cur / Math.max(1, obj.count)) * 100));
 
-      const card = document.createElement('div');
-      card.className = `obj-chip ${done ? 'obj-done' : ''}`;
+      const token = document.createElement('div');
+      token.className = `obj-token ${done ? 'obj-done' : ''}`;
 
-      const icon = document.createElement('span');
-      icon.className = 'obj-icon';
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'obj-token-icon';
       if (obj.type === 'color') {
-        icon.classList.add('obj-icon-gem');
-        icon.style.background = getColorDef(obj.color).css;
+        const gem = document.createElement('span');
+        gem.className = 'obj-gem-cube';
+        gem.style.background = getColorDef(obj.color).css;
+        iconWrap.appendChild(gem);
       } else if (obj.type === 'shell') {
-        icon.classList.add('obj-icon-shell');
-        icon.textContent = worldDef.shellType === 'ice' ? '❄️' : worldDef.shellType === 'magma' ? '🌋' : worldDef.shellType === 'coral' ? '🪸' : worldDef.shellType === 'cloud' ? '☁️' : '🪨';
+        iconWrap.innerHTML = ICONS.shell(worldDef.shellType, 28);
       } else if (obj.type === 'chest') {
-        icon.textContent = '🎁';
+        iconWrap.innerHTML = ICONS.chest(28);
       } else if (obj.type === 'booster') {
-        icon.textContent = '💥';
+        iconWrap.innerHTML = ICONS.booster(28);
       } else {
-        icon.textContent = '💎';
+        iconWrap.innerHTML = ICONS.anyGem(28);
       }
+      token.appendChild(iconWrap);
 
-      const meta = document.createElement('div');
-      meta.className = 'obj-meta';
-
-      const topRow = document.createElement('div');
-      topRow.className = 'obj-status';
-      topRow.textContent = done ? '✓' : `${rem}`;
-
-      const bar = document.createElement('div');
-      bar.className = 'obj-bar';
-      const fill = document.createElement('span');
-      fill.className = 'obj-bar-fill';
-      fill.style.width = `${pct}%`;
-      if (obj.type === 'color') fill.style.background = getColorDef(obj.color).css;
-      bar.appendChild(fill);
-
-      meta.appendChild(topRow);
-      meta.appendChild(bar);
-      card.appendChild(icon);
-      card.appendChild(meta);
-      objectivesBarEl.appendChild(card);
+      if (done) {
+        const chk = document.createElement('span');
+        chk.className = 'obj-check-wrap';
+        chk.innerHTML = ICONS.checkBadge(20);
+        token.appendChild(chk);
+      } else {
+        const badge = document.createElement('span');
+        badge.className = 'obj-count-badge txt-outline';
+        badge.textContent = `${rem}`;
+        token.appendChild(badge);
+      }
+      objectivesBarEl.appendChild(token);
     });
   }
 
@@ -552,7 +551,8 @@
     }
     rescueBarWrap.classList.remove('hidden');
     const ratio = Math.max(0, Math.min(1, rescueDanger / levelDef.rescue.maxDanger));
-    rescueLabelEl.textContent = `🚨 ${worldDef.hazardName}`;
+    rescueEmblemEl.innerHTML = ICONS.hazard(worldDef.key, 22);
+    rescueLabelEl.textContent = worldDef.hazardName;
     rescueFillEl.style.width = `${Math.round(ratio * 100)}%`;
     rescueFillEl.style.background = worldDef.hazardColor;
     rescueBarWrap.classList.toggle('rescue-critical', ratio >= 0.62);
@@ -573,31 +573,30 @@
     clearMeterEl.innerHTML = '';
     for (let i = 0; i < KING_CHARGE_MAX; i++) {
       const pip = document.createElement('span');
-      pip.className = `meter-pip flex-1 h-2.5 rounded-full ${flash ? 'meter-flash' : ''}`;
+      pip.className = `meter-pip ${flash ? 'meter-flash' : ''}`;
       if (kingReady || i < kingCharge) {
         const cId = kingChargeColors[i] || ((i % 5) + 1);
         pip.style.background = kingReady
-          ? 'linear-gradient(135deg, #FEF08A, #F59E0B)'
+          ? 'linear-gradient(180deg, #FFF59D, #F59E0B)'
           : getColorDef(cId).css;
         pip.style.boxShadow = kingReady
-          ? '0 0 8px rgba(250,204,21,0.85), inset 0 1px 1px rgba(255,255,255,0.6)'
-          : 'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 0 0 1px rgba(0,0,0,0.16)';
+          ? '0 0 8px rgba(250,204,21,0.9)'
+          : 'inset 0 1px 1px rgba(255,255,255,0.45)';
         pip.style.opacity = '1';
       } else {
-        pip.style.background = 'rgba(255, 232, 185, 0.22)';
-        pip.style.opacity = '0.65';
+        pip.style.background = 'rgba(255, 226, 170, 0.14)';
+        pip.style.opacity = '0.7';
       }
       clearMeterEl.appendChild(pip);
     }
-    kingPowerTagEl.classList.toggle('hidden', !kingReady);
+    scepterOrbBtn.classList.toggle('ready', kingReady);
+    kingReadyRibbonEl.classList.toggle('hidden', !kingReady);
     kingPanelEl.classList.toggle('king-power-ready', kingReady);
   }
 
   function updateSoundButton() {
-    soundBtn.innerHTML = progress.sound
-      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>'
-      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
-    soundBtn.style.opacity = progress.sound ? '1' : '0.62';
+    soundBtn.innerHTML = ICONS.sound(progress.sound, 18);
+    soundBtn.style.opacity = progress.sound ? '1' : '0.72';
   }
 
   function updateUndoButton() {
@@ -636,7 +635,7 @@
     renderKingMeter(justReady);
     if (justReady) {
       playFanfare(true);
-      showToast('👑 Kralın Altın Asası Hazır!');
+      showToast('ALTIN ASA HAZIR!');
       triggerKingReaction('cheer', 'ready', 2200, 8);
     }
     return justReady;
@@ -815,13 +814,13 @@
       addKingCharge(1, 2);
       playFanfare(true);
       triggerShake(0.18);
-      showToast('🎁 Hazine Açıldı! 🌈 Joker!');
+      showToast('HAZİNE AÇILDI! JOKER!');
       triggerKingReaction('ecstatic', 'chest', 1800, 10);
       const jokerTile = { id: nextTileId++, kind: 'joker', color: 0, shell: 0, row: r, col: c };
       grid[r][c] = jokerTile;
       spawnHopAnim(jokerTile, r, c, 40);
     } else {
-      showToast('🎁 Sandık Çatladı!');
+      showToast('SANDIK ÇATLADI!');
       spawnHopAnim(t, r, c, 0);
     }
     return true;
@@ -925,7 +924,7 @@
         playBoomSound(true);
         triggerShake(0.32);
         spawnShatterFX(r, c, [1.0, 0.80, 0.22], 20, 3.6);
-        showToast('☀️ MEGA GÜNEŞ PATLAMASI!');
+        showToast('MEGA GÜNEŞ PATLAMASI!');
         triggerKingReaction('ecstatic', 'bomb', 1700, 12);
         for (let rr = r - 2; rr <= r + 2; rr++) {
           for (let cc = c - 2; cc <= c + 2; cc++) blastCell(rr, cc, nextChains, impact);
@@ -936,7 +935,7 @@
         spawnBeamFX(r, c, 'h');
         spawnBeamFX(r, c, 'v');
         spawnShatterFX(r, c, [0.45, 0.92, 1.0], 16, 2.8);
-        showToast('⚡ ÇAPRAZ SÜPER IŞIN!');
+        showToast('ÇAPRAZ SÜPER IŞIN!');
         triggerKingReaction('ecstatic', 'beam', 1600, 10);
         for (let i = 0; i < SIZE; i++) {
           blastCell(r, i, nextChains, impact);
@@ -947,7 +946,7 @@
         triggerShake(0.24);
         spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
         if (stepIndex === 0) {
-          showToast('☀️ Güneş Bombası!');
+          showToast('GÜNEŞ BOMBASI!');
           triggerKingReaction('cheer', 'bomb', 1450, 7);
         }
         for (let dr = -1; dr <= 1; dr++) {
@@ -958,7 +957,7 @@
         triggerShake(0.18);
         spawnBeamFX(r, c, 'h');
         if (stepIndex === 0) {
-          showToast('⚡ Yatay Yıldırım!');
+          showToast('YATAY YILDIRIM!');
           triggerKingReaction('cheer', 'beam', 1400, 6);
         }
         for (let cc = 0; cc < SIZE; cc++) blastCell(r, cc, nextChains, impact);
@@ -967,7 +966,7 @@
         triggerShake(0.18);
         spawnBeamFX(r, c, 'v');
         if (stepIndex === 0) {
-          showToast('⚡ Dikey Yıldırım!');
+          showToast('DİKEY YILDIRIM!');
           triggerKingReaction('cheer', 'beam', 1400, 6);
         }
         for (let rr = 0; rr < SIZE; rr++) blastCell(rr, c, nextChains, impact);
@@ -977,7 +976,7 @@
         playFanfare(true);
         triggerShake(0.22);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
-        showToast('🌈 Gökkuşağı Patlaması!');
+        showToast('GÖKKUŞAĞI PATLAMASI!');
         triggerKingReaction('ecstatic', 'joker', 1650, 10);
         const clearedPos = [];
         for (let rr = 0; rr < SIZE; rr++) {
@@ -1030,7 +1029,7 @@
     playFanfare(true);
     triggerShake(0.24);
     triggerKingReaction('ecstatic', 'scepter', 1800, 14);
-    showToast('👑 Kralın Altın Asası!');
+    showToast('KRALIN ALTIN ASASI!');
 
     // 1) Crack up to 2 chests or crusted shells
     let cracked = 0;
@@ -1509,14 +1508,14 @@
           playClearChord(totalClearedGems, groupCount);
           if (largestGroup >= 4) {
             triggerShake(0.16);
-            showToast('☀️ 4’lü! Güneş Bombası!');
+            showToast('DÖRTLÜ! GÜNEŞ BOMBASI!');
             triggerKingReaction('ecstatic', 'clear4', 1550, 9);
           } else if (groupCount >= 2 || totalClearedGems >= 5) {
             triggerShake(0.14);
-            showToast(totalClearedGems >= 6 ? '🌈 MEGA KOMBO! Joker!' : '⚡ Çifte Kombo! Yıldırım!');
+            showToast(totalClearedGems >= 6 ? 'MEGA KOMBO! JOKER!' : 'ÇİFTE KOMBO! YILDIRIM!');
             triggerKingReaction('ecstatic', 'combo', 1500, 8);
           } else if (largestGroup === 3) {
-            showToast('✨ Üçlü Patlama!');
+            showToast('ÜÇLÜ PATLAMA!');
             triggerKingReaction('cheer', 'clear3', 1200, 5);
           } else {
             triggerKingReaction('cheer', 'clear2', 950, 3);
@@ -1583,7 +1582,7 @@
     return true;
   }
 
-  // ---- Level Victory & Loss Overlays ----
+  // ---- Level Victory & Loss Royal Parchment Dialogs ----
   function handleLevelWin() {
     if (levelStatus !== 'playing') return;
     levelStatus = 'won';
@@ -1600,35 +1599,37 @@
     playFanfare(true);
     spawnKingFx(14);
     syncKingBoardMood(false);
-    setKingBubble(levelDef.rescue ? 'Beni kurtardın!! Yaşasın!! 👑' : 'Harika zafer! Sıradaki bölüme geçelim!');
+    setKingBubble(levelDef.rescue ? 'Beni kurtardın! Yaşasın!' : 'Harika zafer! Sıradaki bölüme geçelim!');
 
     const isWorldFinale = levelDef.id % 10 === 0 && levelDef.id < LEVELS.length;
     const isGrandFinale = levelDef.id === LEVELS.length;
 
-    overlayBadgeEl.style.background = `linear-gradient(135deg, #FEF08A, ${worldDef.accent})`;
-    overlayBadgeEl.textContent = isGrandFinale ? '🏆' : levelDef.rescue ? '👑' : '✨';
-    overlayStarsEl.innerHTML = [1, 2, 3].map((n) => `<span class="ov-star ${n <= stars ? 'lit' : ''}">★</span>`).join('');
+    overlayRibbonEl.className = 'dialog-ribbon ribbon-win txt-outline';
+    overlayBadgeEl.innerHTML = isGrandFinale ? ICONS.trophy(42) : ICONS.crown(42);
+    overlayStarsEl.innerHTML = [1, 2, 3]
+      .map((n) => `<span class="overlay-star-slot">${ICONS.star(n <= stars, 36)}</span>`)
+      .join('');
     overlayStarsEl.classList.remove('hidden');
 
     if (isGrandFinale) {
-      overlayTitleEl.textContent = '50/50 KRALLIK ŞAMPİYONU!';
-      overlaySubtitleEl.textContent = 'Tüm 5 krallığı fethettin ve Kralı kurtardın!';
+      overlayRibbonEl.textContent = 'KRALLIK ŞAMPİYONU!';
+      overlaySubtitleEl.textContent = 'Tüm 50 bölümü ve 5 krallığı fethettin!';
     } else if (isWorldFinale) {
       const nextW = getWorld(levelDef.world + 1);
-      overlayTitleEl.textContent = `${worldDef.shortName} Tamamlandı!`;
-      overlaySubtitleEl.textContent = `Yeni 3D Dünya Açıldı: ${nextW.name}`;
+      overlayRibbonEl.textContent = `${worldDef.shortName} Tamam!`;
+      overlaySubtitleEl.textContent = `Yeni Dünya Açıldı: ${nextW.name}`;
     } else {
-      overlayTitleEl.textContent = levelDef.rescue ? 'Kral Kurtuldu!' : `Bölüm ${levelDef.id} Geçildi!`;
-      overlaySubtitleEl.textContent = `${levelDef.name} · ${movesUsed} hamle`;
+      overlayRibbonEl.textContent = levelDef.rescue ? 'KRAL KURTULDU!' : `BÖLÜM ${levelDef.id} GEÇİLDİ!`;
+      overlaySubtitleEl.textContent = `${levelDef.name} (${movesUsed} hamle)`;
     }
 
-    overlaySecondaryBtn.textContent = 'Tekrar';
+    overlaySecondaryBtn.textContent = 'TEKRAR';
     overlaySecondaryBtn.onclick = () => loadLevel(levelDef.id);
     if (levelDef.id < LEVELS.length) {
-      overlayPrimaryBtn.textContent = isWorldFinale ? 'Yeni Dünyaya Geç →' : `Bölüm ${levelDef.id + 1} →`;
+      overlayPrimaryBtn.textContent = isWorldFinale ? 'YENİ DÜNYA' : `BÖLÜM ${levelDef.id + 1}`;
       overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id + 1);
     } else {
-      overlayPrimaryBtn.textContent = '50 Bölüm Haritası';
+      overlayPrimaryBtn.textContent = 'HARİTA';
       overlayPrimaryBtn.onclick = () => { overlayEl.classList.add('hidden'); openMapModal(); };
     }
 
@@ -1643,17 +1644,17 @@
     syncKingBoardMood(false);
     setKingBubble(reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` : 'Tahta kilitlendi! Bir hamle geri alabiliriz.');
 
-    overlayBadgeEl.style.background = 'linear-gradient(135deg, #F87171, #B91C1C)';
-    overlayBadgeEl.textContent = reason === 'rescue' ? '🚨' : '🧱';
+    overlayRibbonEl.className = 'dialog-ribbon ribbon-loss txt-outline';
+    overlayRibbonEl.textContent = reason === 'rescue' ? 'KRAL KURTARILAMADI' : 'HAMLE KALMADI';
+    overlayBadgeEl.innerHTML = reason === 'rescue' ? ICONS.hazard(worldDef.key, 42) : ICONS.shell(worldDef.shellType, 42);
     overlayStarsEl.classList.add('hidden');
-    overlayTitleEl.textContent = reason === 'rescue' ? 'Kral Kurtarılamadı!' : 'Hamle Kalmadı';
     overlaySubtitleEl.textContent = reason === 'rescue'
       ? `${worldDef.hazardName} doldu — hızlı kombolarla geri it!`
       : 'Geri alıp farklı bir yön deneyebilirsin.';
 
-    overlaySecondaryBtn.textContent = 'Geri Al';
+    overlaySecondaryBtn.textContent = 'GERİ AL';
     overlaySecondaryBtn.onclick = () => undoMove();
-    overlayPrimaryBtn.textContent = 'Tekrar Dene';
+    overlayPrimaryBtn.textContent = 'TEKRAR DENE';
     overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id);
     overlayEl.classList.remove('hidden');
     updateUndoButton();
@@ -1698,7 +1699,7 @@
     });
 
     refillNextQueue();
-    levelBadgeEl.textContent = `Bölüm ${levelDef.id}/50`;
+    levelBadgeEl.textContent = `Bölüm ${levelDef.id}`;
     renderObjectives();
     renderRescueBar();
     renderKingMeter(false);
@@ -1707,32 +1708,32 @@
     setKingBubble(levelDef.tip);
 
     if (levelDef.rescue) {
-      showToast(`🚨 KRALI KURTAR: ${worldDef.hazardName}!`);
+      showToast(`KRALI KURTAR: ${worldDef.hazardName.toUpperCase()}!`);
       triggerKingReaction('panic', levelDef.tip, 1600, 0);
     }
 
     ensureLoop();
   }
 
-  // ---- 50-Level Kingdom Map Modal ----
+  // ---- 50-Level Royal Parchment Atlas Modal ----
   function openMapModal() {
     let totalStars = 0;
     Object.values(progress.stars).forEach((s) => { totalStars += s; });
-    mapStarsTotalEl.textContent = `★ ${totalStars} / 150`;
-    exploreToggleBtn.textContent = progress.exploreAll ? '🔓 Keşif Modu: Açık' : '🔒 Keşif Modu: Kapalı';
+    mapStarsTotalEl.textContent = `${totalStars} / 150`;
+    exploreToggleBtn.innerHTML = `${ICONS.lock(progress.exploreAll, 15)}<span>${progress.exploreAll ? 'Keşif Modu: Açık' : 'Keşif Modu: Kapalı'}</span>`;
     exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);
 
     mapContentEl.innerHTML = '';
     WORLDS.forEach((w) => {
       const sec = document.createElement('div');
-      sec.className = 'world-section';
+      sec.className = 'world-card';
 
       const hdr = document.createElement('div');
-      hdr.className = 'world-header';
-      hdr.style.backgroundImage = `linear-gradient(90deg, rgba(16,11,8,0.82) 0%, rgba(16,11,8,0.35) 100%), url("${w.bg}")`;
+      hdr.className = 'world-banner';
+      hdr.style.backgroundImage = `linear-gradient(90deg, rgba(24,12,5,0.82) 0%, rgba(24,12,5,0.34) 100%), url("${w.bg}")`;
       hdr.innerHTML = `
-        <div class="world-hdr-title">${w.id}. ${w.name}</div>
-        <div class="world-hdr-range">Bölüm ${(w.id - 1) * 10 + 1}–${w.id * 10}</div>
+        <div class="world-banner-title txt-outline">${w.id}. ${w.name}</div>
+        <div class="world-banner-range">${(w.id - 1) * 10 + 1}–${w.id * 10}</div>
       `;
       sec.appendChild(hdr);
 
@@ -1748,9 +1749,13 @@
         btn.className = `level-node ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''} ${lv.rescue ? 'rescue-node' : ''}`;
         btn.disabled = !unlocked;
         btn.title = `${lv.id}. ${lv.name}`;
+        const crownHtml = lv.rescue ? ICONS.crown(14) : '';
+        const starsHtml = unlocked
+          ? [1, 2, 3].map((n) => ICONS.star(n <= stars, 12)).join('')
+          : ICONS.lock(false, 13);
         btn.innerHTML = `
-          <span class="lv-num">${lv.rescue ? '👑' : ''}${lv.id}</span>
-          <span class="lv-stars">${unlocked ? [1, 2, 3].map((n) => (n <= stars ? '★' : '☆')).join('') : '🔒'}</span>
+          <span class="lv-top ${unlocked ? 'txt-outline' : ''}">${crownHtml}<span>${lv.id}</span></span>
+          <span class="lv-stars">${starsHtml}</span>
         `;
         btn.addEventListener('click', () => {
           mapModalEl.classList.add('hidden');
@@ -2128,6 +2133,17 @@
     stageWrap.focus({ preventScroll: true });
   });
 
+  scepterOrbBtn.addEventListener('click', () => {
+    if (levelStatus !== 'playing') return;
+    if (kingReady) {
+      castKingScepter();
+    } else {
+      playBumpSound();
+      setKingBubble('Çubuk dolunca Altın Asam açılacak!');
+    }
+    stageWrap.focus({ preventScroll: true });
+  });
+
   window.addEventListener('resize', () => renderNow());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) ensureLoop();
@@ -2135,6 +2151,13 @@
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => renderNow()).observe(stageWrap);
   }
+
+  // ---- Boot Static Handcrafted UI Icons ----
+  crestCrownSlot.innerHTML = ICONS.crown(24);
+  scepterOrbBtn.innerHTML = ICONS.scepter(22);
+  atlasCrownIconEl.innerHTML = ICONS.crown(24);
+  atlasStarIconEl.innerHTML = ICONS.star(true, 17);
+  mapCloseBtn.innerHTML = ICONS.close(16);
 
   // ---- Boot ----
   loadProgress();

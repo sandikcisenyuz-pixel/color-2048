@@ -7,6 +7,9 @@
   <meta name="description" content="Kral Küp 3D — 50 Bölümlük 5 Krallık Seferi! 3D mücevher küpleri takla attır, güç küplerini patlat ve Kralı kurtar!" />
   <meta property="og:title" content="Kral Küp 3D — 50 Bölümlük Krallık Seferi" />
   <meta property="og:description" content="5 benzersiz 3D krallık, 50 bölüm, özel güç küpleri, Kralın Altın Asası ve Kralı Kurtar turları!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232B1A0D'/%3E%3Cpath d='M12 44L16 20L27 30L32 16L37 30L48 20L52 44Z' fill='%23F5B82E' stroke='%23FEF08A' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpolygon points='32,26 37,33 32,40 27,33' fill='%23DF353E'/%3E%3C/svg%3E" />
   <title>Kral Küp 3D — 50 Bölümlük Krallık Seferi</title>
   <link rel="stylesheet" href="styles.css" />
@@ -14,54 +17,60 @@
 <body>
   <div class="page-shell">
     <div id="worldScene" class="world-scene">
-      <!-- Dynamic Ambient World Particles (Desert Motes / Snow / Embers / Bubbles / Stardust) -->
+      <!-- Dynamic World Ambient Particles -->
       <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
 
-      <!-- Top Campaign Control Bar -->
-      <div class="scene-layer toolbar-wrap">
-        <button id="mapBtn" type="button" class="hud-btn map-trigger" title="50 Bölümlük Krallık Haritası">
-          <span>👑</span>
-          <span id="levelBadge">Bölüm 1/50</span>
-          <span>·</span>
-          <span id="worldNameEl" class="map-world-sub">Çöl Vahası</span>
-          <span>▾</span>
-        </button>
-
-        <div class="toolbar-actions">
-          <button id="soundBtn" type="button" class="hud-btn hud-btn-icon" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat"></button>
-
-          <button id="undoBtn" type="button" class="hud-btn" title="Son hamleyi geri al (Z)">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 7v6h6" />
-              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+      <!-- Sculpted Royal Wood & Gold Top HUD Plaque -->
+      <header class="scene-layer royal-top-hud">
+        <div class="hud-top-row">
+          <!-- Level Crest Map Button -->
+          <button id="mapBtn" type="button" class="level-crest-btn" title="50 Bölümlük Krallık Haritası">
+            <span id="crestCrownSlot" class="crest-crown-slot"></span>
+            <span class="crest-text-col">
+              <span id="levelBadge" class="crest-level-num txt-outline">Bölüm 1</span>
+              <span id="worldNameEl" class="crest-world-name">Çöl Vahası</span>
+            </span>
+            <svg class="crest-caret" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 6L8 10.5L12.5 6" stroke="#FFF2A6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>Geri</span>
           </button>
 
-          <button id="resetBtn" type="button" class="hud-btn-primary" title="Bölümü yeniden başlat">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-            <span>Tekrar</span>
-          </button>
+          <!-- Juicy Glossy Circular Action Controls -->
+          <div class="hud-actions-row">
+            <button id="soundBtn" type="button" class="royal-btn btn-blue btn-circle" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat"></button>
+
+            <button id="undoBtn" type="button" class="royal-btn btn-gold btn-circle" title="Son hamleyi geri al (Z)" aria-label="Geri al">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+            </button>
+
+            <button id="resetBtn" type="button" class="royal-btn btn-green btn-circle" title="Bölümü yeniden başlat" aria-label="Yeniden başlat">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
 
-      <!-- Level Visual Objectives Strip -->
-      <div id="objectivesBar" class="scene-layer objectives-strip" aria-label="Bölüm hedefleri"></div>
+        <!-- Carved Wooden Goal Tray (Royal Match Signature Objectives!) -->
+        <div id="objectivesBar" class="objectives-well" aria-label="Bölüm hedefleri"></div>
+      </header>
 
-      <!-- Save-the-King Crisis Danger Gauge (Shown on every 5th Rescue level!) -->
-      <div id="rescueBarWrap" class="scene-layer rescue-bar-wrap hidden" aria-label="Kralı Kurtar tehlike çubuğu">
-        <span id="rescueLabel" class="rescue-label">🚨 Kum Fırtınası</span>
+      <!-- Save-the-King Crisis Danger Plaque (Shown on every 5th Rescue Level) -->
+      <div id="rescueBarWrap" class="scene-layer rescue-plaque hidden" aria-label="Kralı Kurtar tehlike çubuğu">
+        <span id="rescueEmblem" class="rescue-emblem"></span>
+        <span id="rescueLabel" class="rescue-label txt-outline">Kum Fırtınası</span>
         <div class="rescue-track">
           <div id="rescueFill" class="rescue-fill"></div>
         </div>
       </div>
 
-      <!-- Main 3D Play Arena: 3D Board + Royal Companion Mascot -->
+      <!-- Main Play Arena: 3D Board + Royal Companion Mascot -->
       <div class="scene-layer arena-layout">
-        <!-- Royal Companion Mascot (Tap to unleash Golden Scepter when meter is full!) -->
+        <!-- Royal Companion Mascot -->
         <div id="kingPanel" class="king-panel">
           <div class="king-speech-wrap">
             <div id="kingBubble" class="king-bubble">Hadi başlayalım!</div>
@@ -78,70 +87,75 @@
               </div>
             </div>
             <div id="kingFxLayer" class="king-fx-layer"></div>
+            <span id="kingReadyRibbon" class="king-ready-ribbon txt-outline hidden">ASAYI KULLAN!</span>
           </button>
 
-          <div class="king-name-tag">Kral</div>
+          <div class="king-name-plate txt-outline">Kral</div>
         </div>
 
         <!-- 3D Game Board Column -->
         <div class="board-col">
-          <!-- Next-Drop Preview + King Golden Scepter Charge Meter -->
-          <div class="hud-pill-bar">
-            <div class="next-group">
-              <span style="opacity:0.86">Sıradaki</span>
-              <div id="nextQueueEl" style="display:flex;align-items:center;gap:4px"></div>
+          <!-- Carved Next-Cube Pedestal + Ornate Golden Scepter Charge Tube -->
+          <div class="scepter-tray">
+            <div class="next-pedestal">
+              <span class="next-caption">Sıradaki</span>
+              <div id="nextQueueEl" class="next-socket"></div>
             </div>
 
-            <div class="meter-group">
-              <span id="kingPowerTag" class="king-power-tag hidden">👑 ASA HAZIR</span>
-              <div id="clearMeterEl" class="clear-meter" aria-label="Kralın Altın Asası doluluk çubuğu"></div>
+            <div class="scepter-gauge-wrap">
+              <div id="clearMeterEl" class="scepter-tube" aria-label="Kralın Altın Asası doluluk çubuğu"></div>
+              <button id="scepterOrbBtn" type="button" class="scepter-orb" title="Kralın Altın Asası" aria-label="Kralın Altın Asası"></button>
             </div>
           </div>
 
-          <!-- 3D WebGL + Seamless Canvas 2D Fallback Stage -->
+          <!-- 3D WebGL + Seamless Canvas 2D Fallback Stage (100% Untouched 3D!) -->
           <div id="stageWrap" tabindex="0" role="application" aria-label="3D Renk Patlatma oyun alanı" class="stage-wrap">
             <canvas id="glCanvas" class="stage-canvas"></canvas>
 
-            <!-- Level Victory / Rescue / Game Over Overlay -->
+            <!-- Royal Parchment Victory / Rescue / Game Over Dialog -->
             <div id="overlay" class="stage-overlay hidden">
-              <div id="overlayBadge" class="overlay-badge">✨</div>
-              <div id="overlayStars" class="overlay-stars"></div>
-              <div id="overlayTitle" class="overlay-title"></div>
-              <div id="overlaySubtitle" class="overlay-sub"></div>
-              <div class="overlay-actions">
-                <button id="overlaySecondaryBtn" type="button" class="hud-btn"></button>
-                <button id="overlayPrimaryBtn" type="button" class="hud-btn-primary"></button>
+              <div class="royal-dialog">
+                <div id="overlayRibbon" class="dialog-ribbon txt-outline">Bölüm Geçildi!</div>
+                <div id="overlayBadge" class="overlay-emblem"></div>
+                <div id="overlayStars" class="overlay-stars"></div>
+                <div id="overlaySubtitle" class="overlay-sub"></div>
+                <div class="overlay-actions">
+                  <button id="overlaySecondaryBtn" type="button" class="royal-btn btn-blue txt-outline"></button>
+                  <button id="overlayPrimaryBtn" type="button" class="royal-btn btn-green txt-outline"></button>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <!-- Minimal Footer Hint -->
-      <div class="scene-layer footer-text">
-        Kaydırarak takla attır · Güç küpüne dokunup patlat · Çubuk dolunca Krala dokun
-      </div>
     </div>
   </div>
 
-  <!-- 50-Level Kingdom Map Modal -->
+  <!-- 50-Level Royal Parchment Atlas Modal -->
   <div id="mapModal" class="map-modal hidden" role="dialog" aria-modal="true" aria-label="50 Bölümlük Krallık Haritası">
-    <div class="map-dialog">
-      <div class="map-header">
-        <div class="map-title">👑 50 Bölümlük Krallık Haritası</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span id="mapStarsTotal" class="map-stars-pill">★ 0 / 150</span>
-          <button id="mapCloseBtn" type="button" class="hud-btn hud-btn-icon" aria-label="Haritayı kapat">✕</button>
+    <div class="atlas-dialog">
+      <div class="atlas-header">
+        <div class="atlas-title-group">
+          <span id="atlasCrownIcon"></span>
+          <span class="atlas-title txt-outline">KRALLIK HARİTASI</span>
+        </div>
+        <div class="atlas-header-right">
+          <span class="atlas-stars-crest">
+            <span id="atlasStarIcon"></span>
+            <span id="mapStarsTotal">0 / 150</span>
+          </span>
+          <button id="mapCloseBtn" type="button" class="royal-btn btn-red btn-circle" aria-label="Haritayı kapat"></button>
         </div>
       </div>
-      <div class="map-subbar">
-        <span>5 Krallık · Her 5. bölümde Kralı Kurtar!</span>
-        <button id="exploreToggleBtn" type="button" class="explore-btn">🔒 Keşif Modu: Kapalı</button>
+      <div class="atlas-subbar">
+        <span>5 Krallık · 50 Bölüm</span>
+        <button id="exploreToggleBtn" type="button" class="explore-toggle"></button>
       </div>
-      <div id="mapContent" class="map-scroll"></div>
+      <div id="mapContent" class="atlas-scroll"></div>
     </div>
   </div>
 
+  <script src="ui-icons.js"></script>
   <script src="levels.js"></script>
   <script src="renderer.js"></script>
   <script src="game.js"></script>
