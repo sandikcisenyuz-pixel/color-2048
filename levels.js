@@ -1,6 +1,10 @@
 // ============================================================================
 // KRAL KÜP 3D — 50 HANDCRAFTED LEVELS ACROSS 5 FAIRYTALE 3D CGI WORLDS
-// Designed around maximum player flow, juicy combos, and zero-frustration pacing
+// Sawtooth Difficulty Curve:
+//   - Colors scale smoothly: 3 colors (L1-L4) -> 4 colors (L5-L15) -> 5 colors (L16-L50)
+//   - Every x9 level is a feel-good Power-Combo Relief stage
+//   - Every x5 / x10 level is a dramatic Save-the-King Crisis stage
+//   - `assist` (0.90 -> 0.46) scales smart color-spawn support smoothly
 // ============================================================================
 
 window.KRAL_WORLDS = [
@@ -171,14 +175,6 @@ window.KRAL_WORLDS = [
   }
 ];
 
-// Layout shorthand helpers for clean, readable 50-level design:
-// c(r, c, color)                -> normal gem cube
-// sh(r, c, color, layers=1)     -> crusted shell cube (sand/ice/magma/coral/cloud)
-// p(r, c)                       -> immovable 3D palace pillar
-// ch(r, c, hp=2)                -> royal treasure chest (opens into Rainbow Joker!)
-// bm(r, c)                      -> pre-placed Sun Bomb (3x3 blast)
-// bh(r, c) / bv(r, c)           -> pre-placed Horizontal / Vertical Lightning Beam
-// jk(r, c)                      -> pre-placed Rainbow Joker Gem
 (function () {
   const c  = (r, col, color) => ({ r, c: col, kind: 'gem', color, shell: 0 });
   const sh = (r, col, color, shell = 1) => ({ r, c: col, kind: 'gem', color, shell });
@@ -191,381 +187,381 @@ window.KRAL_WORLDS = [
 
   window.KRAL_LEVELS = [
     // =========================================================================
-    // WORLD 1 (1–10): ÇÖL VAHASI KRALLIĞI — Flow, Bombs, King Scepter & Sand Crust
+    // WORLD 1 (1–10): ÇÖL VAHASI KRALLIĞI — 3 Colors (L1-4) -> 4 Colors (L5-10)
     // =========================================================================
     {
       id: 1, world: 1, name: 'Vahaya İlk Adım',
       tip: 'Aynı renkleri kaydır, takla attırıp patlat!',
-      colorCount: 4, parMoves: 10,
+      colorCount: 3, colors: [1, 2, 4], assist: 0.92, parMoves: 8,
       objectives: [{ type: 'color', color: 1, count: 4 }, { type: 'color', color: 2, count: 4 }],
-      layout: [c(1, 0, 1), c(1, 3, 1), c(2, 1, 2), c(2, 2, 2), c(0, 2, 4), c(3, 1, 3)]
+      layout: [c(1, 0, 1), c(1, 2, 1), c(1, 3, 1), c(2, 1, 2), c(2, 2, 2), c(0, 2, 4)]
     },
     {
       id: 2, world: 1, name: 'Altın Kumullar',
-      tip: '3’lü veya 4’lü kombo kur, hızlıca doldur!',
-      colorCount: 4, parMoves: 12,
+      tip: '4 aynı rengi birleştir, Güneş Bombası doğsun!',
+      colorCount: 3, colors: [1, 2, 4], assist: 0.90, parMoves: 10,
       objectives: [{ type: 'color', color: 4, count: 6 }, { type: 'color', color: 1, count: 6 }],
-      layout: [c(0, 0, 4), c(0, 1, 4), c(0, 3, 4), c(2, 0, 1), c(2, 2, 1), c(3, 3, 2)]
+      layout: [c(0, 0, 4), c(0, 1, 4), c(0, 2, 4), c(0, 3, 4), c(2, 0, 1), c(2, 2, 1), c(3, 1, 2)]
     },
     {
       id: 3, world: 1, name: 'Güneş Bombası',
-      tip: 'Güneş Bombasına dokun ya da kaydır — 3x3 patlasın!',
-      colorCount: 4, parMoves: 12,
+      tip: 'Güneş Bombasına dokun — etrafındaki 3x3 alanı patlatsın!',
+      colorCount: 3, colors: [1, 2, 4], assist: 0.88, parMoves: 10,
       objectives: [{ type: 'any', count: 14 }, { type: 'booster', count: 1 }],
-      layout: [bm(1, 1), c(0, 1, 1), c(1, 0, 2), c(1, 2, 4), c(2, 1, 3), c(2, 2, 2), c(3, 2, 1)]
+      layout: [bm(1, 1), c(0, 1, 1), c(1, 0, 2), c(1, 2, 4), c(2, 1, 1), c(2, 2, 2), c(3, 2, 4)]
     },
     {
       id: 4, world: 1, name: 'Kralın Asası',
-      tip: 'Alttaki çubuk dolunca bana dokun, Altın Asamla yardım edeyim!',
-      colorCount: 4, parMoves: 14,
-      objectives: [{ type: 'color', color: 2, count: 6 }, { type: 'color', color: 3, count: 6 }],
-      layout: [c(0, 0, 2), c(0, 2, 2), c(1, 1, 3), c(1, 3, 3), c(2, 0, 1), c(2, 2, 2), c(3, 1, 3), c(3, 3, 4)]
+      tip: 'Çubuk dolunca bana ya da Altın Asaya dokun, yardım edeyim!',
+      colorCount: 3, colors: [1, 2, 5], assist: 0.86, parMoves: 11,
+      objectives: [{ type: 'color', color: 2, count: 6 }, { type: 'color', color: 5, count: 6 }],
+      layout: [c(0, 0, 2), c(0, 2, 2), c(1, 1, 5), c(1, 3, 5), c(2, 0, 1), c(2, 2, 2), c(3, 1, 5), c(3, 3, 1)]
     },
     {
       id: 5, world: 1, name: 'Kralı Kurtar: Kum Fırtınası!',
       tip: 'Kum fırtınası yaklaşıyor! Hızlı eşle, fırtınayı geri it!',
-      colorCount: 4, parMoves: 12,
-      rescue: { maxDanger: 12, stepUp: 1.35, clearPush: 1.3 },
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.85, parMoves: 11,
+      rescue: { maxDanger: 14, stepUp: 1.22, clearPush: 1.48 },
       objectives: [{ type: 'color', color: 1, count: 6 }, { type: 'color', color: 2, count: 6 }],
       layout: [bm(2, 2), c(0, 0, 1), c(0, 3, 1), c(1, 1, 2), c(1, 2, 2), c(3, 0, 1), c(3, 3, 2)]
     },
     {
       id: 6, world: 1, name: 'Kum Kabukları',
       tip: 'Kabuklu küplerin yanında patlatma yap, kabukları kır!',
-      colorCount: 4, parMoves: 14,
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.84, parMoves: 13,
       objectives: [{ type: 'shell', count: 3 }, { type: 'color', color: 1, count: 6 }],
       layout: [sh(1, 1, 1, 1), sh(1, 2, 2, 1), sh(2, 1, 4, 1), c(0, 1, 1), c(0, 2, 1), c(2, 2, 2), c(3, 1, 4)]
     },
     {
       id: 7, world: 1, name: 'Vaha Işını',
-      tip: 'Yıldırım Işınına dokun, tüm sırayı süpürsün!',
-      colorCount: 5, parMoves: 14,
+      tip: 'Yıldırım Işınına dokun, tüm sırayı boydan boya süpürsün!',
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.82, parMoves: 13,
       objectives: [{ type: 'shell', count: 4 }, { type: 'booster', count: 1 }],
       layout: [bh(1, 0), sh(1, 1, 2, 1), sh(1, 2, 5, 1), sh(1, 3, 4, 1), sh(2, 2, 1, 1), c(0, 0, 1), c(3, 1, 5), c(3, 3, 5)]
     },
     {
       id: 8, world: 1, name: 'Saray Avlusu',
-      tip: 'Taş sütunlar oynamaz, etrafından takla attır!',
-      colorCount: 5, parMoves: 15,
-      objectives: [{ type: 'color', color: 5, count: 6 }, { type: 'color', color: 4, count: 6 }],
-      layout: [p(1, 1), p(2, 2), c(0, 0, 5), c(0, 3, 5), c(1, 2, 4), c(2, 1, 4), c(3, 0, 1), c(3, 3, 2)]
+      tip: 'Köşe taş sütunları oynamaz, geniş orta hattan takla attır!',
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.80, parMoves: 14,
+      objectives: [{ type: 'color', color: 5, count: 7 }, { type: 'color', color: 4, count: 7 }],
+      layout: [p(0, 0), p(3, 3), c(0, 2, 5), c(0, 3, 5), c(1, 1, 4), c(2, 2, 4), c(3, 0, 1), c(3, 1, 2)]
     },
     {
       id: 9, world: 1, name: 'Çöl Hazine Şöleni',
       tip: 'Zincirleme bomba şöleni! Birini patlat, hepsi uçsun!',
-      colorCount: 4, parMoves: 12,
+      colorCount: 3, colors: [1, 2, 4], assist: 0.88, parMoves: 10,
       objectives: [{ type: 'any', count: 22 }, { type: 'shell', count: 4 }],
-      layout: [bm(1, 1), bm(2, 2), sh(0, 1, 1, 1), sh(1, 2, 2, 1), sh(2, 1, 4, 1), sh(3, 2, 3, 1), c(0, 0, 1), c(3, 3, 2)]
+      layout: [bm(1, 1), bm(2, 2), sh(0, 1, 1, 1), sh(1, 2, 2, 1), sh(2, 1, 4, 1), sh(3, 2, 1, 1), c(0, 0, 1), c(3, 3, 2)]
     },
     {
       id: 10, world: 1, name: 'Büyük Vaha Kurtarışı!',
       tip: 'Dev kum fırtınası geliyor! Kabukları kır, beni kurtar!',
-      colorCount: 4, parMoves: 14,
-      rescue: { maxDanger: 13, stepUp: 1.35, clearPush: 1.4 },
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.80, parMoves: 13,
+      rescue: { maxDanger: 14, stepUp: 1.32, clearPush: 1.48 },
       objectives: [{ type: 'shell', count: 4 }, { type: 'color', color: 1, count: 8 }],
       layout: [p(0, 0), bm(2, 1), sh(1, 1, 1, 1), sh(1, 2, 2, 1), sh(2, 2, 1, 1), sh(3, 1, 4, 1), c(0, 2, 1), c(3, 3, 1)]
     },
 
     // =========================================================================
-    // WORLD 2 (11–20): BUZUL KRİSTAL SARAYI — Frost Shells, Pillars & Beams
+    // WORLD 2 (11–20): BUZUL KRİSTAL SARAYI — 4 Colors -> First 5-Color Challenges
     // =========================================================================
     {
       id: 11, world: 2, name: 'Buzul Kapıları',
-      tip: 'Buzul Sarayına hoş geldin! Kristal küpleri parlat!',
-      colorCount: 4, parMoves: 13,
+      tip: 'Buzul Sarayına hoş geldin! Kristal buzları erit!',
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.80, parMoves: 13,
       objectives: [{ type: 'color', color: 4, count: 8 }, { type: 'shell', count: 3 }],
       layout: [sh(1, 1, 4, 1), sh(1, 2, 4, 1), sh(2, 2, 1, 1), c(0, 1, 4), c(2, 0, 2), c(2, 1, 2), c(3, 3, 3)]
     },
     {
       id: 12, world: 2, name: 'Kristal Sütunlar',
       tip: 'İki buzul sütunu arasından kombo geçir!',
-      colorCount: 4, colors: [1, 2, 4, 5], parMoves: 15,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.78, parMoves: 14,
       objectives: [{ type: 'color', color: 2, count: 7 }, { type: 'color', color: 5, count: 7 }],
       layout: [p(1, 1), p(1, 2), c(0, 0, 2), c(0, 3, 2), c(2, 0, 5), c(2, 3, 5), c(3, 1, 4), c(3, 2, 4)]
     },
     {
       id: 13, world: 2, name: 'Kuzey Işınları',
       tip: 'İki ışını birbirine çarpıştır veya tek tek ateşle!',
-      colorCount: 5, parMoves: 14,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.76, parMoves: 13,
       objectives: [{ type: 'shell', count: 5 }, { type: 'booster', count: 2 }],
-      layout: [bh(0, 0), bv(3, 3), sh(0, 2, 4, 1), sh(0, 3, 1, 1), sh(1, 3, 2, 1), sh(2, 3, 5, 1), sh(2, 1, 3, 1), c(3, 0, 4)]
+      layout: [bh(0, 0), bv(3, 3), sh(0, 2, 4, 1), sh(0, 3, 1, 1), sh(1, 3, 2, 1), sh(2, 3, 5, 1), sh(2, 1, 1, 1), c(3, 0, 4)]
     },
     {
       id: 14, world: 2, name: 'Çift Katlı Buz',
       tip: 'Kalın buz iki darbede kırılır — yanında iki kez patlat!',
-      colorCount: 4, parMoves: 16,
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.75, parMoves: 15,
       objectives: [{ type: 'shell', count: 4 }, { type: 'color', color: 4, count: 8 }],
       layout: [sh(1, 1, 4, 2), sh(2, 2, 1, 2), c(0, 1, 2), c(1, 0, 2), c(2, 3, 4), c(3, 2, 4), c(0, 3, 3)]
     },
     {
       id: 15, world: 2, name: 'Kralı Kurtar: Buzul Çığı!',
       tip: 'Çığ kopuyor! Buzları kırıp bana yol aç!',
-      colorCount: 4, parMoves: 13,
-      rescue: { maxDanger: 13, stepUp: 1.4, clearPush: 1.4 },
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.75, parMoves: 13,
+      rescue: { maxDanger: 13.5, stepUp: 1.38, clearPush: 1.45 },
       objectives: [{ type: 'shell', count: 4 }, { type: 'any', count: 14 }],
       layout: [bv(1, 1), sh(0, 1, 4, 1), sh(2, 1, 2, 1), sh(3, 1, 1, 1), sh(1, 2, 3, 1), c(0, 0, 4), c(3, 3, 1), c(2, 3, 1)]
     },
     {
       id: 16, world: 2, name: 'Donmuş Koridor',
-      tip: 'Köşe sütunları koridoru daraltır, 4’lü yakala!',
-      colorCount: 5, parMoves: 16,
+      tip: 'İlk 5 renkli meydan okuma! 4’lü bomba kurmaya çalış!',
+      colorCount: 5, assist: 0.72, parMoves: 16,
       objectives: [{ type: 'color', color: 3, count: 7 }, { type: 'color', color: 1, count: 7 }, { type: 'shell', count: 3 }],
       layout: [p(0, 0), p(3, 3), sh(1, 1, 3, 1), sh(1, 2, 1, 1), sh(2, 2, 4, 1), c(0, 2, 3), c(2, 0, 1), c(3, 1, 5)]
     },
     {
       id: 17, world: 2, name: 'Kar Fırtınası Hazine',
       tip: 'Gökkuşağı Jokere dokun ya da istediğin renkle çarpıştır!',
-      colorCount: 5, parMoves: 14,
+      colorCount: 5, assist: 0.70, parMoves: 14,
       objectives: [{ type: 'color', color: 4, count: 9 }, { type: 'color', color: 2, count: 7 }],
       layout: [jk(1, 2), sh(1, 1, 4, 1), sh(2, 2, 2, 1), c(0, 0, 4), c(0, 3, 4), c(3, 0, 2), c(3, 3, 2), c(2, 0, 5)]
     },
     {
       id: 18, world: 2, name: 'Buz Labirenti',
       tip: 'Çapraz sütunlar arasında ritmi bul!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.68, parMoves: 17,
       objectives: [{ type: 'shell', count: 5 }, { type: 'color', color: 5, count: 7 }],
       layout: [p(1, 0), p(2, 3), sh(1, 1, 5, 1), sh(1, 2, 4, 2), sh(2, 1, 1, 1), sh(2, 2, 5, 1), c(0, 1, 5), c(3, 2, 2)]
     },
     {
       id: 19, world: 2, name: 'Kristal Havai Fişek',
-      tip: 'Bomba + Işın + Joker bir arada — muhteşem zincirleme kur!',
-      colorCount: 4, parMoves: 13,
+      tip: 'Bomba ve Işın bir arada — nefes alma ve patlama şöleni!',
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.82, parMoves: 12,
       objectives: [{ type: 'any', count: 26 }, { type: 'shell', count: 5 }],
       layout: [bm(1, 2), bh(2, 1), sh(0, 2, 1, 1), sh(1, 1, 2, 2), sh(2, 2, 4, 1), sh(2, 3, 3, 1), c(0, 0, 4), c(3, 0, 1)]
     },
     {
       id: 20, world: 2, name: 'Buzul Sarayı Finali!',
       tip: 'Dev buzul çığı yaklaşıyor! Buzları erit, sarayı kurtar!',
-      colorCount: 4, parMoves: 15,
-      rescue: { maxDanger: 14, stepUp: 1.4, clearPush: 1.45 },
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.74, parMoves: 14,
+      rescue: { maxDanger: 14, stepUp: 1.42, clearPush: 1.48 },
       objectives: [{ type: 'shell', count: 6 }, { type: 'color', color: 4, count: 8 }],
       layout: [p(0, 3), bm(1, 1), sh(1, 2, 4, 2), sh(2, 1, 2, 2), sh(2, 2, 4, 1), sh(0, 1, 1, 1), c(3, 0, 4), c(3, 3, 4)]
     },
 
     // =========================================================================
-    // WORLD 3 (21–30): VOLKANİK EJDERHA HAZİNESİ — Royal Treasure Chests & Magma!
+    // WORLD 3 (21–30): VOLKANİK EJDERHA HAZİNESİ — Chests + 5-Color Tactics
     // =========================================================================
     {
       id: 21, world: 3, name: 'Ejderha Sandığı',
       tip: 'Hazine Sandığının yanında 2 kez patlat, içinden Joker çıksın!',
-      colorCount: 4, parMoves: 14,
+      colorCount: 4, colors: [1, 2, 3, 4], assist: 0.76, parMoves: 14,
       objectives: [{ type: 'chest', count: 1 }, { type: 'color', color: 1, count: 8 }],
       layout: [ch(1, 1, 2), c(0, 1, 1), c(0, 2, 1), c(1, 2, 2), c(2, 2, 2), c(2, 0, 4), c(3, 1, 1)]
     },
     {
       id: 22, world: 3, name: 'Magma Kabuğu',
       tip: 'Volkanik kabukları çatlat, içindeki kor yakutları topla!',
-      colorCount: 5, parMoves: 16,
+      colorCount: 5, assist: 0.68, parMoves: 16,
       objectives: [{ type: 'shell', count: 4 }, { type: 'color', color: 2, count: 8 }],
       layout: [sh(1, 1, 2, 1), sh(1, 2, 1, 1), sh(2, 1, 2, 1), sh(2, 2, 3, 1), c(0, 0, 2), c(0, 3, 2), c(3, 0, 1), c(3, 3, 5)]
     },
     {
       id: 23, world: 3, name: 'Çifte Hazine Odası',
       tip: 'İki sandığı da aç, iki Gökkuşağı Jokerle tahtayı temizle!',
-      colorCount: 4, parMoves: 16,
+      colorCount: 5, assist: 0.66, parMoves: 16,
       objectives: [{ type: 'chest', count: 2 }, { type: 'any', count: 18 }],
-      layout: [ch(1, 1, 2), ch(2, 2, 2), c(0, 1, 1), c(1, 0, 1), c(2, 3, 2), c(3, 2, 2), c(0, 3, 4), c(3, 0, 3)]
+      layout: [ch(1, 1, 2), ch(2, 2, 2), c(0, 1, 1), c(1, 0, 1), c(2, 3, 2), c(3, 2, 2), c(0, 3, 4), c(3, 0, 5)]
     },
     {
       id: 24, world: 3, name: 'Bazalt Kemerler',
       tip: 'Bazalt sütunlar arasına sıkışmış sandığa bomba indir!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.64, parMoves: 17,
       objectives: [{ type: 'chest', count: 1 }, { type: 'shell', count: 4 }],
       layout: [p(0, 0), p(0, 3), ch(1, 2, 2), sh(1, 1, 1, 1), sh(2, 1, 2, 1), sh(2, 2, 4, 2), c(3, 0, 1), c(3, 3, 2)]
     },
     {
       id: 25, world: 3, name: 'Kralı Kurtar: Lav Yükseliyor!',
       tip: 'Lavlar ayağıma yaklaşıyor! Sandığı kır, jokeri patlat!',
-      colorCount: 4, parMoves: 14,
-      rescue: { maxDanger: 13, stepUp: 1.45, clearPush: 1.5 },
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.72, parMoves: 14,
+      rescue: { maxDanger: 13.5, stepUp: 1.45, clearPush: 1.52 },
       objectives: [{ type: 'chest', count: 1 }, { type: 'color', color: 2, count: 8 }],
       layout: [bm(2, 1), ch(1, 1, 2), sh(1, 2, 2, 1), c(0, 1, 2), c(0, 2, 2), c(2, 2, 1), c(3, 0, 2), c(3, 3, 1)]
     },
     {
       id: 26, world: 3, name: 'Obsidyen Kalesi',
       tip: 'Çift katlı magma kabuklarını Yıldırım Işınıyla del!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.62, parMoves: 17,
       objectives: [{ type: 'shell', count: 6 }, { type: 'color', color: 3, count: 8 }],
       layout: [bv(0, 2), sh(1, 2, 3, 2), sh(2, 2, 1, 2), sh(3, 2, 2, 1), sh(1, 1, 3, 1), c(0, 0, 3), c(2, 0, 4), c(3, 0, 5)]
     },
     {
       id: 27, world: 3, name: 'Kızıl Ocak',
       tip: 'Dar geçitte büyük kombolar için bombaları biriktir!',
-      colorCount: 5, parMoves: 18,
+      colorCount: 5, assist: 0.60, parMoves: 18,
       objectives: [{ type: 'chest', count: 2 }, { type: 'color', color: 1, count: 9 }],
       layout: [p(1, 0), p(1, 3), ch(1, 1, 2), ch(2, 2, 2), c(0, 1, 1), c(0, 2, 1), c(3, 1, 2), c(3, 2, 4)]
     },
     {
       id: 28, world: 3, name: 'Kor Yağmuru',
       tip: 'Hem yakut hem zümrüt topla, Kralın Asasını hazır tut!',
-      colorCount: 5, parMoves: 18,
+      colorCount: 5, assist: 0.58, parMoves: 18,
       objectives: [{ type: 'color', color: 2, count: 8 }, { type: 'color', color: 5, count: 8 }, { type: 'shell', count: 4 }],
       layout: [p(2, 1), sh(1, 1, 2, 2), sh(1, 2, 5, 2), c(0, 0, 2), c(0, 3, 5), c(2, 2, 5), c(3, 0, 2), c(3, 3, 1)]
     },
     {
       id: 29, world: 3, name: 'Ejderha Şöleni',
       tip: 'İki sandık ve iki bomba! Tahtayı ateş çemberine çevir!',
-      colorCount: 4, parMoves: 13,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.78, parMoves: 12,
       objectives: [{ type: 'chest', count: 2 }, { type: 'any', count: 28 }],
       layout: [bm(1, 1), bm(2, 2), ch(1, 2, 2), ch(2, 1, 2), c(0, 1, 1), c(0, 2, 2), c(3, 1, 2), c(3, 2, 1)]
     },
     {
       id: 30, world: 3, name: 'Volkan Kralı Kurtarışı!',
-      tip: 'Yanardağ patlamak üzere! Sandığı aç, lavları durdur!',
-      colorCount: 4, parMoves: 15,
-      rescue: { maxDanger: 14, stepUp: 1.45, clearPush: 1.5 },
+      tip: 'Yanardağ patlamak üzere! İlk 5 renkli kurtarış — sandıkları aç!',
+      colorCount: 5, assist: 0.64, parMoves: 15,
+      rescue: { maxDanger: 14, stepUp: 1.46, clearPush: 1.56 },
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 4 }],
       layout: [p(0, 0), bm(2, 2), ch(1, 2, 2), ch(2, 1, 2), sh(1, 1, 1, 2), sh(3, 2, 2, 2), c(0, 2, 1), c(3, 0, 2)]
     },
 
     // =========================================================================
-    // WORLD 4 (31–40): MERCAN DENİZALTI KRALLIĞI — Coral Crusts, Whirlpools & Mazes
+    // WORLD 4 (31–40): MERCAN DENİZALTI KRALLIĞI — Tactical 5-Color Mazes
     // =========================================================================
     {
       id: 31, world: 4, name: 'Atlantis Kapısı',
       tip: 'Denizaltı sarayına daldık! Mercan kabuklarını aç!',
-      colorCount: 4, colors: [1, 2, 4, 5], parMoves: 15,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.72, parMoves: 14,
       objectives: [{ type: 'color', color: 5, count: 9 }, { type: 'shell', count: 4 }],
       layout: [sh(1, 1, 5, 1), sh(1, 2, 4, 1), sh(2, 1, 1, 1), sh(2, 2, 5, 1), c(0, 1, 5), c(0, 2, 5), c(3, 0, 2), c(3, 3, 4)]
     },
     {
       id: 32, world: 4, name: 'İnci Sütunları',
-      tip: 'Üçgen mercan sütunları etrafında ışın kombosu yap!',
-      colorCount: 5, parMoves: 17,
+      tip: 'Köşe mercan sütunları etrafında ışın kombosu yap!',
+      colorCount: 5, assist: 0.60, parMoves: 17,
       objectives: [{ type: 'color', color: 4, count: 8 }, { type: 'color', color: 1, count: 8 }],
       layout: [p(0, 3), p(3, 0), bh(1, 1), c(1, 0, 4), c(1, 3, 4), c(2, 0, 1), c(2, 2, 1), c(0, 1, 5)]
     },
     {
       id: 33, world: 4, name: 'Batık Kalyon Sandığı',
-      tip: 'Mercanların ardındaki iki batık sandığı kurtar!',
-      colorCount: 5, parMoves: 18,
+      tip: 'Mercan duvarının ardındaki iki batık sandığı kurtar!',
+      colorCount: 5, assist: 0.58, parMoves: 18,
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 4 }],
       layout: [ch(0, 1, 2), ch(3, 2, 2), sh(1, 1, 5, 1), sh(1, 2, 2, 1), sh(2, 1, 4, 1), sh(2, 2, 1, 1), c(0, 0, 5), c(3, 3, 1)]
     },
     {
       id: 34, world: 4, name: 'Sedef Geçidi',
-      tip: 'Çift katlı mercan kabukları için 4’lü bomba kur!',
-      colorCount: 5, parMoves: 18,
+      tip: 'Sütun korumalı çift katlı mercanlar — 4’lü bomba kur!',
+      colorCount: 5, assist: 0.56, parMoves: 18,
       objectives: [{ type: 'shell', count: 6 }, { type: 'booster', count: 2 }],
       layout: [p(1, 2), sh(1, 1, 2, 2), sh(2, 1, 5, 2), sh(2, 2, 4, 2), c(0, 0, 2), c(0, 1, 2), c(3, 2, 4), c(3, 3, 4)]
     },
     {
       id: 35, world: 4, name: 'Kralı Kurtar: Dev Girdap!',
       tip: 'Dev girdap beni çekiyor! Turkuaz ve altınları patlat!',
-      colorCount: 4, colors: [1, 2, 4, 5], parMoves: 14,
-      rescue: { maxDanger: 13, stepUp: 1.5, clearPush: 1.55 },
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.66, parMoves: 14,
+      rescue: { maxDanger: 13.5, stepUp: 1.50, clearPush: 1.56 },
       objectives: [{ type: 'color', color: 5, count: 8 }, { type: 'color', color: 1, count: 8 }],
       layout: [jk(2, 1), sh(1, 1, 5, 1), sh(1, 2, 1, 1), c(0, 0, 5), c(0, 3, 5), c(3, 0, 1), c(3, 3, 1), c(2, 2, 2)]
     },
     {
       id: 36, world: 4, name: 'Mercan Üçgeni',
       tip: '3 sütunlu özel arena — her hamleni ustaca seç!',
-      colorCount: 4, parMoves: 17,
+      colorCount: 5, assist: 0.55, parMoves: 18,
       objectives: [{ type: 'color', color: 2, count: 8 }, { type: 'color', color: 4, count: 8 }],
       layout: [p(0, 0), p(0, 3), p(3, 0), c(1, 1, 2), c(1, 2, 2), c(2, 1, 4), c(2, 2, 4), c(3, 3, 1)]
     },
     {
       id: 37, world: 4, name: 'Derin İnci Mahzeni',
       tip: 'Sandığı açıp çıkan Jokerle mercan kabuklarını temizle!',
-      colorCount: 5, parMoves: 18,
+      colorCount: 5, assist: 0.54, parMoves: 18,
       objectives: [{ type: 'chest', count: 2 }, { type: 'color', color: 3, count: 8 }, { type: 'shell', count: 4 }],
       layout: [ch(1, 2, 2), ch(2, 1, 2), sh(0, 2, 3, 2), sh(3, 1, 5, 2), c(0, 0, 3), c(1, 0, 3), c(2, 3, 5), c(3, 3, 1)]
     },
     {
       id: 38, world: 4, name: 'Okyanus Işınları',
       tip: 'Yatay ve dikey ışınları ateşle, deniz tabanını aydınlat!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.52, parMoves: 17,
       objectives: [{ type: 'shell', count: 6 }, { type: 'booster', count: 2 }, { type: 'color', color: 5, count: 8 }],
       layout: [bh(1, 0), bv(0, 2), sh(1, 1, 5, 2), sh(1, 3, 4, 1), sh(2, 2, 1, 2), sh(3, 2, 2, 1), c(0, 0, 5), c(3, 0, 5)]
     },
     {
       id: 39, world: 4, name: 'Atlantis Hazine Şöleni',
       tip: 'Üç güç küpü birden sahnede! Muhteşem zincirleme patlat!',
-      colorCount: 4, colors: [1, 2, 4, 5], parMoves: 13,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.76, parMoves: 12,
       objectives: [{ type: 'any', count: 30 }, { type: 'chest', count: 2 }],
       layout: [bm(1, 1), bh(2, 2), jk(0, 3), ch(1, 2, 2), ch(2, 1, 2), c(0, 0, 5), c(3, 0, 1), c(3, 3, 4)]
     },
     {
       id: 40, world: 4, name: 'Atlantis Büyük Kurtarışı!',
-      tip: 'Girdap zirvede! Sandıkları açıp kabukları parçala!',
-      colorCount: 4, colors: [1, 2, 4, 5], parMoves: 15,
-      rescue: { maxDanger: 14, stepUp: 1.5, clearPush: 1.55 },
+      tip: 'Girdap zirvede! Sandıkları açıp mercanları parçala!',
+      colorCount: 5, assist: 0.60, parMoves: 15,
+      rescue: { maxDanger: 14, stepUp: 1.54, clearPush: 1.60 },
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 5 }, { type: 'any', count: 16 }],
       layout: [p(0, 0), p(3, 3), bm(1, 2), ch(1, 1, 2), ch(2, 2, 2), sh(2, 1, 5, 2), sh(0, 2, 1, 1), sh(3, 1, 4, 2)]
     },
 
     // =========================================================================
-    // WORLD 5 (41–50): GÖKYÜZÜ ALTIN KALESİ — Grand Royal Finale!
+    // WORLD 5 (41–50): GÖKYÜZÜ ALTIN KALESİ — Grand Master 5-Color Finale!
     // =========================================================================
     {
       id: 41, world: 5, name: 'Bulutlara Yükseliş',
       tip: 'Son krallığa ulaştık! Gökyüzü Kalesinde taç peşindeyiz!',
-      colorCount: 5, parMoves: 16,
+      colorCount: 5, assist: 0.60, parMoves: 16,
       objectives: [{ type: 'color', color: 1, count: 9 }, { type: 'color', color: 3, count: 9 }],
       layout: [sh(1, 1, 1, 1), sh(1, 2, 3, 1), sh(2, 1, 3, 1), sh(2, 2, 1, 1), c(0, 0, 1), c(0, 3, 3), c(3, 0, 3), c(3, 3, 1)]
     },
     {
       id: 42, world: 5, name: 'Altın Sütunlar',
-      tip: 'Gökyüzü mermer sütunları arasında şimşek gibi kaydır!',
-      colorCount: 5, parMoves: 18,
+      tip: 'Çapraz gökyüzü sütunları arasında şimşek gibi kaydır!',
+      colorCount: 5, assist: 0.55, parMoves: 18,
       objectives: [{ type: 'chest', count: 2 }, { type: 'color', color: 4, count: 9 }],
       layout: [p(1, 1), p(2, 2), ch(0, 2, 2), ch(3, 1, 2), c(0, 1, 4), c(1, 2, 4), c(2, 1, 1), c(3, 2, 4)]
     },
     {
       id: 43, world: 5, name: 'Yıldız Işınları',
       tip: 'Çifte ışınla bulut kabuklarını bir çırpıda dağıt!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.54, parMoves: 17,
       objectives: [{ type: 'shell', count: 7 }, { type: 'booster', count: 2 }],
       layout: [bh(1, 1), bv(2, 2), sh(1, 0, 1, 2), sh(1, 3, 2, 2), sh(0, 2, 3, 1), sh(3, 2, 5, 2), c(0, 0, 4), c(3, 0, 4)]
     },
     {
       id: 44, world: 5, name: 'Taç Muhafızları',
-      tip: 'Üç mermer sütun + çift katlı kabuk — gerçek kral sınavı!',
-      colorCount: 4, parMoves: 18,
+      tip: 'Üç mermer sütun ve kalın bulut kabukları — gerçek ustalık sınavı!',
+      colorCount: 5, assist: 0.50, parMoves: 19,
       objectives: [{ type: 'shell', count: 6 }, { type: 'color', color: 1, count: 9 }, { type: 'color', color: 2, count: 9 }],
       layout: [p(0, 0), p(0, 3), p(3, 3), sh(1, 1, 1, 2), sh(1, 2, 2, 2), sh(2, 2, 1, 2), c(2, 0, 2), c(3, 1, 1)]
     },
     {
       id: 45, world: 5, name: 'Kralı Kurtar: Şimşek Fırtınası!',
       tip: 'Kara bulutlar kaleyi sardı! Bombayı ateşle, göğü aç!',
-      colorCount: 4, parMoves: 15,
-      rescue: { maxDanger: 14, stepUp: 1.55, clearPush: 1.6 },
+      colorCount: 5, assist: 0.56, parMoves: 15,
+      rescue: { maxDanger: 13.5, stepUp: 1.56, clearPush: 1.62 },
       objectives: [{ type: 'chest', count: 1 }, { type: 'shell', count: 5 }, { type: 'color', color: 1, count: 8 }],
       layout: [bm(1, 1), ch(2, 2, 2), sh(1, 2, 1, 2), sh(2, 1, 3, 2), sh(0, 1, 2, 1), c(0, 3, 1), c(3, 0, 1), c(3, 3, 1)]
     },
     {
       id: 46, world: 5, name: 'Kraliyet Sandık Kulesi',
       tip: 'Üç hazine sandığı! Her sandık yeni bir Gökkuşağı Joker demek!',
-      colorCount: 5, parMoves: 19,
+      colorCount: 5, assist: 0.50, parMoves: 19,
       objectives: [{ type: 'chest', count: 3 }, { type: 'any', count: 24 }],
       layout: [ch(0, 1, 2), ch(1, 2, 2), ch(2, 1, 2), c(0, 0, 1), c(1, 0, 1), c(2, 2, 2), c(3, 2, 2), c(3, 0, 4)]
     },
     {
       id: 47, world: 5, name: 'Gökkuşağı Köprüsü',
       tip: 'İki Gökkuşağı Joker ile tüm gökyüzünü ışıldat!',
-      colorCount: 5, parMoves: 17,
+      colorCount: 5, assist: 0.48, parMoves: 18,
       objectives: [{ type: 'color', color: 2, count: 10 }, { type: 'color', color: 4, count: 10 }, { type: 'shell', count: 4 }],
       layout: [jk(1, 1), jk(2, 2), sh(0, 1, 2, 2), sh(3, 2, 4, 2), c(0, 3, 2), c(1, 3, 4), c(2, 0, 2), c(3, 0, 4)]
     },
     {
       id: 48, world: 5, name: 'Gökyüzü Labirenti',
-      tip: 'Sütunlar, sandık ve kabuklar bir arada — ustalık zamanı!',
-      colorCount: 5, parMoves: 20,
+      tip: 'En zorlu bulmaca! Sütunlar, sandıklar ve kalın kabuklar bir arada!',
+      colorCount: 5, assist: 0.46, parMoves: 20,
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 5, count: 9 }],
       layout: [p(1, 0), p(2, 3), ch(1, 2, 2), ch(2, 1, 2), sh(0, 2, 5, 2), sh(1, 1, 1, 2), sh(3, 1, 5, 2), c(0, 0, 5), c(3, 3, 2)]
     },
     {
       id: 49, world: 5, name: 'Kraliyet Galası',
       tip: 'Finalden önceki dev kutlama! Tüm güç küplerini patlat!',
-      colorCount: 4, parMoves: 14,
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.78, parMoves: 13,
       objectives: [{ type: 'any', count: 36 }, { type: 'booster', count: 3 }, { type: 'chest', count: 2 }],
       layout: [bm(1, 1), bh(2, 2), bv(0, 2), jk(3, 1), ch(1, 2, 2), ch(2, 1, 2), c(0, 0, 1), c(3, 3, 2)]
     },
     {
       id: 50, world: 5, name: 'BÜYÜK TAÇ FİNALİ!',
       tip: '50. Bölüm! Krallığın en büyük kurtarışı — zafer bizim!',
-      colorCount: 4, parMoves: 16,
-      rescue: { maxDanger: 15, stepUp: 1.5, clearPush: 1.65 },
+      colorCount: 5, assist: 0.55, parMoves: 16,
+      rescue: { maxDanger: 15, stepUp: 1.56, clearPush: 1.68 },
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 1, count: 10 }],
       layout: [p(0, 0), p(3, 3), bm(1, 2), jk(2, 1), ch(0, 2, 2), ch(3, 1, 2), sh(1, 1, 1, 2), sh(2, 2, 1, 2), sh(1, 3, 2, 2)]
     }

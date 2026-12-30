@@ -132,6 +132,7 @@
   let levelStatus = 'playing'; // 'playing' | 'won' | 'lost'
   let history = [];
   let nextTileId = 1;
+  const levelFailStreaks = {}; // Invisible dynamic mercy/pity tracker per level
 
   // Animation Queues
   let rollAnims = [];
@@ -654,9 +655,17 @@
     return levelDef.objectives.every((obj, idx) => (objProgress[idx] || 0) >= obj.count);
   }
 
-  // ---- Smart Anti-Frustration Color Spawner ----
+  // ---- Smart Anti-Frustration Color Spawner (Scales by Level Difficulty + Invisible Pity) ----
+  function getLevelAssistFactor() {
+    const base = typeof levelDef.assist === 'number' ? levelDef.assist : 0.70;
+    const fails = levelFailStreaks[levelDef.id] || 0;
+    const pityBoost = fails >= 2 ? 0.18 : fails === 1 ? 0.08 : 0;
+    return Math.max(0.35, Math.min(0.95, base + pityBoost));
+  }
+
   function pickSmartColor() {
     const allowed = getAllowedColors();
+    const assist = getLevelAssistFactor();
     const neededColors = [];
     levelDef.objectives.forEach((obj, idx) => {
       if (obj.type === 'color' && (objProgress[idx] || 0) < obj.count && allowed.includes(obj.color)) {
@@ -676,12 +685,14 @@
       }
     }
 
-    // Build weighted pool favoring objective colors + colors already on board for juicy flow!
+    // Smoothly scales from generous onboarding (assist ~0.90) to strategic late-game (assist ~0.46)
+    const objBoost = 2.6 * assist;
+    const matchBoost = 2.4 * assist;
     const weights = allowed.map((cid) => {
       let w = 1.0;
-      if (neededColors.includes(cid)) w += 1.9;
+      if (neededColors.includes(cid)) w += objBoost;
       const cnt = boardCounts.get(cid) || 0;
-      if (gemTotal >= 4 && cnt > 0) w += Math.min(2.0, cnt * 0.65);
+      if (gemTotal >= 3 && cnt > 0) w += Math.min(matchBoost, cnt * 0.72 * assist);
       return w;
     });
     const sum = weights.reduce((a, b) => a + b, 0);
@@ -1136,13 +1147,16 @@
   function finalizeTurn(impactCount, skipSpawnIfWon = true) {
     movesUsed++;
 
-    // Update Rescue Crisis Danger Gauge
+    // Update Rescue Crisis Danger Gauge (with subtle dynamic mercy after 2+ retries)
     if (levelDef.rescue) {
+      const fails = levelFailStreaks[levelDef.id] || 0;
+      const mercyScale = fails >= 2 ? 0.88 : fails === 1 ? 0.94 : 1.0;
+      const stepUp = levelDef.rescue.stepUp * mercyScale;
       if (impactCount > 0) {
         const push = levelDef.rescue.clearPush * (1 + Math.min(1.2, Math.max(0, impactCount - 2) * 0.22));
-        rescueDanger = Math.max(0, rescueDanger + levelDef.rescue.stepUp * 0.45 - push);
+        rescueDanger = Math.max(0, rescueDanger + stepUp * 0.45 - push);
       } else {
-        rescueDanger = Math.min(levelDef.rescue.maxDanger, rescueDanger + levelDef.rescue.stepUp);
+        rescueDanger = Math.min(levelDef.rescue.maxDanger, rescueDanger + stepUp);
       }
       renderRescueBar();
     }
@@ -1595,6 +1609,7 @@
   function handleLevelWin() {
     if (levelStatus !== 'playing') return;
     levelStatus = 'won';
+    levelFailStreaks[levelDef.id] = 0;
     const stars = movesUsed <= levelDef.parMoves ? 3
       : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
 
@@ -1649,6 +1664,7 @@
   function handleLevelLoss(reason) {
     if (levelStatus !== 'playing') return;
     levelStatus = 'lost';
+    levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
     playFanfare(false);
     syncKingBoardMood(false);
     setKingBubble(reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` : 'Tahta kilitlendi! Bir hamle geri alabiliriz.');
@@ -1683,8 +1699,11 @@
     grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
     objProgress = levelDef.objectives.map(() => 0);
     movesUsed = 0;
-    kingCharge = 0;
-    kingChargeColors = [];
+    // Invisible mercy boost on 2+ retries: start with a head-start on King's Golden Scepter
+    const fails = levelFailStreaks[levelDef.id] || 0;
+    const starterCharge = fails >= 2 ? Math.min(4, fails + 1) : 0;
+    kingCharge = starterCharge;
+    kingChargeColors = Array.from({ length: starterCharge }, (_, i) => getAllowedColors()[i % getAllowedColors().length]);
     kingReady = false;
     rescueDanger = 0;
     levelStatus = 'playing';
