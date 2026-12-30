@@ -4061,12 +4061,29 @@
     const relicExits = hasRelic ? [0, 1, 2, 3].map((c) => cellXZ(SIZE - 1, c)) : [];
     const relicBadges = [];
     const countdowns = [];
+    const bombFuses = [];
     for (let i = 0; i < drawQueue.length; i++) {
       const it = drawQueue[i];
       if (it.kind === 'relic') relicBadges.push({ x: it.x, y: it.y, z: it.z });
       if (it.countdown > 0) countdowns.push({ x: it.x, y: it.y, z: it.z, num: it.countdown });
+      if (it.kind === 'bomb') {
+        const sxp = 0.555 * (it.sx || 1), syp = 0.405 * (it.sy || 1), szp = -0.255 * (it.sz || 1);
+        const cx = Math.cos(it.rx || 0), sxr = Math.sin(it.rx || 0);
+        const cy = Math.cos(it.ry || 0), syr = Math.sin(it.ry || 0);
+        const cz = Math.cos(it.rz || 0), szr = Math.sin(it.rz || 0);
+        const r00 = cz * cy,  r01 = -szr, r02 = cz * syr;
+        const r10 = szr * cy, r11 = cz,   r12 = szr * syr;
+        const r20 = -syr,     r21 = 0,    r22 = cy;
+        bombFuses.push({
+          x: it.x + r00 * sxp + r01 * syp + r02 * szp,
+          y: it.y + (cx * r10 - sxr * r20) * sxp + (cx * r11 - sxr * r21) * syp + (cx * r12 - sxr * r22) * szp,
+          z: it.z + (sxr * r10 + cx * r20) * sxp + (sxr * r11 + cx * r21) * syp + (sxr * r12 + cx * r22) * szp,
+          sc: Math.min(it.sx || 1, it.sy || 1),
+          seed: i * 1.73
+        });
+      }
     }
-    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns });
+    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses });
   }
 
   function ensureLoop() {

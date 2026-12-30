@@ -124,75 +124,58 @@
       </svg>`;
     },
 
-    // World-Themed Bomb / Booster Objective Icon (W1-W6!)
-    booster(size = 26, worldId = 1) {
-      if (worldId === 2) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2.5L20 9.5L27.5 6.5L24.5 14L31.5 17L24.5 20L27.5 27.5L20 24.5L17 31.5L14 24.5L6.5 27.5L9.5 20L2.5 17L9.5 14L6.5 6.5L14 9.5L17 2.5Z" fill="#BAE6FD" stroke="#0C4A6E" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.5" fill="#0284C7" stroke="#E0F2FE" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.2" fill="#FFFFFF"/>
-        </svg>`;
-      }
-      if (worldId === 3) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 3L20.5 9.5L27.5 6.5L24.5 13.5L31 17L24.5 20.5L27.5 27.5L20.5 24.5L17 31L13.5 24.5L6.5 27.5L9.5 20.5L3 17L9.5 13.5L6.5 6.5L13.5 9.5L17 3Z" fill="#F97316" stroke="#450A0A" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.5" fill="#291210" stroke="#FDBA74" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.4" fill="#FEF08A"/>
-        </svg>`;
-      }
-      if (worldId === 4) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2.5L20 10H14L17 2.5ZM17 31.5L14 24H20L17 31.5ZM2.5 17L10 14V20L2.5 17ZM31.5 17L24 20V14L31.5 17Z" fill="#F5B82E" stroke="#451A03" stroke-width="1.8" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="8.2" fill="#0E7490" stroke="#5EEAD4" stroke-width="2"/>
-          <circle cx="17" cy="17" r="3.5" fill="#CCFBF1"/>
-        </svg>`;
-      }
-      if (worldId === 5) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2.5L19.8 10.2L27.5 6.5L23.8 14.2L31.5 17L23.8 19.8L27.5 27.5L19.8 23.8L17 31.5L14.2 23.8L6.5 27.5L10.2 19.8L2.5 17L10.2 14.2L6.5 6.5L14.2 10.2L17 2.5Z" fill="#FDE047" stroke="#4C1D95" stroke-width="1.8" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.2" fill="#6D28D9" stroke="#FEF08A" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.2" fill="#FFFBEB"/>
-        </svg>`;
-      }
-      if (worldId === 6) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2.5L20 9.5L27.5 6.5L24.5 14L31.5 17L24.5 20L27.5 27.5L20 24.5L17 31.5L14 24.5L6.5 27.5L9.5 20L2.5 17L9.5 14L6.5 6.5L14 9.5L17 2.5Z" fill="#67E8F9" stroke="#831843" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.5" fill="#312E81" stroke="#F472B6" stroke-width="2"/>
-          <circle cx="17" cy="17" r="3.4" fill="#FDE047"/>
-        </svg>`;
-      }
-      if (worldId === 7) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2.5L20.2 9.5L27.8 6.5L24.5 14L31.5 17L24.5 20L27.8 27.5L20.2 24.5L17 31.5L13.8 24.5L6.2 27.5L9.5 20L2.5 17L9.5 14L6.2 6.5L13.8 9.5L17 2.5Z" fill="#4ADE80" stroke="#064E3B" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.5" fill="#065F46" stroke="#BEF264" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.2" fill="#FEF08A"/>
-        </svg>`;
-      }
-      if (worldId === 8) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M14 2.5H20L21 8.5L26.5 6L29.5 11L25 15L31.5 17L25 19L29.5 23L26.5 28L21 25.5L20 31.5H14L13 25.5L7.5 28L4.5 23L9 19L2.5 17L9 15L4.5 11L7.5 6L13 8.5L14 2.5Z" fill="#F59E0B" stroke="#451A03" stroke-width="1.8" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.2" fill="#78350F" stroke="#FDE68A" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.2" fill="#38BDF8"/>
-        </svg>`;
-      }
-      if (worldId === 9) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2L20.5 10L28 6.5L24 14L32 17L24 20L28 27.5L20.5 24L17 32L13.5 24L6 27.5L10 20L2 17L10 14L6 6.5L13.5 10L17 2Z" fill="#E879F9" stroke="#3B0764" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.4" fill="#581C87" stroke="#5EEAD4" stroke-width="1.8"/>
-          <circle cx="17" cy="17" r="3.3" fill="#FFFDF5"/>
-        </svg>`;
-      }
-      if (worldId === 10) {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-          <path d="M17 2L20 10.5L28 6L23.5 14L32 17L23.5 20L28 28L20 23.5L17 32L14 23.5L6 28L10.5 20L2 17L10.5 14L6 6L14 10.5L17 2Z" fill="#FDE047" stroke="#312E81" stroke-width="1.9" stroke-linejoin="round"/>
-          <circle cx="17" cy="17" r="7.5" fill="#1E1B4B" stroke="#F472B6" stroke-width="2"/>
-          <circle cx="17" cy="17" r="3.4" fill="#FFFBEB"/>
-        </svg>`;
-      }
-      return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-        <rect x="4" y="4" width="26" height="26" rx="7.5" fill="#3D2014" stroke="#F5B82E" stroke-width="2.4"/>
-        <path d="M17 7.5L19.6 13.4L26 14.2L21.2 18.6L22.5 25L17 21.8L11.5 25L12.8 18.6L8 14.2L14.4 13.4L17 7.5Z" fill="#FF9F1C" stroke="#FFF4B0" stroke-width="1.3" stroke-linejoin="round"/>
-        <circle cx="17" cy="17" r="3.4" fill="#FFFBE0"/>
+    // Iconic 3D Spiky Sphere Bomb with Braided Fuse & Starburst Spark (synced with 3D bomb!)
+    booster(size = 26) {
+      const gBall = uid('bmB'), gRed = uid('bmR'), gSpark = uid('bmS'), gCore = uid('bmC');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBall}" cx="36%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#565E6D"/>
+            <stop offset="46%" stop-color="#252932"/>
+            <stop offset="100%" stop-color="#0E1015"/>
+          </radialGradient>
+          <linearGradient id="${gRed}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FF5462"/>
+            <stop offset="45%" stop-color="#EC1528"/>
+            <stop offset="100%" stop-color="#960816"/>
+          </linearGradient>
+          <radialGradient id="${gSpark}" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stop-color="#FFF49E"/>
+            <stop offset="55%" stop-color="#FFCA24"/>
+            <stop offset="100%" stop-color="#FF7F00"/>
+          </radialGradient>
+          <radialGradient id="${gCore}" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#FF7E8A"/>
+            <stop offset="45%" stop-color="#F21428"/>
+            <stop offset="100%" stop-color="#990616"/>
+          </radialGradient>
+        </defs>
+        <!-- Outer perimeter crimson conical spikes -->
+        <polygon points="15.5,11 13.5,4.2 18.8,10.2" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="10.2,13.5 4.8,9.2 12.6,11.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="8.4,19.2 2.2,19.8 8.8,22.4" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="10.2,25.5 5.2,30.2 12.8,27.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="15.6,28.8 14.8,35.4 19.0,29.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="21.4,28.2 24.4,34.0 24.2,26.6" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="24.8,23.2 30.8,25.0 25.4,19.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- Iron Fuse Collar + Braided Striped Fuse -->
+        <path d="M21.2 14.4L24.0 11.4L27.2 14.6L24.4 17.6Z" fill="#3B424F" stroke="#12141A" stroke-width="1.4" stroke-linejoin="round"/>
+        <ellipse cx="25.6" cy="13.0" rx="2.4" ry="1.3" transform="rotate(44 25.6 13.0)" fill="#181C24" stroke="#E2E8F0" stroke-width="1"/>
+        <path d="M25.6 12.8C27.2 10.6 29.0 9.6 31.4 9.5" stroke="#171A21" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M25.6 12.8C27.2 10.6 29.0 9.6 31.4 9.5" stroke="#F6F4EE" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="2.1 2.1"/>
+        <!-- Glossy Dark Cast-Iron Sphere Core -->
+        <circle cx="16.8" cy="20.4" r="9.6" fill="url(#${gBall})" stroke="#101218" stroke-width="1.5"/>
+        <ellipse cx="14.2" cy="16.2" rx="3.2" ry="1.8" transform="rotate(-24 14.2 16.2)" fill="#FFFFFF" opacity="0.22"/>
+        <!-- Front-facing 3D crimson conical spikes -->
+        <polygon points="15.0,16.5 16.2,10.2 18.8,16.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="11.2,19.4 9.6,14.8 14.2,17.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="19.6,19.8 23.6,16.2 21.8,21.6" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <circle cx="16.2" cy="22.8" r="2.3" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1"/>
+        <circle cx="15.6" cy="22.1" r="0.75" fill="#FF9FA8"/>
+        <!-- Blazing Golden-Orange Starburst Spark + Red Core -->
+        <polygon points="32.2,3.4 33.4,6.8 36.8,5.8 34.4,8.6 37.4,10.6 34.0,11.2 35.4,14.4 32.2,12.4 30.4,15.2 29.8,11.8 26.8,12.2 29.0,9.6 26.8,7.2 30.2,7.4 30.0,4.2 31.8,6.6" fill="url(#${gSpark})"/>
+        <circle cx="31.8" cy="9.5" r="2.5" fill="url(#${gCore})"/>
+        <circle cx="31.1" cy="8.7" r="0.8" fill="#FFD1D8"/>
       </svg>`;
     },
 

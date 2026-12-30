@@ -450,7 +450,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       (overlays.portals && overlays.portals.length) ||
       (overlays.relicExits && overlays.relicExits.length) ||
       (overlays.relicBadges && overlays.relicBadges.length) ||
-      (overlays.countdowns && overlays.countdowns.length)
+      (overlays.countdowns && overlays.countdowns.length) ||
+      (overlays.bombFuses && overlays.bombFuses.length)
     );
     if (!hasActive() && !hasBoardOverlays) { lastTs = now; return; }
 
@@ -753,6 +754,91 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(String(cd.num), 0, 1);
+          ctx.restore();
+        });
+      }
+
+      if (overlays.bombFuses && overlays.bombFuses.length) {
+        const tSec = now * 0.001;
+        overlays.bombFuses.forEach((bf) => {
+          const p = projectWorldPoint(bf.x, bf.y, bf.z);
+          if (!p) return;
+          const unitPx = Math.max(28, (p.scale || 34) * 1.62) * (bf.sc || 1);
+          const outerR = unitPx * 0.285;
+          const innerR = unitPx * 0.132;
+          const coreR = unitPx * 0.094;
+          const flicker = 0.92 + 0.10 * Math.sin(tSec * 22.0 + bf.seed * 5.0);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          // 1) Soft incandescent halo bloom
+          const halo = ctx.createRadialGradient(0, 0, coreR * 0.4, 0, 0, outerR * 1.55 * flicker);
+          halo.addColorStop(0, 'rgba(255, 224, 96, 0.72)');
+          halo.addColorStop(0.45, 'rgba(255, 145, 18, 0.34)');
+          halo.addColorStop(1, 'rgba(255, 90, 0, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, outerR * 1.55 * flicker, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2) Live crackling 14-point golden-orange starburst flame
+          const rays = 14;
+          const baseRot = tSec * 1.45 + bf.seed;
+          const starGrad = ctx.createRadialGradient(0, 0, coreR * 0.3, 0, 0, outerR * 1.15);
+          starGrad.addColorStop(0, '#FFF8B0');
+          starGrad.addColorStop(0.48, '#FFD228');
+          starGrad.addColorStop(0.84, '#FF9400');
+          starGrad.addColorStop(1, '#F96B00');
+          ctx.fillStyle = starGrad;
+          ctx.beginPath();
+          for (let k = 0; k < rays * 2; k++) {
+            const isTip = (k % 2) === 0;
+            const ang = baseRot + (k / (rays * 2)) * Math.PI * 2;
+            const jitter = isTip
+              ? (0.84 + 0.24 * Math.sin(k * 2.15 + tSec * 16.0 + bf.seed) + (k % 4 === 0 ? 0.14 : -0.05))
+              : (0.90 + 0.12 * Math.cos(k * 1.7 - tSec * 12.0));
+            const rad = (isTip ? outerR : innerR) * jitter * flicker;
+            const sx = Math.cos(ang) * rad;
+            const sy = Math.sin(ang) * rad;
+            if (k === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // 3) Glossy crimson-red incandescent center orb (signature highlight!)
+          const orbGrad = ctx.createRadialGradient(-coreR * 0.28, -coreR * 0.32, coreR * 0.1, 0, 0, coreR * 1.05);
+          orbGrad.addColorStop(0, '#FF7682');
+          orbGrad.addColorStop(0.36, '#FF1E32');
+          orbGrad.addColorStop(0.85, '#D1091F');
+          orbGrad.addColorStop(1, '#8C0514');
+          ctx.fillStyle = orbGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, coreR * (0.96 + 0.06 * flicker), 0, Math.PI * 2);
+          ctx.fill();
+
+          // Glossy specular crescent on upper-left of red core orb
+          ctx.fillStyle = 'rgba(255, 224, 228, 0.88)';
+          ctx.beginPath();
+          ctx.ellipse(-coreR * 0.26, -coreR * 0.28, coreR * 0.34, coreR * 0.19, -0.55, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 4) Three dancing micro-sparks sizzling off the burning wick
+          for (let s = 0; s < 3; s++) {
+            const ph = (tSec * 2.1 + s * 0.333 + bf.seed * 0.37) % 1;
+            const ang = -1.25 + s * 1.35 + Math.sin(bf.seed + s * 2.4) * 0.45;
+            const dist = coreR * 0.8 + ph * outerR * 1.45;
+            const spX = Math.cos(ang) * dist;
+            const spY = Math.sin(ang) * dist + ph * ph * outerR * 0.55;
+            const spR = Math.max(1.0, coreR * 0.24 * (1 - ph));
+            ctx.globalAlpha = Math.max(0, 1 - ph);
+            ctx.fillStyle = ph < 0.45 ? '#FFF9C4' : '#FFB703';
+            ctx.beginPath();
+            ctx.arc(spX, spY, spR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
           ctx.restore();
         });
       }

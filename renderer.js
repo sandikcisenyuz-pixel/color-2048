@@ -419,6 +419,275 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return [];
   }
 
+  // ---- Iconic 3D Spiky Sphere Bomb with Iron Collar, Curved Braided Fuse & Ember Core ----
+  function createSpikySphereBombMesh() {
+    const positions = [];
+    const normals = [];
+    const indices = [];
+
+    const bc = [0, -0.03, 0.02];
+    const sphereR = 0.365;
+    const fRaw = [0.50, 0.72, -0.48];
+    const fLen = Math.hypot(fRaw[0], fRaw[1], fRaw[2]);
+    const fuseDir = [fRaw[0] / fLen, fRaw[1] / fLen, fRaw[2] / fLen];
+
+    const P0 = [bc[0] + fuseDir[0] * 0.405, bc[1] + fuseDir[1] * 0.405, bc[2] + fuseDir[2] * 0.405];
+    const P1 = [bc[0] + fuseDir[0] * 0.560, bc[1] + fuseDir[1] * 0.560, bc[2] + fuseDir[2] * 0.560];
+    const P2 = [0.415, 0.430, -0.285];
+    const P3 = [0.555, 0.405, -0.255]; // Exact local fuse tip (synced with vfx.js!)
+
+    const tipRelLen = Math.hypot(P3[0] - bc[0], P3[1] - bc[1], P3[2] - bc[2]);
+    const tipDir = [(P3[0] - bc[0]) / tipRelLen, (P3[1] - bc[1]) / tipRelLen, (P3[2] - bc[2]) / tipRelLen];
+
+    function pushTriOutward(i0, i1, i2, ox, oy, oz) {
+      const p0x = positions[i0 * 3], p0y = positions[i0 * 3 + 1], p0z = positions[i0 * 3 + 2];
+      const e1x = positions[i1 * 3] - p0x, e1y = positions[i1 * 3 + 1] - p0y, e1z = positions[i1 * 3 + 2] - p0z;
+      const e2x = positions[i2 * 3] - p0x, e2y = positions[i2 * 3 + 1] - p0y, e2z = positions[i2 * 3 + 2] - p0z;
+      const cx = e1y * e2z - e1z * e2y;
+      const cy = e1z * e2x - e1x * e2z;
+      const cz = e1x * e2y - e1y * e2x;
+      if (cx * ox + cy * oy + cz * oz >= 0) indices.push(i0, i1, i2);
+      else indices.push(i0, i2, i1);
+    }
+
+    function orthoBasis(dx, dy, dz) {
+      const upx = Math.abs(dy) < 0.9 ? 0 : 1;
+      const upy = Math.abs(dy) < 0.9 ? 1 : 0;
+      const upz = 0;
+      let ux = upy * dz - upz * dy;
+      let uy = upz * dx - upx * dz;
+      let uz = upx * dy - upy * dx;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+      const vx = dy * uz - dz * uy;
+      const vy = dz * ux - dx * uz;
+      const vz = dx * uy - dy * ux;
+      return { ux, uy, uz, vx, vy, vz };
+    }
+
+    function addUVSphere(cx, cy, cz, radius, lonSegs, latSegs) {
+      const baseV = positions.length / 3;
+      for (let iy = 0; iy <= latSegs; iy++) {
+        const phi = (iy / latSegs) * Math.PI;
+        const sinP = Math.sin(phi), cosP = Math.cos(phi);
+        for (let ix = 0; ix <= lonSegs; ix++) {
+          const theta = (ix / lonSegs) * Math.PI * 2;
+          const nx = sinP * Math.cos(theta);
+          const ny = cosP;
+          const nz = sinP * Math.sin(theta);
+          positions.push(cx + nx * radius, cy + ny * radius, cz + nz * radius);
+          normals.push(nx, ny, nz);
+        }
+      }
+      const stride = lonSegs + 1;
+      for (let iy = 0; iy < latSegs; iy++) {
+        for (let ix = 0; ix < lonSegs; ix++) {
+          const a = baseV + iy * stride + ix;
+          const b = a + stride;
+          const c = b + 1;
+          const d = a + 1;
+          const ox = normals[a * 3] + normals[b * 3] + normals[c * 3] + normals[d * 3];
+          const oy = normals[a * 3 + 1] + normals[b * 3 + 1] + normals[c * 3 + 1] + normals[d * 3 + 1];
+          const oz = normals[a * 3 + 2] + normals[b * 3 + 2] + normals[c * 3 + 2] + normals[d * 3 + 2];
+          if (iy > 0) pushTriOutward(a, d, b, ox, oy, oz);
+          if (iy < latSegs - 1) pushTriOutward(b, d, c, ox, oy, oz);
+        }
+      }
+    }
+
+    // 1) Glossy Dark Cast-Iron Sphere Core
+    addUVSphere(bc[0], bc[1], bc[2], sphereR, 24, 16);
+
+    // 2) ~21 Smooth Chunky Conical Spikes around the sphere (leaving fuse collar & wick clear)
+    const spikeTotal = 26;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const coneSegs = 10;
+    for (let s = 0; s < spikeTotal; s++) {
+      const sy = 1 - ((s + 0.5) / spikeTotal) * 2;
+      const sRad = Math.sqrt(Math.max(0, 1 - sy * sy));
+      const theta = goldenAngle * s + 0.42;
+      const dx = Math.cos(theta) * sRad;
+      const dy = sy;
+      const dz = Math.sin(theta) * sRad;
+
+      if (dx * fuseDir[0] + dy * fuseDir[1] + dz * fuseDir[2] > 0.58) continue;
+      if (dx * tipDir[0] + dy * tipDir[1] + dz * tipDir[2] > 0.72) continue;
+
+      const baseDist = 0.312;
+      const baseR = 0.098;
+      const tipDist = dy < -0.52 ? 0.485 : 0.555;
+      const shoulderDist = tipDist - 0.015;
+      const shoulderR = 0.012;
+      const { ux, uy, uz, vx, vy, vz } = orthoBasis(dx, dy, dz);
+      const slopeTilt = baseR / Math.max(0.05, tipDist - baseDist);
+
+      const baseRingStart = positions.length / 3;
+      const tipRingStart = baseRingStart + coneSegs;
+      for (let k = 0; k < coneSegs; k++) {
+        const ang = (k / coneSegs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rx = ux * ca + vx * sa;
+        const ry = uy * ca + vy * sa;
+        const rz = uz * ca + vz * sa;
+        let nnx = rx + dx * slopeTilt;
+        let nny = ry + dy * slopeTilt;
+        let nnz = rz + dz * slopeTilt;
+        const nl = Math.hypot(nnx, nny, nnz) || 1;
+        positions.push(
+          bc[0] + dx * baseDist + rx * baseR,
+          bc[1] + dy * baseDist + ry * baseR,
+          bc[2] + dz * baseDist + rz * baseR
+        );
+        normals.push(nnx / nl, nny / nl, nnz / nl);
+      }
+      for (let k = 0; k < coneSegs; k++) {
+        const ang = (k / coneSegs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rx = ux * ca + vx * sa;
+        const ry = uy * ca + vy * sa;
+        const rz = uz * ca + vz * sa;
+        let nnx = rx + dx * (slopeTilt * 1.4);
+        let nny = ry + dy * (slopeTilt * 1.4);
+        let nnz = rz + dz * (slopeTilt * 1.4);
+        const nl = Math.hypot(nnx, nny, nnz) || 1;
+        positions.push(
+          bc[0] + dx * shoulderDist + rx * shoulderR,
+          bc[1] + dy * shoulderDist + ry * shoulderR,
+          bc[2] + dz * shoulderDist + rz * shoulderR
+        );
+        normals.push(nnx / nl, nny / nl, nnz / nl);
+      }
+      const apexIdx = positions.length / 3;
+      positions.push(bc[0] + dx * tipDist, bc[1] + dy * tipDist, bc[2] + dz * tipDist);
+      normals.push(dx, dy, dz);
+
+      for (let k = 0; k < coneSegs; k++) {
+        const k2 = (k + 1) % coneSegs;
+        const b0 = baseRingStart + k, b1 = baseRingStart + k2;
+        const t0 = tipRingStart + k, t1 = tipRingStart + k2;
+        const ox = normals[b0 * 3] + normals[b1 * 3];
+        const oy = normals[b0 * 3 + 1] + normals[b1 * 3 + 1];
+        const oz = normals[b0 * 3 + 2] + normals[b1 * 3 + 2];
+        pushTriOutward(b0, b1, t1, ox, oy, oz);
+        pushTriOutward(b0, t1, t0, ox, oy, oz);
+        pushTriOutward(t0, t1, apexIdx, ox + dx, oy + dy, oz + dz);
+      }
+    }
+
+    // 3) Tilted Cylindrical Iron Fuse Collar with Chamfered Top Rim
+    const collarSegs = 16;
+    const collarD0 = 0.305, collarD1 = 0.422, collarDTop = 0.436;
+    const collarR = 0.118, collarBevelR = 0.106;
+    const fBasis = orthoBasis(fuseDir[0], fuseDir[1], fuseDir[2]);
+
+    const colWallStart = positions.length / 3;
+    for (let k = 0; k < collarSegs; k++) {
+      const ang = (k / collarSegs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const rx = fBasis.ux * ca + fBasis.vx * sa;
+      const ry = fBasis.uy * ca + fBasis.vy * sa;
+      const rz = fBasis.uz * ca + fBasis.vz * sa;
+      positions.push(bc[0] + fuseDir[0] * collarD0 + rx * collarR, bc[1] + fuseDir[1] * collarD0 + ry * collarR, bc[2] + fuseDir[2] * collarD0 + rz * collarR);
+      normals.push(rx, ry, rz);
+      positions.push(bc[0] + fuseDir[0] * collarD1 + rx * collarR, bc[1] + fuseDir[1] * collarD1 + ry * collarR, bc[2] + fuseDir[2] * collarD1 + rz * collarR);
+      normals.push(rx, ry, rz);
+      const bnx = rx * 0.55 + fuseDir[0] * 0.84, bny = ry * 0.55 + fuseDir[1] * 0.84, bnz = rz * 0.55 + fuseDir[2] * 0.84;
+      const bnl = Math.hypot(bnx, bny, bnz) || 1;
+      positions.push(bc[0] + fuseDir[0] * collarDTop + rx * collarBevelR, bc[1] + fuseDir[1] * collarDTop + ry * collarBevelR, bc[2] + fuseDir[2] * collarDTop + rz * collarBevelR);
+      normals.push(bnx / bnl, bny / bnl, bnz / bnl);
+    }
+    for (let k = 0; k < collarSegs; k++) {
+      const k2 = (k + 1) % collarSegs;
+      const a0 = colWallStart + k * 3, a1 = a0 + 1, a2 = a0 + 2;
+      const b0 = colWallStart + k2 * 3, b1 = b0 + 1, b2 = b0 + 2;
+      const ox = normals[a0 * 3] + normals[b0 * 3], oy = normals[a0 * 3 + 1] + normals[b0 * 3 + 1], oz = normals[a0 * 3 + 2] + normals[b0 * 3 + 2];
+      pushTriOutward(a0, b0, b1, ox, oy, oz);
+      pushTriOutward(a0, b1, a1, ox, oy, oz);
+      pushTriOutward(a1, b1, b2, ox + fuseDir[0], oy + fuseDir[1], oz + fuseDir[2]);
+      pushTriOutward(a1, b2, a2, ox + fuseDir[0], oy + fuseDir[1], oz + fuseDir[2]);
+    }
+
+    const capCenterIdx = positions.length / 3;
+    positions.push(bc[0] + fuseDir[0] * collarDTop, bc[1] + fuseDir[1] * collarDTop, bc[2] + fuseDir[2] * collarDTop);
+    normals.push(fuseDir[0], fuseDir[1], fuseDir[2]);
+    const capRingStart = positions.length / 3;
+    for (let k = 0; k < collarSegs; k++) {
+      const ang = (k / collarSegs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const rx = fBasis.ux * ca + fBasis.vx * sa;
+      const ry = fBasis.uy * ca + fBasis.vy * sa;
+      const rz = fBasis.uz * ca + fBasis.vz * sa;
+      positions.push(bc[0] + fuseDir[0] * collarDTop + rx * collarBevelR, bc[1] + fuseDir[1] * collarDTop + ry * collarBevelR, bc[2] + fuseDir[2] * collarDTop + rz * collarBevelR);
+      normals.push(fuseDir[0], fuseDir[1], fuseDir[2]);
+    }
+    for (let k = 0; k < collarSegs; k++) {
+      const k2 = (k + 1) % collarSegs;
+      pushTriOutward(capCenterIdx, capRingStart + k, capRingStart + k2, fuseDir[0], fuseDir[1], fuseDir[2]);
+    }
+
+    // 4) Curved Braided Rope Fuse Arching Gracefully Upper-Right
+    function evalBezier(t) {
+      const u = 1 - t;
+      const w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t;
+      return [
+        w0 * P0[0] + w1 * P1[0] + w2 * P2[0] + w3 * P3[0],
+        w0 * P0[1] + w1 * P1[1] + w2 * P2[1] + w3 * P3[1],
+        w0 * P0[2] + w1 * P1[2] + w2 * P2[2] + w3 * P3[2]
+      ];
+    }
+
+    const ropeSteps = 10;
+    const ropeSegs = 10;
+    const ropeR = 0.036;
+    const ropeStart = positions.length / 3;
+    for (let i = 0; i <= ropeSteps; i++) {
+      const t = i / ropeSteps;
+      const pt = evalBezier(t);
+      const ptA = evalBezier(Math.max(0, t - 0.02));
+      const ptB = evalBezier(Math.min(1, t + 0.02));
+      let tx = ptB[0] - ptA[0], ty = ptB[1] - ptA[1], tz = ptB[2] - ptA[2];
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      let ux = ty, uy = -tx, uz = 0;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+      const vx = ty * uz - tz * uy;
+      const vy = tz * ux - tx * uz;
+      const vz = tx * uy - ty * ux;
+      for (let k = 0; k < ropeSegs; k++) {
+        const ang = (k / ropeSegs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rx = ux * ca + vx * sa;
+        const ry = uy * ca + vy * sa;
+        const rz = uz * ca + vz * sa;
+        positions.push(pt[0] + rx * ropeR, pt[1] + ry * ropeR, pt[2] + rz * ropeR);
+        normals.push(rx, ry, rz);
+      }
+    }
+    for (let i = 0; i < ropeSteps; i++) {
+      const r0 = ropeStart + i * ropeSegs;
+      const r1 = ropeStart + (i + 1) * ropeSegs;
+      for (let k = 0; k < ropeSegs; k++) {
+        const k2 = (k + 1) % ropeSegs;
+        const a0 = r0 + k, a1 = r0 + k2, b0 = r1 + k, b1 = r1 + k2;
+        const ox = normals[a0 * 3] + normals[a1 * 3];
+        const oy = normals[a0 * 3 + 1] + normals[a1 * 3 + 1];
+        const oz = normals[a0 * 3 + 2] + normals[a1 * 3 + 2];
+        pushTriOutward(a0, a1, b1, ox, oy, oz);
+        pushTriOutward(a0, b1, b0, ox, oy, oz);
+      }
+    }
+
+    // 5) Glowing Crimson-Orange Fuse Tip Ember Core
+    addUVSphere(P3[0], P3[1], P3[2], 0.056, 10, 8);
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
   // ---- Real 3D Toy-Brick Studded Cube Mesh Builder (World 6: Moonlight Brick Kingdom!) ----
   function createToyBrickCubeMesh(coreHalf = 0.462, coreRadius = 0.092, coreSegs = 3) {
     const base = createRoundedBoxMesh(coreHalf, coreHalf, coreHalf, coreRadius, coreSegs);
@@ -791,151 +1060,97 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
         float flatMask = smoothstep(0.92, 0.992, maxAxis);
 
-        // ---- SPECIAL POWER CUBE 1: WORLD-THEMED 3D BOMB (3x3 BLAST) ----
+        // ---- SPECIAL POWER CUBE 1: ICONIC 3D SPIKY SPHERE BOMB WITH BRAIDED FUSE ----
         if (uTileType > 0.5 && uTileType < 1.5) {
-          float pulse = 0.55 + 0.45 * sin(uTime * 5.2);
-          float rDist = length(fuv);
-          float ang = atan(fuv.y, fuv.x + 0.0001);
+          float pulse = 0.55 + 0.45 * sin(uTime * 5.8);
           vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
-          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
-          float d2 = max(dot(N, L2), 0.0) * 0.18;
+          float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.24;
           vec3 H1 = normalize(L1 + V);
+          vec3 Htop = normalize(Ltop + V);
           float ndh1 = max(dot(N, H1), 0.0001);
+          float ndht = max(dot(N, Htop), 0.0001);
           float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
 
-          // Exact 3D Rounded-Box SDF outside the core cube (covers BOTH axial & diagonal spikes!)
-          float coreOff = (uWorldId > 1.5 && uWorldId < 2.5) ? 0.245 : 0.28;
-          float coreRad = (uWorldId > 1.5 && uWorldId < 2.5) ? 0.102 : 0.115;
-          vec3 qb = abs(vLocalPos) - vec3(coreOff);
-          float dOutCore = length(max(qb, 0.0)) + min(max(qb.x, max(qb.y, qb.z)), 0.0) - coreRad;
-          float spikeMask = smoothstep(0.010, 0.042, dOutCore);
-          float tipGlow = smoothstep(0.055, 0.150, dOutCore);
+          vec3 bc = vec3(0.0, -0.03, 0.02);
+          vec3 q = vLocalPos - bc;
+          float rLen = length(q);
+          vec3 qDir = q / max(rLen, 0.0001);
+          vec3 fuseDir = normalize(vec3(0.50, 0.72, -0.48));
+          vec3 fuseTip = vec3(0.555, 0.405, -0.255);
+          float projF = dot(q, fuseDir);
+          float perpF = length(q - fuseDir * projF);
+          float fCone = dot(qDir, fuseDir);
+          float distTip = length(vLocalPos - fuseTip);
 
-          if (uWorldId > 1.5 && uWorldId < 2.5) {
-            // WORLD 2 GLACIER: SPIKY FROST-CRYSTAL ICE BOMB!
-            float frostStar = 0.13 + 0.05 * cos(ang * 6.0 - uTime * 1.6);
-            float coreStar = (1.0 - smoothstep(frostStar - 0.02, frostStar + 0.02, rDist)) * flatMask * (1.0 - spikeMask);
-            vec3 iceDark = vec3(0.06, 0.22, 0.46);
-            vec3 iceBright = vec3(0.24, 0.72, 0.98);
-            vec3 body = mix(iceDark, iceBright, clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                      + vec3(0.90, 0.98, 1.0) * pow(ndh1, 64.0) * 0.65
-                      + vec3(0.55, 0.92, 1.0) * pow(nv, 2.6) * (0.34 + 0.24 * pulse);
-            vec3 spikeBase = mix(vec3(0.38, 0.86, 1.0), vec3(0.96, 0.99, 1.0), clamp(d1 * 0.65 + tipGlow * 0.65, 0.0, 1.0));
-            spikeBase += vec3(1.0, 1.0, 1.0) * pow(ndh1, 42.0) * 0.85;
-            vec3 frostCore = mix(vec3(0.52, 0.95, 1.0), vec3(1.0, 1.0, 1.0), clamp(0.45 + 0.55 * pulse, 0.0, 1.0));
-            col = mix(body, frostCore, coreStar);
-            col = mix(col, spikeBase, spikeMask);
-            col += vec3(0.50, 0.92, 1.0) * tipGlow * 0.28 * pulse;
+          // Subtle world-harmonized Fresnel bounce so bomb feels native to all 10 3D worlds
+          vec3 worldSheen = mix(vec3(0.50, 0.56, 0.66), uTrimColor, 0.42);
+          float sparkGlowProx = (1.0 - smoothstep(0.08, 0.46, distTip)) * (0.24 + 0.16 * pulse);
 
-          } else if (uWorldId > 2.5 && uWorldId < 3.5) {
-            // WORLD 3 VOLCANO: SPIKY MOLTEN MAGMA SEA-MINE BOMB!
-            float crackWave = abs(sin(vLocalPos.x * 16.0 + vLocalPos.y * 12.0) * cos(vLocalPos.z * 16.0));
-            float lavaCrack = (1.0 - smoothstep(0.02, 0.14, crackWave)) * (1.0 - spikeMask);
-            vec3 charRock = mix(vec3(0.10, 0.06, 0.06), vec3(0.28, 0.14, 0.12), clamp(d1 * 0.82 + 0.10, 0.0, 1.0))
-                          + vec3(1.0, 0.58, 0.22) * pow(ndh1, 42.0) * 0.36;
-            vec3 lava = mix(vec3(0.98, 0.28, 0.04), vec3(1.0, 0.92, 0.45), clamp(pulse * 0.6 + tipGlow * 0.6, 0.0, 1.0));
-            vec3 hornMetal = mix(vec3(0.22, 0.14, 0.12), vec3(0.96, 0.52, 0.12), clamp(d1 * 0.5 + tipGlow * 0.85, 0.0, 1.0))
-                           + vec3(1.0, 0.90, 0.60) * pow(ndh1, 36.0) * 0.55;
-            col = mix(charRock, lava, lavaCrack * (0.65 + 0.35 * pulse));
-            col = mix(col, hornMetal, spikeMask);
-            col += vec3(1.0, 0.45, 0.08) * (tipGlow * 0.52 + pow(nv, 3.0) * 0.28) * pulse;
+          if (distTip < 0.064) {
+            // 1) INCANDESCENT CRIMSON-GOLD FUSE EMBER ORB
+            float hotCore = pow(ndh1, 18.0) * 0.65 + (1.0 - smoothstep(0.0, 0.056, distTip)) * 0.45;
+            vec3 emberBase = mix(vec3(0.86, 0.04, 0.10), vec3(1.0, 0.24, 0.18), clamp(d1 * 0.7 + 0.3, 0.0, 1.0));
+            col = emberBase + vec3(1.0, 0.88, 0.35) * (hotCore * 0.55 + pulse * 0.26);
 
-          } else if (uWorldId > 3.5 && uWorldId < 4.5) {
-            // WORLD 4 ATLANTIS: BRASS-HORNED CORAL SEA-MINE BOMB!
-            float ringDist = abs(rDist - 0.165);
-            float pearlGlow = (1.0 - smoothstep(0.018, 0.040, ringDist)) * flatMask * (1.0 - spikeMask);
-            vec3 seaBody = mix(vec3(0.04, 0.20, 0.32), vec3(0.08, 0.52, 0.66), clamp(d1 * 0.85 + d2 + 0.12, 0.0, 1.0))
-                         + vec3(0.68, 0.98, 0.95) * pow(ndh1, 56.0) * 0.58
-                         + vec3(0.24, 0.95, 0.86) * pow(nv, 2.8) * (0.30 + 0.22 * pulse);
-            vec3 brassHorn = mix(vec3(0.46, 0.28, 0.06), vec3(1.0, 0.84, 0.34), clamp(d1 * 0.82 + 0.18, 0.0, 1.0))
-                           + vec3(1.0, 0.98, 0.82) * pow(ndh1, 40.0) * 0.72;
-            vec3 aquaTip = mix(brassHorn, vec3(0.42, 1.0, 0.92), tipGlow * (0.55 + 0.35 * pulse));
-            col = mix(seaBody, vec3(0.55, 1.0, 0.94), pearlGlow * (0.7 + 0.3 * pulse));
-            col = mix(col, aquaTip, spikeMask);
+          } else if (fCone > 0.82 && projF > 0.438) {
+            // 2) DIAGONAL-STRIPED BRAIDED ROPE FUSE
+            float stripeWave = sin((vLocalPos.x * 1.15 + vLocalPos.y * 0.85 - vLocalPos.z * 0.65) * 95.0);
+            float whiteBand = smoothstep(-0.18, 0.20, stripeWave);
+            float grooveAO = 0.68 + 0.32 * smoothstep(-0.75, 0.35, stripeWave);
+            vec3 cordDark = vec3(0.11, 0.12, 0.15);
+            vec3 cordLight = vec3(0.95, 0.93, 0.88);
+            vec3 cordCol = mix(cordDark, cordLight, whiteBand);
+            col = cordCol * (0.48 + 0.58 * d1 + d2 * 0.35) * grooveAO;
+            col += vec3(1.0, 0.96, 0.88) * pow(ndh1, 28.0) * 0.22 * whiteBand;
+            col += vec3(1.0, 0.56, 0.14) * sparkGlowProx * 0.95;
 
-          } else if (uWorldId > 4.5 && uWorldId < 5.5) {
-            // WORLD 5 SKY CITADEL: CELESTIAL GOLDEN STARBURST CROWN BOMB!
-            vec3 royalBody = mix(vec3(0.22, 0.10, 0.44), vec3(0.52, 0.26, 0.86), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                           + vec3(1.0, 0.92, 1.0) * pow(ndh1, 60.0) * 0.62
-                           + vec3(1.0, 0.84, 0.42) * pow(nv, 2.6) * (0.32 + 0.25 * pulse);
-            vec3 rayGold = mix(vec3(0.76, 0.48, 0.08), vec3(1.0, 0.96, 0.68), clamp(d1 * 0.65 + tipGlow * 0.75, 0.0, 1.0))
-                         + vec3(1.0, 1.0, 0.95) * pow(ndh1, 44.0) * 0.85;
-            col = mix(royalBody, rayGold, spikeMask);
-            col += vec3(1.0, 0.94, 0.58) * tipGlow * 0.42 * pulse;
+          } else if (fCone > 0.82 && rLen > 0.363 && projF <= 0.438) {
+            // 3) BRUSHED DARK-IRON FUSE COLLAR WITH CONCENTRIC SILVER RIM RINGS
+            vec3 gunDark = vec3(0.10, 0.115, 0.14);
+            vec3 gunMid  = vec3(0.32, 0.36, 0.42);
+            vec3 metalCol = mix(gunDark, gunMid, clamp(d1 * 0.88 + d2 + 0.10, 0.0, 1.0))
+                          + vec3(0.94, 0.97, 1.0) * (pow(ndh1, 38.0) * 0.62 + pow(ndht, 24.0) * 0.24);
+            float isTopCap = smoothstep(0.424, 0.433, projF);
+            float outerRing = (1.0 - smoothstep(0.006, 0.014, abs(perpF - 0.101))) * isTopCap;
+            float innerRing = (1.0 - smoothstep(0.005, 0.012, abs(perpF - 0.066))) * isTopCap;
+            float boreHole = (1.0 - smoothstep(0.036, 0.048, perpF)) * isTopCap;
+            vec3 capCol = mix(metalCol * 0.72, vec3(0.94, 0.96, 1.0), clamp(outerRing + innerRing * 0.88, 0.0, 1.0));
+            capCol = mix(capCol, vec3(0.04, 0.045, 0.055), boreHole * 0.92);
+            col = mix(metalCol, capCol, isTopCap);
+            col += vec3(1.0, 0.62, 0.20) * sparkGlowProx * 0.45;
 
-          } else if (uWorldId > 5.5 && uWorldId < 6.5) {
-            // WORLD 6 MOONLIGHT BRICK TEMPLE: DUAL-CRYSTAL CYAN & MAGENTA SPIKY NEBULA BOMB!
-            float isDiag = smoothstep(0.18, 0.28, min(abs(vLocalPos.x), min(abs(vLocalPos.y), abs(vLocalPos.z))));
-            vec3 nebulaCore = mix(vec3(0.08, 0.10, 0.30), vec3(0.24, 0.22, 0.64), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                            + vec3(0.86, 0.92, 1.0) * pow(ndh1, 62.0) * 0.64
-                            + vec3(0.95, 0.42, 0.88) * pow(nv, 2.6) * (0.36 + 0.24 * pulse);
-            vec3 cyanCrystal = mix(vec3(0.10, 0.74, 0.96), vec3(0.88, 1.0, 1.0), clamp(d1 * 0.62 + tipGlow * 0.72, 0.0, 1.0));
-            vec3 pinkCrystal = mix(vec3(0.92, 0.24, 0.68), vec3(1.0, 0.86, 0.96), clamp(d1 * 0.62 + tipGlow * 0.72, 0.0, 1.0));
-            vec3 spireCol = mix(cyanCrystal, pinkCrystal, isDiag)
-                          + vec3(1.0, 1.0, 1.0) * pow(ndh1, 46.0) * 0.82;
-            col = mix(nebulaCore, spireCol, spikeMask);
-            col += mix(vec3(0.32, 0.94, 1.0), vec3(1.0, 0.46, 0.88), isDiag) * tipGlow * 0.40 * pulse;
-
-          } else if (uWorldId > 6.5 && uWorldId < 7.5) {
-            // WORLD 7 EMERALD FOREST: THORNY BRAMBLE EMERALD BOMB!
-            vec3 barkBody = mix(vec3(0.05, 0.22, 0.10), vec3(0.12, 0.56, 0.24), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                          + vec3(0.85, 1.0, 0.72) * pow(ndh1, 56.0) * 0.55
-                          + vec3(0.45, 0.98, 0.52) * pow(nv, 2.6) * (0.32 + 0.24 * pulse);
-            vec3 thornCol = mix(vec3(0.24, 0.76, 0.28), vec3(0.92, 1.0, 0.56), clamp(d1 * 0.6 + tipGlow * 0.78, 0.0, 1.0))
-                          + vec3(1.0, 1.0, 0.90) * pow(ndh1, 44.0) * 0.78;
-            col = mix(barkBody, thornCol, spikeMask);
-            col += vec3(0.65, 1.0, 0.42) * tipGlow * 0.36 * pulse;
-
-          } else if (uWorldId > 7.5 && uWorldId < 8.5) {
-            // WORLD 8 CLOCKWORK CITADEL: BRASS STEAM-VALVE COG BOMB!
-            vec3 copperBody = mix(vec3(0.24, 0.12, 0.06), vec3(0.64, 0.34, 0.12), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                            + vec3(1.0, 0.88, 0.62) * pow(ndh1, 52.0) * 0.64
-                            + vec3(0.32, 0.86, 1.0) * pow(nv, 2.8) * (0.30 + 0.24 * pulse);
-            vec3 brassSpike = mix(vec3(0.68, 0.44, 0.08), vec3(1.0, 0.92, 0.54), clamp(d1 * 0.7 + tipGlow * 0.65, 0.0, 1.0))
-                            + vec3(1.0, 0.98, 0.86) * pow(ndh1, 42.0) * 0.84;
-            col = mix(copperBody, brassSpike, spikeMask);
-            col += vec3(1.0, 0.78, 0.28) * tipGlow * 0.38 * pulse;
-
-          } else if (uWorldId > 8.5 && uWorldId < 9.5) {
-            // WORLD 9 CRYSTAL CAVERN: PRISMATIC AMETHYST-AQUA GEODE SPIRE BOMB!
-            float isDiag = smoothstep(0.18, 0.28, min(abs(vLocalPos.x), min(abs(vLocalPos.y), abs(vLocalPos.z))));
-            vec3 caveCore = mix(vec3(0.16, 0.06, 0.28), vec3(0.42, 0.16, 0.72), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                          + vec3(0.95, 0.88, 1.0) * pow(ndh1, 64.0) * 0.68
-                          + vec3(0.34, 0.96, 0.92) * pow(nv, 2.5) * (0.36 + 0.24 * pulse);
-            vec3 shardA = mix(vec3(0.84, 0.32, 0.98), vec3(1.0, 0.92, 1.0), clamp(d1 * 0.6 + tipGlow * 0.75, 0.0, 1.0));
-            vec3 shardB = mix(vec3(0.14, 0.84, 0.80), vec3(0.90, 1.0, 0.98), clamp(d1 * 0.6 + tipGlow * 0.75, 0.0, 1.0));
-            vec3 shardCol = mix(shardA, shardB, isDiag) + vec3(1.0) * pow(ndh1, 48.0) * 0.86;
-            col = mix(caveCore, shardCol, spikeMask);
-            col += mix(vec3(0.92, 0.45, 1.0), vec3(0.32, 0.98, 0.92), isDiag) * tipGlow * 0.42 * pulse;
-
-          } else if (uWorldId > 9.5) {
-            // WORLD 10 ETERNAL COSMOS: SUPERNOVA GOLDEN-VIOLET STARBURST BOMB!
-            vec3 voidCore = mix(vec3(0.08, 0.07, 0.26), vec3(0.26, 0.18, 0.66), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
-                          + vec3(1.0, 0.95, 0.78) * pow(ndh1, 66.0) * 0.72
-                          + vec3(1.0, 0.84, 0.32) * pow(nv, 2.5) * (0.38 + 0.26 * pulse);
-            vec3 novaRay = mix(vec3(0.88, 0.56, 0.08), vec3(1.0, 0.98, 0.76), clamp(d1 * 0.6 + tipGlow * 0.82, 0.0, 1.0))
-                         + vec3(1.0, 1.0, 0.96) * pow(ndh1, 48.0) * 0.90;
-            col = mix(voidCore, novaRay, spikeMask);
-            col += vec3(1.0, 0.90, 0.42) * tipGlow * 0.46 * pulse;
+          } else if (rLen > 0.369) {
+            // 4) GLOSSY 3D CRIMSON-RED CONICAL SPIKES
+            float baseAO = smoothstep(0.369, 0.408, rLen);
+            float tipFactor = smoothstep(0.415, 0.550, rLen);
+            vec3 redDeep = vec3(0.44, 0.02, 0.06);
+            vec3 redVivid = vec3(0.99, 0.10, 0.17);
+            vec3 redHot = vec3(1.00, 0.28, 0.26);
+            vec3 spikeBase = mix(redDeep, redVivid, clamp(d1 * 0.88 + d2 + 0.16, 0.0, 1.0));
+            spikeBase = mix(spikeBase, redHot, tipFactor * 0.28);
+            spikeBase *= (0.48 + 0.52 * baseAO);
+            float specCrisp = pow(ndh1, 44.0) * 0.72 + pow(ndht, 26.0) * 0.26;
+            float rimRed = pow(nv, 3.0) * (0.24 + 0.12 * pulse);
+            col = spikeBase
+                + vec3(1.0, 0.88, 0.86) * specCrisp
+                + mix(vec3(1.0, 0.24, 0.30), worldSheen, 0.25) * rimRed
+                + vec3(1.0, 0.58, 0.18) * sparkGlowProx * 0.45;
 
           } else {
-            // WORLD 1 DESERT: CLASSIC SUN BOMB (100% PRESERVED!)
-            float rays = 0.145 + 0.055 * cos(ang * 8.0 + uTime * 1.4);
-            float sunCore = (1.0 - smoothstep(rays - 0.025, rays + 0.020, rDist)) * flatMask;
-            float hotCenter = (1.0 - smoothstep(0.065, 0.115, rDist)) * flatMask;
-            float dFrame = sdRoundBox(fuv, vec2(0.270, 0.270), 0.072);
-            float goldRing = (1.0 - smoothstep(0.016, 0.030, abs(dFrame))) * flatMask;
-
-            vec3 obsidian = mix(vec3(0.11, 0.07, 0.06), vec3(0.32, 0.17, 0.10), clamp(d1 * 0.85 + 0.10, 0.0, 1.0))
-                          + vec3(1.0, 0.72, 0.30) * pow(ndh1, 56.0) * 0.48
-                          + vec3(1.0, 0.65, 0.18) * pow(nv, 3.0) * (0.25 + 0.25 * pulse);
-            vec3 goldLit = mix(vec3(0.55, 0.30, 0.05), vec3(1.0, 0.82, 0.26), d1)
-                         + vec3(1.0, 0.96, 0.75) * pow(ndh1, 32.0) * 0.70;
-            vec3 molten = mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.96, 0.62), clamp(hotCenter + pulse * 0.35, 0.0, 1.0));
-
-            col = mix(obsidian, goldLit, goldRing);
-            col = mix(col, molten, sunCore);
-            col += vec3(1.0, 0.58, 0.12) * (1.0 - smoothstep(0.08, 0.30, rDist)) * 0.32 * pulse * flatMask;
+            // 5) GLOSSY DARK CHARCOAL CAST-IRON SPHERE BODY
+            vec3 ironShadow = vec3(0.055, 0.062, 0.075);
+            vec3 ironLit = vec3(0.245, 0.268, 0.308);
+            vec3 body = mix(ironShadow, ironLit, clamp(d1 * 0.86 + d2 + 0.08, 0.0, 1.0));
+            // Studio softbox glossy highlight (iconic smooth 3D sphere read!)
+            float softSpec = pow(ndh1, 22.0) * 0.22 + pow(ndh1, 68.0) * 0.52 + pow(ndht, 42.0) * 0.24;
+            float fresnel = pow(nv, 3.2) * (0.24 + 0.08 * pulse);
+            // Subtle warm crimson reflection from surrounding spikes on lower shadow bounce
+            vec3 spikeBounce = vec3(0.32, 0.04, 0.06) * max(-N.y, 0.0) * 0.28;
+            col = body + spikeBounce
+                + vec3(0.95, 0.97, 1.0) * softSpec
+                + worldSheen * fresnel * (0.35 + 0.65 * max(N.y, 0.0))
+                + vec3(1.0, 0.55, 0.18) * sparkGlowProx * 0.38;
           }
 
         // ---- SPECIAL POWER CUBE 2 & 3: HORIZONTAL / VERTICAL LIGHTNING BEAM ----
@@ -1715,17 +1930,18 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       9: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.78, 1)),
       10: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.04, 6))
     };
+    const spikySphereBombMeshGL = uploadMesh(createSpikySphereBombMesh());
     worldBombMeshesGL = {
-      1: cubeMeshGL,
-      2: uploadMesh(createSpikyCubeMesh(0.345, 0.10, 2, buildWorldBombSpikes(2))),
-      3: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(3))),
-      4: uploadMesh(createSpikyCubeMesh(0.39, 0.14, 5, buildWorldBombSpikes(4))),
-      5: uploadMesh(createSpikyCubeMesh(0.39, 0.12, 4, buildWorldBombSpikes(5))),
-      6: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(6))),
-      7: uploadMesh(createSpikyCubeMesh(0.37, 0.11, 2, buildWorldBombSpikes(7))),
-      8: uploadMesh(createSpikyCubeMesh(0.38, 0.10, 2, buildWorldBombSpikes(8))),
-      9: uploadMesh(createSpikyCubeMesh(0.35, 0.10, 2, buildWorldBombSpikes(9))),
-      10: uploadMesh(createSpikyCubeMesh(0.37, 0.12, 3, buildWorldBombSpikes(10)))
+      1: spikySphereBombMeshGL,
+      2: spikySphereBombMeshGL,
+      3: spikySphereBombMeshGL,
+      4: spikySphereBombMeshGL,
+      5: spikySphereBombMeshGL,
+      6: spikySphereBombMeshGL,
+      7: spikySphereBombMeshGL,
+      8: spikySphereBombMeshGL,
+      9: spikySphereBombMeshGL,
+      10: spikySphereBombMeshGL
     };
     boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
 
@@ -1915,12 +2131,55 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     let rgb = item.rgb;
 
     if (kind === 'bomb') {
-      if (world.id === 2) rgb = [0.14, 0.56, 0.88];
-      else if (world.id === 3) rgb = [0.22, 0.11, 0.10];
-      else if (world.id === 4) rgb = [0.06, 0.40, 0.54];
-      else if (world.id === 5) rgb = [0.42, 0.20, 0.72];
-      else if (world.id === 6) rgb = [0.18, 0.18, 0.52];
-      else rgb = [0.22, 0.13, 0.09];
+      // Canvas 2D Fallback: Glossy Charcoal Spiky Sphere Bomb + Crimson Spikes + Collar + Braided Fuse!
+      const pCen = projectPt(mvp, 0, -0.03, 0.02, w, h);
+      const pEdge = projectPt(mvp, 0.365, -0.03, 0.02, w, h);
+      const bRad = Math.max(8, Math.hypot(pEdge.x - pCen.x, pEdge.y - pCen.y));
+      ctx.save();
+      // Perimeter crimson conical spikes
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + 0.15;
+        if (Math.cos(a) > 0.45 && Math.sin(a) < -0.35) continue;
+        const tipX = pCen.x + Math.cos(a) * bRad * 1.50;
+        const tipY = pCen.y + Math.sin(a) * bRad * 1.50;
+        const b1x = pCen.x + Math.cos(a - 0.24) * bRad * 0.86;
+        const b1y = pCen.y + Math.sin(a - 0.24) * bRad * 0.86;
+        const b2x = pCen.x + Math.cos(a + 0.24) * bRad * 0.86;
+        const b2y = pCen.y + Math.sin(a + 0.24) * bRad * 0.86;
+        ctx.fillStyle = '#E5192B';
+        ctx.beginPath(); ctx.moveTo(b1x, b1y); ctx.lineTo(tipX, tipY); ctx.lineTo(b2x, b2y); ctx.closePath();
+        ctx.fill();
+      }
+      // Glossy dark charcoal sphere body
+      const sg = ctx.createRadialGradient(pCen.x - bRad * 0.32, pCen.y - bRad * 0.34, bRad * 0.08, pCen.x, pCen.y, bRad);
+      sg.addColorStop(0, '#5A6170');
+      sg.addColorStop(0.38, '#282C34');
+      sg.addColorStop(1, '#0F1116');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(pCen.x, pCen.y, bRad, 0, Math.PI * 2); ctx.fill();
+      // Front crimson spikes
+      [[-0.36, -0.25], [0.22, -0.10], [-0.10, 0.24], [0.36, 0.32]].forEach(([ox, oy]) => {
+        const sx = pCen.x + ox * bRad, sy = pCen.y + oy * bRad;
+        ctx.fillStyle = '#F01D2E';
+        ctx.beginPath(); ctx.arc(sx, sy, bRad * 0.20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FF7E86';
+        ctx.beginPath(); ctx.arc(sx - bRad * 0.05, sy - bRad * 0.06, bRad * 0.07, 0, Math.PI * 2); ctx.fill();
+      });
+      // Collar + curved braided fuse
+      const pCol = projectPt(mvp, 0.22, 0.28, -0.19, w, h);
+      const pTip = projectPt(mvp, 0.555, 0.405, -0.255, w, h);
+      ctx.strokeStyle = '#333944';
+      ctx.lineWidth = Math.max(4, bRad * 0.32);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pCen.x + bRad * 0.45, pCen.y - bRad * 0.50); ctx.lineTo(pCol.x, pCol.y); ctx.stroke();
+      ctx.strokeStyle = '#F4F2EC';
+      ctx.lineWidth = Math.max(2.6, bRad * 0.16);
+      ctx.beginPath(); ctx.moveTo(pCol.x, pCol.y); ctx.quadraticCurveTo((pCol.x + pTip.x) * 0.5, pTip.y - bRad * 0.35, pTip.x, pTip.y); ctx.stroke();
+      ctx.strokeStyle = '#1E2128';
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.restore();
+      return;
     }
     else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.12, 0.56, 0.94];
     else if (kind === 'joker') {
