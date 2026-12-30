@@ -39,10 +39,13 @@
   const menuToggleIconEl = document.getElementById('menuToggleIcon');
   const menuLevelPillEl = document.getElementById('menuLevelPill');
   const menuRescuePipEl = document.getElementById('menuRescuePip');
+  const miniObjectivesEl = document.getElementById('miniObjectives');
   const movesCrestEl = document.getElementById('movesCrest');
   const movesLeftNumEl = document.getElementById('movesLeftNum');
   const royalMenuPanel = document.getElementById('royalMenuPanel');
   const menuCloseBtn = document.getElementById('menuCloseBtn');
+  const menuDailyBtn = document.getElementById('menuDailyBtn');
+  const menuDailyIconEl = document.getElementById('menuDailyIcon');
 
   const mapBtn = document.getElementById('mapBtn');
   const crestCrownSlot = document.getElementById('crestCrownSlot');
@@ -68,8 +71,16 @@
   const overlayBadgeEl = document.getElementById('overlayBadge');
   const overlayStarsEl = document.getElementById('overlayStars');
   const overlaySubtitleEl = document.getElementById('overlaySubtitle');
+  const overlayShareBtn = document.getElementById('overlayShareBtn');
   const overlayPrimaryBtn = document.getElementById('overlayPrimaryBtn');
   const overlaySecondaryBtn = document.getElementById('overlaySecondaryBtn');
+
+  const tutorialOverlayEl = document.getElementById('tutorialOverlay');
+  const tutorialRibbonEl = document.getElementById('tutorialRibbon');
+  const tutorialIconEl = document.getElementById('tutorialIcon');
+  const tutorialTitleEl = document.getElementById('tutorialTitle');
+  const tutorialBodyEl = document.getElementById('tutorialBody');
+  const tutorialOkBtn = document.getElementById('tutorialOkBtn');
 
   const kingPanelEl = document.getElementById('kingPanel');
   const kingBtn = document.getElementById('kingBtn');
@@ -92,14 +103,20 @@
   const mapContentEl = document.getElementById('mapContent');
   const mapStarsTotalEl = document.getElementById('mapStarsTotal');
   const exploreToggleBtn = document.getElementById('exploreToggleBtn');
+  const atlasDailyBtn = document.getElementById('atlasDailyBtn');
+  const atlasDailyIconEl = document.getElementById('atlasDailyIcon');
+  const atlasDailySubEl = document.getElementById('atlasDailySub');
+  const atlasDailyTagEl = document.getElementById('atlasDailyTag');
 
   // ---- Persistent Campaign Progress ----
   let progress = {
     currentLevel: 1,
     maxUnlocked: 1,
-    stars: {},       // { "1": 3, "2": 2, ... }
+    stars: {},          // { "1": 3, "2": 2, ... }
     sound: true,
-    exploreAll: false
+    exploreAll: false,
+    seenTutorials: {},  // { "1": true, "3": true, ... }
+    dailyBest: {}       // { "YYYY-MM-DD": { moves: 15, stars: 3 } }
   };
 
   function loadProgress() {
@@ -113,6 +130,8 @@
         if (d.stars && typeof d.stars === 'object') progress.stars = d.stars;
         if (typeof d.sound === 'boolean') progress.sound = d.sound;
         if (typeof d.exploreAll === 'boolean') progress.exploreAll = d.exploreAll;
+        if (d.seenTutorials && typeof d.seenTutorials === 'object') progress.seenTutorials = d.seenTutorials;
+        if (d.dailyBest && typeof d.dailyBest === 'object') progress.dailyBest = d.dailyBest;
       }
     } catch (_) {}
   }
@@ -132,10 +151,35 @@
   let kingChargeColors = [];
   let kingReady = false;
   let rescueDanger = 0;
-  let levelStatus = 'playing'; // 'playing' | 'won' | 'lost'
+  let levelStatus = 'playing'; // 'playing' | 'celebrating' | 'won' | 'lost'
   let history = [];
   let nextTileId = 1;
   const levelFailStreaks = {}; // Invisible dynamic mercy/pity tracker per level
+  let isDailyMode = false;
+  let dailyMeta = null;
+  let dailyRngState = 1;
+
+  function nextSeededRand() {
+    let t = (dailyRngState = (dailyRngState + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  function rand() {
+    return isDailyMode ? nextSeededRand() : Math.random();
+  }
+
+  function haptic(pattern) {
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  function rgbToRgba(rgb, alpha = 0.88) {
+    if (!rgb) return `rgba(250, 204, 21, ${alpha})`;
+    return `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})`;
+  }
 
   // Animation Queues
   let rollAnims = [];
@@ -386,6 +430,64 @@
     } catch (_) {}
   }
 
+  function playCoinShimmer() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const freqs = [1318.5, 1760.0, 2093.0, 2637.0];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        const t = now + idx * 0.042;
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.04, t + 0.14);
+        gain.gain.setValueAtTime(0.042 / (idx * 0.22 + 1), t);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.20);
+      });
+    } catch (_) {}
+  }
+
+  function playRoyalTrumpet() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1950, now);
+      filter.connect(ctx.destination);
+
+      const phrases = [
+        { f: 523.25, t: 0.00, d: 0.14, v: 0.065 },
+        { f: 659.25, t: 0.11, d: 0.14, v: 0.072 },
+        { f: 783.99, t: 0.22, d: 0.16, v: 0.078 },
+        { f: 1046.5, t: 0.35, d: 0.48, v: 0.090 },
+        { f: 783.99, t: 0.35, d: 0.46, v: 0.045 },
+        { f: 659.25, t: 0.35, d: 0.44, v: 0.036 }
+      ];
+      phrases.forEach((n) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        const st = now + n.t;
+        osc.frequency.setValueAtTime(n.f, st);
+        gain.gain.setValueAtTime(0.001, st);
+        gain.gain.linearRampToValueAtTime(n.v, st + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0008, st + n.d);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start(st);
+        osc.stop(st + n.d + 0.02);
+      });
+    } catch (_) {}
+  }
+
   // ---- Royal 3D King Companion Controller (Zero System Emojis!) ----
   const KING_LINES = {
     clear2:   ['Harika hamle!', 'Aynen devam!', 'Tertemiz!', 'Güzel yakaladın!'],
@@ -457,6 +559,7 @@
   }
 
   function spawnKingFx(count = 6) {
+    if (count >= 8) playCoinShimmer();
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
       el.className = i % 2 === 0 ? 'king-coin' : 'king-star';
@@ -472,7 +575,7 @@
   }
 
   function syncKingBoardMood(withLine = false) {
-    if (levelStatus === 'won') {
+    if (levelStatus === 'won' || levelStatus === 'celebrating') {
       kingPanelEl.classList.remove('danger-glow');
       setKingMoodClass('ecstatic');
       return;
@@ -557,46 +660,55 @@
   }
 
   // ---- HUD Rendering (Handcrafted Royal Match Plaques & Vector Icons!) ----
-  function renderObjectives() {
+  function renderObjectives(popIndices = null) {
     objectivesBarEl.innerHTML = '<span class="well-label">HEDEF</span>';
+    miniObjectivesEl.innerHTML = '';
     levelDef.objectives.forEach((obj, idx) => {
       const cur = Math.min(obj.count, objProgress[idx] || 0);
       const rem = Math.max(0, obj.count - cur);
       const done = rem === 0;
+      const shouldPop = Array.isArray(popIndices) && popIndices.includes(idx);
 
-      const token = document.createElement('div');
-      token.className = `obj-token ${done ? 'obj-done' : ''}`;
+      function buildToken(isMini) {
+        const token = document.createElement('div');
+        token.className = `${isMini ? 'mini-obj' : 'obj-token'} ${done ? 'obj-done' : ''} ${isMini && shouldPop ? 'mini-pop' : ''}`;
+        if (isMini) token.dataset.objIdx = `${idx}`;
 
-      const iconWrap = document.createElement('span');
-      iconWrap.className = 'obj-token-icon';
-      if (obj.type === 'color') {
-        const gem = document.createElement('span');
-        gem.className = 'obj-gem-cube';
-        gem.style.background = getColorDef(obj.color).css;
-        iconWrap.appendChild(gem);
-      } else if (obj.type === 'shell') {
-        iconWrap.innerHTML = ICONS.shell(worldDef.shellType, 28);
-      } else if (obj.type === 'chest') {
-        iconWrap.innerHTML = ICONS.chest(28);
-      } else if (obj.type === 'booster') {
-        iconWrap.innerHTML = ICONS.booster(28);
-      } else {
-        iconWrap.innerHTML = ICONS.anyGem(28);
+        const iconSize = isMini ? 22 : 28;
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'obj-token-icon';
+        if (obj.type === 'color') {
+          const gem = document.createElement('span');
+          gem.className = 'obj-gem-cube';
+          gem.style.background = getColorDef(obj.color).css;
+          iconWrap.appendChild(gem);
+        } else if (obj.type === 'shell') {
+          iconWrap.innerHTML = ICONS.shell(worldDef.shellType, iconSize);
+        } else if (obj.type === 'chest') {
+          iconWrap.innerHTML = ICONS.chest(iconSize);
+        } else if (obj.type === 'booster') {
+          iconWrap.innerHTML = ICONS.booster(iconSize);
+        } else {
+          iconWrap.innerHTML = ICONS.anyGem(iconSize);
+        }
+        token.appendChild(iconWrap);
+
+        if (done) {
+          const chk = document.createElement('span');
+          chk.className = 'obj-check-wrap';
+          chk.innerHTML = ICONS.checkBadge(isMini ? 16 : 20);
+          token.appendChild(chk);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = 'obj-count-badge txt-outline';
+          badge.textContent = `${rem}`;
+          token.appendChild(badge);
+        }
+        return token;
       }
-      token.appendChild(iconWrap);
 
-      if (done) {
-        const chk = document.createElement('span');
-        chk.className = 'obj-check-wrap';
-        chk.innerHTML = ICONS.checkBadge(20);
-        token.appendChild(chk);
-      } else {
-        const badge = document.createElement('span');
-        badge.className = 'obj-count-badge txt-outline';
-        badge.textContent = `${rem}`;
-        token.appendChild(badge);
-      }
-      objectivesBarEl.appendChild(token);
+      objectivesBarEl.appendChild(buildToken(false));
+      miniObjectivesEl.appendChild(buildToken(true));
     });
   }
 
@@ -659,6 +771,7 @@
 
   function getEffectiveMaxMoves() {
     if (!levelDef.maxMoves) return null;
+    if (isDailyMode) return levelDef.maxMoves;
     const fails = levelFailStreaks[levelDef.id] || 0;
     const mercyExtra = fails >= 3 ? 5 : fails >= 2 ? 3 : fails === 1 ? 1 : 0;
     return levelDef.maxMoves + mercyExtra;
@@ -681,8 +794,8 @@
   }
 
   // ---- Objective & Charge Accounting ----
-  function recordObjective(type, colorId = 0, amount = 1) {
-    let changed = false;
+  function recordObjective(type, colorId = 0, amount = 1, srcRow = null, srcCol = null) {
+    const hitIndices = [];
     for (let i = 0; i < levelDef.objectives.length; i++) {
       const obj = levelDef.objectives[i];
       if (objProgress[i] >= obj.count) continue;
@@ -692,10 +805,25 @@
         (obj.type === type && type !== 'color' && type !== 'any')
       ) {
         objProgress[i] = Math.min(obj.count, objProgress[i] + amount);
-        changed = true;
+        hitIndices.push(i);
       }
     }
-    if (changed) renderObjectives();
+    if (hitIndices.length) {
+      renderObjectives(hitIndices);
+      if (srcRow !== null && srcCol !== null) {
+        const p = cellXZ(srcRow, srcCol);
+        const orbColor =
+          type === 'gem' && colorId ? rgbToRgba(getColorDef(colorId).rgb, 0.90) :
+          type === 'shell' ? rgbToRgba(worldDef.shellRgb, 0.92) :
+          type === 'booster' ? 'rgba(56, 189, 248, 0.92)' :
+          'rgba(250, 204, 21, 0.94)';
+        hitIndices.forEach((idx) => {
+          const targetEl = miniObjectivesEl.querySelector(`[data-obj-idx="${idx}"]`);
+          vfx.spawnCollectOrb(p.x, p.z, targetEl, orbColor);
+        });
+        ensureLoop();
+      }
+    }
   }
 
   function addKingCharge(colorId, amount) {
@@ -725,6 +853,7 @@
   // ---- Smart Anti-Frustration Color Spawner (Scales by Level Difficulty + Invisible Pity) ----
   function getLevelAssistFactor() {
     const base = typeof levelDef.assist === 'number' ? levelDef.assist : 0.70;
+    if (isDailyMode) return base;
     const fails = levelFailStreaks[levelDef.id] || 0;
     const pityBoost = fails >= 2 ? 0.18 : fails === 1 ? 0.08 : 0;
     return Math.max(0.35, Math.min(0.95, base + pityBoost));
@@ -763,7 +892,7 @@
       return w;
     });
     const sum = weights.reduce((a, b) => a + b, 0);
-    let roll = Math.random() * sum;
+    let roll = rand() * sum;
     for (let i = 0; i < allowed.length; i++) {
       roll -= weights[i];
       if (roll <= 0) return allowed[i];
@@ -844,7 +973,7 @@
       if (!empty.length) break;
       refillNextQueue();
       const color = nextQueue.shift();
-      const pick = empty[Math.floor(Math.random() * empty.length)];
+      const pick = empty[Math.floor(rand() * empty.length)];
       const tile = { id: nextTileId++, kind: 'gem', color, shell: 0, row: pick.r, col: pick.c };
       grid[pick.r][pick.c] = tile;
 
@@ -872,9 +1001,10 @@
     const t = grid[r][c];
     if (!t || t.kind !== 'gem' || !t.shell || t.shell <= 0) return false;
     t.shell -= 1;
-    recordObjective('shell', 0, 1);
+    recordObjective('shell', 0, 1, r, c);
     addKingCharge(t.color, 1);
     playCrackSound();
+    haptic(16);
     spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35);
     spawnHopAnim(t, r, c, 0);
     return true;
@@ -885,12 +1015,15 @@
     if (!t || t.kind !== 'chest') return false;
     t.hp = (t.hp || 2) - 1;
     playCrackSound();
+    haptic(16);
     spawnShatterFX(r, c, [0.98, 0.80, 0.25], 9, 1.55);
     if (t.hp <= 0) {
       // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
-      recordObjective('chest', 0, 1);
+      recordObjective('chest', 0, 1, r, c);
       addKingCharge(1, 2);
       playFanfare(true);
+      playCoinShimmer();
+      haptic([20, 26, 32]);
       triggerShake(0.18);
       showToast('HAZİNE AÇILDI! JOKER!');
       triggerKingReaction('ecstatic', 'chest', 1800, 10);
@@ -979,7 +1112,7 @@
     }
     // Normal gem cleared by a Power Cube booster -> earns Scepter charge!
     grid[r][c] = null;
-    recordObjective('gem', t.color, 1);
+    recordObjective('gem', t.color, 1, r, c);
     addKingCharge(t.color, 1);
     spawnShatterFX(r, c, getColorDef(t.color).rgb, 8, 1.85);
     impactCounter.count += 1;
@@ -1005,7 +1138,7 @@
       if (grid[r] && grid[r][c] && grid[r][c].id === tile.id) {
         grid[r][c] = null;
       }
-      recordObjective('booster', 0, 1);
+      recordObjective('booster', 0, 1, r, c);
       impact.count += 2;
 
       const kind = comboKind || tile.kind;
@@ -1013,6 +1146,7 @@
 
       if (kind === 'mega_5x5') {
         playBoomSound(true);
+        haptic([24, 28, 42]);
         triggerShake(0.32);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, true);
@@ -1023,6 +1157,7 @@
           for (let cc = c - 2; cc <= c + 2; cc++) blastCell(rr, cc, nextChains, impact);
         }
       } else if (kind === 'mega_cross') {
+        haptic([24, 28, 42]);
         triggerShake(0.28);
         spawnBeamFX(r, c, 'h');
         spawnBeamFX(r, c, 'v');
@@ -1035,6 +1170,7 @@
         }
       } else if (kind === 'bomb') {
         playBoomSound(false);
+        haptic([24, 28, 42]);
         triggerShake(0.24);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, false);
@@ -1047,6 +1183,7 @@
           for (let dc = -1; dc <= 1; dc++) blastCell(r + dr, c + dc, nextChains, impact);
         }
       } else if (kind === 'beam_h') {
+        haptic([18, 22, 26]);
         triggerShake(0.18);
         spawnBeamFX(r, c, 'h');
         if (stepIndex === 0) {
@@ -1055,6 +1192,7 @@
         }
         for (let cc = 0; cc < SIZE; cc++) blastCell(r, cc, nextChains, impact);
       } else if (kind === 'beam_v') {
+        haptic([18, 22, 26]);
         triggerShake(0.18);
         spawnBeamFX(r, c, 'v');
         if (stepIndex === 0) {
@@ -1068,6 +1206,7 @@
         const originP = cellXZ(r, c);
         const ribbonHue = `rgba(${Math.round(targetRgb[0]*255)},${Math.round(targetRgb[1]*255)},${Math.round(targetRgb[2]*255)},0.82)`;
         playFanfare(true);
+        haptic([18, 22, 26]);
         triggerShake(0.22);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
         showToast('GÖKKUŞAĞI PATLAMASI!');
@@ -1084,7 +1223,7 @@
                 impact.count += 1;
               } else {
                 grid[rr][cc] = null;
-                recordObjective('gem', targetColor, 1);
+                recordObjective('gem', targetColor, 1, rr, cc);
                 addKingCharge(targetColor, 1);
                 spawnShatterFX(rr, cc, targetRgb, 8, 1.9);
                 clearedPos.push([rr, cc]);
@@ -1114,6 +1253,7 @@
   // ---- KRAL'IN AKTİF ALTIN ASASI (Cinematic Flying Comet + Staggered Celestial Sunbeams!) ----
   function castKingScepter() {
     if (!kingReady || levelStatus !== 'playing') return;
+    if (!tutorialOverlayEl.classList.contains('hidden')) return;
     if (rollAnims.length || vanishAnims.length || pendingClears.length || delayedActions.length) return;
 
     saveSnapshot();
@@ -1125,6 +1265,7 @@
     triggerKingReaction('ecstatic', 'scepter', 2000, 14);
     showToast('KRALIN ALTIN ASASI!');
     playScepterChime(0);
+    haptic([15, 25, 20]);
 
     // Collect ordered magic strike plan: up to 2 chests/shells + up to 3 priority gems
     const strikes = [];
@@ -1167,6 +1308,7 @@
           const p = cellXZ(st.r, st.c);
           vfx.spawnScepterStrike(p.x, p.z, false);
           playScepterChime(idx + 1);
+          haptic(12);
           triggerShake(0.11);
           const cur = grid[st.r][st.c];
           if (!cur) return;
@@ -1176,7 +1318,7 @@
             hitShellAt(st.r, st.c);
           } else if (st.type === 'gem' && cur.kind === 'gem' && !cur.shell) {
             grid[st.r][st.c] = null;
-            recordObjective('gem', cur.color, 1);
+            recordObjective('gem', cur.color, 1, st.r, st.c);
             spawnShatterFX(st.r, st.c, [1.0, 0.86, 0.30], 10, 2.0);
             clearedGemCells.push([st.r, st.c]);
           }
@@ -1192,10 +1334,11 @@
         if (clearedGemCells.length) splashDamageNeighbors(clearedGemCells);
         const empty = getEmptyCells();
         if (empty.length > 0) {
-          const slot = empty[Math.floor(Math.random() * empty.length)];
+          const slot = empty[Math.floor(rand() * empty.length)];
           const p = cellXZ(slot.r, slot.c);
           vfx.spawnScepterStrike(p.x, p.z, true);
           playFanfare(true);
+          haptic([15, 25, 20]);
           triggerShake(0.15);
           const bombTile = { id: nextTileId++, kind: 'bomb', color: 0, shell: 0, row: slot.r, col: slot.c };
           grid[slot.r][slot.c] = bombTile;
@@ -1223,13 +1366,14 @@
       kingCharge,
       kingChargeColors: kingChargeColors.slice(),
       kingReady,
-      rescueDanger
+      rescueDanger,
+      dailyRngState
     });
     if (history.length > 20) history.shift();
   }
 
   function undoMove() {
-    if (!history.length) return;
+    if (!history.length || levelStatus === 'celebrating') return;
     const snap = history.pop();
     clearAllAnims();
     levelStatus = 'playing';
@@ -1241,6 +1385,7 @@
     kingChargeColors = snap.kingChargeColors;
     kingReady = snap.kingReady;
     rescueDanger = snap.rescueDanger;
+    if (typeof snap.dailyRngState === 'number') dailyRngState = snap.dailyRngState;
     overlayEl.classList.add('hidden');
     renderObjectives();
     renderRescueBar();
@@ -1390,6 +1535,7 @@
 
   function move(dir) {
     if (levelStatus !== 'playing') return;
+    if (!tutorialOverlayEl.classList.contains('hidden')) return;
     flushInstantAnims();
     if (levelStatus !== 'playing') return;
 
@@ -1401,7 +1547,8 @@
       kingCharge,
       kingChargeColors: kingChargeColors.slice(),
       kingReady,
-      rescueDanger
+      rescueDanger,
+      dailyRngState
     };
 
     const nextGrid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
@@ -1559,10 +1706,14 @@
                   anchorStatic,
                   at: groupMaxEnd,
                   onResolve: () => {
+                    let gemHits = 0;
+                    let jokerHits = 0;
                     groupTiles.forEach((gt) => {
-                      if (gt.kind === 'joker') recordObjective('booster', 0, 1);
-                      else recordObjective('gem', gt.color, 1);
+                      if (gt.kind === 'joker') jokerHits++;
+                      else gemHits++;
                     });
+                    if (gemHits > 0) recordObjective('gem', groupColor, gemHits, tr, tc);
+                    if (jokerHits > 0) recordObjective('booster', 0, jokerHits, tr, tc);
                     // Combo-Focused Scepter Economy (Active from Level 1!):
                     // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5!
                     if (runLen >= 3) {
@@ -1617,6 +1768,7 @@
 
     if (!moved) {
       playBumpSound();
+      haptic(10);
       triggerKingReaction('blocked', 'blocked', 750, 0);
       if (dir === 'left') targetTiltZ = 0.08;
       else if (dir === 'right') targetTiltZ = -0.08;
@@ -1640,6 +1792,7 @@
     grid = nextGrid;
     glanceKingDirection(dir);
     playRollSound(movingCount);
+    haptic(8);
 
     // Subtle directional impulse tilt
     if (dir === 'left') targetTiltZ = 0.055;
@@ -1658,6 +1811,7 @@
 
         if (totalClearedGems > 0) {
           playClearChord(totalClearedGems, groupCount);
+          haptic(largestGroup >= 4 || groupCount >= 2 ? [18, 22, 26] : 14);
           // Multi-group double/triple combos also award +2 bonus King Scepter charge!
           if (groupCount >= 2) {
             addKingCharge(1, 2);
@@ -1730,6 +1884,7 @@
   // ---- Tap-to-Activate Power Cube on 3D Board ----
   function handleBoardTap(clientX, clientY) {
     if (levelStatus !== 'playing') return false;
+    if (!tutorialOverlayEl.classList.contains('hidden')) return false;
     flushInstantAnims();
     const cell = renderer.pickCellAtClientPos(clientX, clientY, cellXZ);
     if (!cell) return false;
@@ -1742,67 +1897,425 @@
     return true;
   }
 
-  // ---- Level Victory & Loss Royal Parchment Dialogs ----
-  function handleLevelWin() {
-    if (levelStatus !== 'playing') return;
-    levelStatus = 'won';
-    levelFailStreaks[levelDef.id] = 0;
-    const stars = movesUsed <= levelDef.parMoves ? 3
-      : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
-
-    const prevStars = progress.stars[levelDef.id] || 0;
-    if (stars > prevStars) progress.stars[levelDef.id] = stars;
-    if (levelDef.id < LEVELS.length && progress.maxUnlocked < levelDef.id + 1) {
-      progress.maxUnlocked = levelDef.id + 1;
+  // ---- Milestone "Yeni Kural!" Royal Parchment Tutorial Cards ----
+  const TUTORIALS = {
+    1: {
+      ribbon: 'HOŞ GELDİN!',
+      icon: () => ICONS.scepter(44),
+      title: 'Kombo Kur, Altın Asayı Doldur!',
+      body: 'Kaydırarak 2–4 aynı rengi patlat. 3’lü ve 4’lü kombolar Kralın Altın Asasını doldurur ve Güç Küpü üretir!'
+    },
+    3: {
+      ribbon: 'YENİ ENGEL!',
+      icon: () => ICONS.shell(worldDef.shellType, 44),
+      title: 'Kilitli Kabuklar',
+      body: 'Kabuklu küpler yerinden kaymaz. Yanında eşleştirme yap, aynı renkle çarp ya da Güç Küpüyle kır!'
+    },
+    6: {
+      ribbon: 'YENİ KURAL!',
+      icon: () => ICONS.chest(44),
+      title: 'Hazine Sandıkları',
+      body: 'Sandıklar yalnızca 3’lü/4’lü kombo, çifte eşleşme veya Güç Küpüyle çatlar. Açıldığında Gökkuşağı Jokeri verir!'
+    },
+    11: {
+      ribbon: 'YENİ KURAL!',
+      icon: () => ICONS.movesShield(44),
+      title: 'Hamle Limiti Başladı!',
+      body: 'Sağ üstteki kalkan kalan hamleni gösterir. Her hamleyi planla, 3’lü ve 4’lü kombolarla hedefi tamamla!'
+    },
+    21: {
+      ribbon: 'USTALIK KURALI!',
+      icon: () => ICONS.booster(44),
+      title: 'Boş Hamlede +2 Küp!',
+      body: 'Eşleşme yapmayan her kaydırmada tahtaya 2 yeni küp düşer. Her hamlede mutlaka kombo veya güç kur!'
     }
-    saveProgress();
+  };
 
-    playFanfare(true);
+  function showTutorialIfNeeded(levelId) {
+    if (isDailyMode || !TUTORIALS[levelId] || progress.seenTutorials[levelId]) return;
+    const t = TUTORIALS[levelId];
+    tutorialRibbonEl.textContent = t.ribbon;
+    tutorialIconEl.innerHTML = t.icon();
+    tutorialTitleEl.textContent = t.title;
+    tutorialBodyEl.textContent = t.body;
+    tutorialOverlayEl.classList.remove('hidden');
+  }
+
+  function dismissTutorial() {
+    if (tutorialOverlayEl.classList.contains('hidden')) return;
+    tutorialOverlayEl.classList.add('hidden');
+    if (!isDailyMode && levelDef && levelDef.id) {
+      progress.seenTutorials[levelDef.id] = true;
+      saveProgress();
+    }
+    stageWrap.focus({ preventScroll: true });
+  }
+
+  // ---- Daily Seeded Challenge Generator + 1-Tap Shareable Result Card ----
+  function getDailyDateInfo() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    return {
+      dateKey: `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      displayDate: `${String(day).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`,
+      seed: (y * 10000 + m * 100 + day) >>> 0
+    };
+  }
+
+  function buildDailyLevel(info) {
+    let s = (info.seed ^ 0x9E3779B9) >>> 0;
+    function drand() {
+      let t = (s = (s + 0x6D2B79F5) >>> 0);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+
+    const worldId = (info.seed % WORLDS.length) + 1;
+    const pool = [1, 2, 3, 4, 5];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(drand() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    const colors = pool.slice(0, 4);
+    const pickCol = (idx) => colors[idx % colors.length];
+
+    const tpl = Math.floor(drand() * 4);
+    let layout = [];
+    let shellCount = 2;
+
+    if (tpl === 0) {
+      shellCount = 2;
+      layout = [
+        { r: 0, c: 3, kind: 'gem', color: pickCol(0), shell: 1 },
+        { r: 3, c: 0, kind: 'gem', color: pickCol(1), shell: 1 },
+        { r: 1, c: 1, kind: 'chest', hp: 2 },
+        { r: 2, c: 2, kind: 'bomb' },
+        { r: 0, c: 0, kind: 'gem', color: pickCol(0) },
+        { r: 0, c: 1, kind: 'gem', color: pickCol(2) },
+        { r: 2, c: 0, kind: 'gem', color: pickCol(3) },
+        { r: 1, c: 3, kind: 'gem', color: pickCol(1) },
+        { r: 3, c: 2, kind: 'gem', color: pickCol(0) }
+      ];
+    } else if (tpl === 1) {
+      shellCount = 2;
+      layout = [
+        { r: 0, c: 0, kind: 'gem', color: pickCol(0), shell: 1 },
+        { r: 3, c: 3, kind: 'gem', color: pickCol(2), shell: 1 },
+        { r: 1, c: 2, kind: 'pillar' },
+        { r: 2, c: 1, kind: 'chest', hp: 2 },
+        { r: 1, c: 1, kind: 'beam_h' },
+        { r: 0, c: 2, kind: 'gem', color: pickCol(0) },
+        { r: 2, c: 3, kind: 'gem', color: pickCol(1) },
+        { r: 3, c: 1, kind: 'gem', color: pickCol(3) },
+        { r: 1, c: 0, kind: 'gem', color: pickCol(0) }
+      ];
+    } else if (tpl === 2) {
+      shellCount = 2;
+      layout = [
+        { r: 1, c: 1, kind: 'gem', color: pickCol(0), shell: 1 },
+        { r: 2, c: 2, kind: 'gem', color: pickCol(1), shell: 1 },
+        { r: 0, c: 3, kind: 'chest', hp: 2 },
+        { r: 3, c: 0, kind: 'beam_v' },
+        { r: 0, c: 1, kind: 'gem', color: pickCol(0) },
+        { r: 1, c: 3, kind: 'gem', color: pickCol(2) },
+        { r: 2, c: 0, kind: 'gem', color: pickCol(3) },
+        { r: 3, c: 2, kind: 'gem', color: pickCol(1) },
+        { r: 0, c: 0, kind: 'gem', color: pickCol(0) }
+      ];
+    } else {
+      shellCount = 3;
+      layout = [
+        { r: 0, c: 1, kind: 'gem', color: pickCol(0), shell: 1 },
+        { r: 2, c: 0, kind: 'gem', color: pickCol(1), shell: 1 },
+        { r: 3, c: 2, kind: 'gem', color: pickCol(2), shell: 1 },
+        { r: 1, c: 2, kind: 'chest', hp: 2 },
+        { r: 2, c: 3, kind: 'bomb' },
+        { r: 0, c: 3, kind: 'gem', color: pickCol(0) },
+        { r: 1, c: 0, kind: 'gem', color: pickCol(3) },
+        { r: 3, c: 0, kind: 'gem', color: pickCol(0) },
+        { r: 1, c: 1, kind: 'gem', color: pickCol(1) }
+      ];
+    }
+
+    return {
+      id: 0,
+      world: worldId,
+      name: `Günlük Yarış · ${info.displayDate}`,
+      colorCount: 4,
+      colors,
+      assist: 0.64,
+      maxMoves: 22,
+      parMoves: 15,
+      emptySpawnCount: 2,
+      rescue: null,
+      objectives: [
+        { type: 'color', color: colors[0], count: 10 },
+        { type: 'shell', count: shellCount },
+        { type: 'chest', count: 1 }
+      ],
+      tip: 'Herkese aynı harita! En az hamlede bitirip arkadaşınla paylaş!',
+      layout
+    };
+  }
+
+  function shareDailyResult(stars) {
+    if (!dailyMeta) return;
+    const shareText = [
+      `Kral Küp 3D — Günlük Krallık Yarışı (${dailyMeta.displayDate})`,
+      `Krallık: ${worldDef.name}`,
+      `Sonuç: ${movesUsed} hamlede geçildi (${stars}/3 Yıldız)`,
+      `Aynı haritada beni geçebilir misin?`,
+      `https://sandikcisenyuz-pixel.github.io/color-2048/`
+    ].join('\n');
+
+    function copyFallback() {
+      const done = () => {
+        showToast('SONUÇ KOPYALANDI!');
+        setKingBubble('Sonucun kopyalandı! Arkadaşına gönder!');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareText).then(done).catch(() => {
+          legacyCopy();
+          done();
+        });
+      } else {
+        legacyCopy();
+        done();
+      }
+    }
+
+    function legacyCopy() {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+
+    if (navigator.share) {
+      navigator.share({
+        title: `Kral Küp 3D — Günlük Yarış (${dailyMeta.displayDate})`,
+        text: shareText
+      }).catch((err) => {
+        if (!err || err.name !== 'AbortError') copyFallback();
+      });
+    } else {
+      copyFallback();
+    }
+  }
+
+  // ---- Victory Fireworks Celebration & Royal Parchment Dialogs ----
+  function showVictoryDialog(stars) {
+    playRoyalTrumpet();
+    playCoinShimmer();
+    haptic([20, 35, 25, 35, 50]);
     spawnKingFx(14);
     syncKingBoardMood(false);
-    setKingBubble(levelDef.rescue ? 'Beni kurtardın! Yaşasın!' : 'Harika zafer! Sıradaki bölüme geçelim!');
-
-    const isWorldFinale = levelDef.id % 10 === 0 && levelDef.id < LEVELS.length;
-    const isGrandFinale = levelDef.id === LEVELS.length;
+    setKingBubble(
+      isDailyMode ? 'Günlük yarışı fethettin! Arkadaşına meydan oku!' :
+      levelDef.rescue ? 'Beni kurtardın! Yaşasın!' :
+      'Harika zafer! Sıradaki bölüme geçelim!'
+    );
 
     overlayRibbonEl.className = 'dialog-ribbon ribbon-win txt-outline';
-    overlayBadgeEl.innerHTML = isGrandFinale ? ICONS.trophy(42) : ICONS.crown(42);
     overlayStarsEl.innerHTML = [1, 2, 3]
       .map((n) => `<span class="overlay-star-slot">${ICONS.star(n <= stars, 36)}</span>`)
       .join('');
     overlayStarsEl.classList.remove('hidden');
 
-    if (isGrandFinale) {
-      overlayRibbonEl.textContent = 'KRALLIK ŞAMPİYONU!';
-      overlaySubtitleEl.textContent = 'Tüm 50 bölümü ve 5 krallığı fethettin!';
-    } else if (isWorldFinale) {
-      const nextW = getWorld(levelDef.world + 1);
-      overlayRibbonEl.textContent = `${worldDef.shortName} Tamam!`;
-      overlaySubtitleEl.textContent = `Yeni Dünya Açıldı: ${nextW.name}`;
+    if (isDailyMode) {
+      overlayBadgeEl.innerHTML = ICONS.daily(42);
+      overlayRibbonEl.textContent = 'GÜNLÜK ZAFER!';
+      overlaySubtitleEl.textContent = `${dailyMeta.displayDate} · ${worldDef.shortName} (${movesUsed} hamle)`;
+      overlayShareBtn.innerHTML = `${ICONS.share(15)}<span class="txt-outline">SONUCU PAYLAŞ</span>`;
+      overlayShareBtn.classList.remove('hidden');
+      overlayShareBtn.onclick = () => shareDailyResult(stars);
+      overlaySecondaryBtn.textContent = 'TEKRAR';
+      overlaySecondaryBtn.onclick = () => startDailyChallenge();
+      overlayPrimaryBtn.textContent = 'SEFERE DÖN';
+      overlayPrimaryBtn.onclick = () => loadLevel(progress.currentLevel);
     } else {
-      overlayRibbonEl.textContent = levelDef.rescue ? 'KRAL KURTULDU!' : `BÖLÜM ${levelDef.id} GEÇİLDİ!`;
-      overlaySubtitleEl.textContent = `${levelDef.name} (${movesUsed} hamle)`;
-    }
+      overlayShareBtn.classList.add('hidden');
+      const isWorldFinale = levelDef.id % 10 === 0 && levelDef.id < LEVELS.length;
+      const isGrandFinale = levelDef.id === LEVELS.length;
+      overlayBadgeEl.innerHTML = isGrandFinale ? ICONS.trophy(42) : ICONS.crown(42);
 
-    overlaySecondaryBtn.textContent = 'TEKRAR';
-    overlaySecondaryBtn.onclick = () => loadLevel(levelDef.id);
-    if (levelDef.id < LEVELS.length) {
-      overlayPrimaryBtn.textContent = isWorldFinale ? 'YENİ DÜNYA' : `BÖLÜM ${levelDef.id + 1}`;
-      overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id + 1);
-    } else {
-      overlayPrimaryBtn.textContent = 'HARİTA';
-      overlayPrimaryBtn.onclick = () => { overlayEl.classList.add('hidden'); openMapModal(); };
+      if (isGrandFinale) {
+        overlayRibbonEl.textContent = 'KRALLIK ŞAMPİYONU!';
+        overlaySubtitleEl.textContent = 'Tüm 50 bölümü ve 5 krallığı fethettin!';
+      } else if (isWorldFinale) {
+        const nextW = getWorld(levelDef.world + 1);
+        overlayRibbonEl.textContent = `${worldDef.shortName} Tamam!`;
+        overlaySubtitleEl.textContent = `Yeni Dünya Açıldı: ${nextW.name}`;
+      } else {
+        overlayRibbonEl.textContent = levelDef.rescue ? 'KRAL KURTULDU!' : `BÖLÜM ${levelDef.id} GEÇİLDİ!`;
+        overlaySubtitleEl.textContent = `${levelDef.name} (${movesUsed} hamle)`;
+      }
+
+      overlaySecondaryBtn.textContent = 'TEKRAR';
+      overlaySecondaryBtn.onclick = () => loadLevel(levelDef.id);
+      if (levelDef.id < LEVELS.length) {
+        overlayPrimaryBtn.textContent = isWorldFinale ? 'YENİ DÜNYA' : `BÖLÜM ${levelDef.id + 1}`;
+        overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id + 1);
+      } else {
+        overlayPrimaryBtn.textContent = 'HARİTA';
+        overlayPrimaryBtn.onclick = () => { overlayEl.classList.add('hidden'); openMapModal(); };
+      }
     }
 
     overlayEl.classList.remove('hidden');
     updateUndoButton();
   }
 
+  function runVictoryFireworks(stars, bonusBlasts, leftoverMoves, hasMaxMoves) {
+    levelStatus = 'celebrating';
+    updateUndoButton();
+    syncKingBoardMood(false);
+    setKingBubble('Zafer şöleni başlasın!');
+    showToast('ZAFER ŞÖLENİ!');
+    spawnKingFx(12);
+    playScepterChime(0);
+
+    // Pick diverse board targets (prefer occupied non-pillar tiles so fireworks shatter remaining cubes)
+    const occupied = [];
+    const others = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind !== 'pillar') occupied.push([r, c]);
+        else if (!t) others.push([r, c]);
+      }
+    }
+    const pool = occupied.concat(others);
+    const fallbackTargets = [[1, 1], [2, 2], [1, 2], [2, 1], [0, 3]];
+
+    let displayLeft = leftoverMoves;
+    const now = performance.now();
+
+    for (let i = 0; i < bonusBlasts; i++) {
+      const target = pool.length ? pool[i % pool.length] : fallbackTargets[i % fallbackTargets.length];
+      const [tr, tc] = target;
+      const launchAt = now + 130 + i * 230;
+      const detonateAt = launchAt + 185;
+      const isBomb = i % 2 === 0;
+
+      delayedActions.push({
+        at: launchAt,
+        fn: () => {
+          if (levelStatus !== 'celebrating') return;
+          if (hasMaxMoves && displayLeft > 0) {
+            displayLeft--;
+            movesLeftNumEl.textContent = `${displayLeft}`;
+            movesCrestEl.classList.remove('moves-bump');
+            void movesCrestEl.offsetWidth;
+            movesCrestEl.classList.add('moves-bump');
+          }
+          const p = cellXZ(tr, tc);
+          vfx.spawnFireworkArc(hasMaxMoves ? movesCrestEl : kingBtn, p.x, p.z, 190);
+          playScepterChime(Math.min(5, i));
+        }
+      });
+
+      delayedActions.push({
+        at: detonateAt,
+        fn: () => {
+          if (levelStatus !== 'celebrating') return;
+          const p = cellXZ(tr, tc);
+          haptic(18);
+          triggerShake(0.19);
+          if (isBomb) {
+            playBoomSound(false);
+            vfx.spawnBombBlastFX(p.x, p.z, false);
+            spawnShatterFX(tr, tc, [1.0, 0.78, 0.22], 14, 2.7);
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                const rr = tr + dr, cc = tc + dc;
+                if (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE && grid[rr][cc] && grid[rr][cc].kind !== 'pillar') {
+                  const colRgb = grid[rr][cc].color ? getColorDef(grid[rr][cc].color).rgb : [1.0, 0.82, 0.28];
+                  grid[rr][cc] = null;
+                  spawnShatterFX(rr, cc, colRgb, 6, 1.6);
+                }
+              }
+            }
+          } else {
+            const axis = i % 4 === 1 ? 'h' : 'v';
+            spawnBeamFX(tr, tc, axis);
+            spawnShatterFX(tr, tc, [0.48, 0.92, 1.0], 12, 2.4);
+            for (let k = 0; k < SIZE; k++) {
+              const rr = axis === 'h' ? tr : k;
+              const cc = axis === 'h' ? k : tc;
+              if (grid[rr][cc] && grid[rr][cc].kind !== 'pillar') {
+                const colRgb = grid[rr][cc].color ? getColorDef(grid[rr][cc].color).rgb : [0.55, 0.90, 1.0];
+                grid[rr][cc] = null;
+                spawnShatterFX(rr, cc, colRgb, 6, 1.6);
+              }
+            }
+          }
+        }
+      });
+    }
+
+    delayedActions.push({
+      at: now + 130 + bonusBlasts * 230 + 440,
+      fn: () => {
+        if (levelStatus !== 'celebrating') return;
+        levelStatus = 'won';
+        showVictoryDialog(stars);
+      }
+    });
+
+    ensureLoop();
+  }
+
+  function handleLevelWin() {
+    if (levelStatus !== 'playing') return;
+    const stars = movesUsed <= levelDef.parMoves ? 3
+      : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
+
+    if (isDailyMode && dailyMeta) {
+      const prev = progress.dailyBest[dailyMeta.dateKey];
+      if (!prev || stars > prev.stars || (stars === prev.stars && movesUsed < prev.moves)) {
+        progress.dailyBest[dailyMeta.dateKey] = { moves: movesUsed, stars };
+      }
+      saveProgress();
+    } else {
+      levelFailStreaks[levelDef.id] = 0;
+      const prevStars = progress.stars[levelDef.id] || 0;
+      if (stars > prevStars) progress.stars[levelDef.id] = stars;
+      if (levelDef.id < LEVELS.length && progress.maxUnlocked < levelDef.id + 1) {
+        progress.maxUnlocked = levelDef.id + 1;
+      }
+      saveProgress();
+    }
+
+    const maxM = getEffectiveMaxMoves();
+    const leftoverMoves = maxM ? Math.max(0, maxM - movesUsed) : 0;
+    const bonusBlasts = maxM ? Math.min(5, leftoverMoves) : (stars === 3 ? 3 : 2);
+
+    if (bonusBlasts > 0) {
+      runVictoryFireworks(stars, bonusBlasts, leftoverMoves, Boolean(maxM));
+    } else {
+      levelStatus = 'won';
+      showVictoryDialog(stars);
+    }
+  }
+
   function handleLevelLoss(reason) {
     if (levelStatus !== 'playing') return;
     levelStatus = 'lost';
-    levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
+    if (!isDailyMode) {
+      levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
+    }
     playFanfare(false);
+    haptic([24, 30, 24]);
     syncKingBoardMood(false);
     setKingBubble(
       reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` :
@@ -1810,6 +2323,7 @@
       'Tahta kilitlendi! Bir hamle geri alabiliriz.'
     );
 
+    overlayShareBtn.classList.add('hidden');
     overlayRibbonEl.className = 'dialog-ribbon ribbon-loss txt-outline';
     overlayRibbonEl.textContent =
       reason === 'rescue' ? 'KRAL KURTARILAMADI' :
@@ -1825,27 +2339,28 @@
     overlaySecondaryBtn.textContent = 'GERİ AL';
     overlaySecondaryBtn.onclick = () => undoMove();
     overlayPrimaryBtn.textContent = 'TEKRAR DENE';
-    overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id);
+    overlayPrimaryBtn.onclick = () => (isDailyMode ? startDailyChallenge() : loadLevel(levelDef.id));
     overlayEl.classList.remove('hidden');
     updateUndoButton();
   }
 
-  // ---- Load Any of the 50 Handcrafted Levels ----
-  function loadLevel(levelId) {
-    const idx = Math.max(0, Math.min(LEVELS.length - 1, levelId - 1));
-    levelDef = LEVELS[idx];
-    progress.currentLevel = levelDef.id;
-    saveProgress();
+  // ---- Shared Level Initializer (50 Campaign Levels + Daily Seeded Challenge) ----
+  function initLevelState(def, daily) {
+    isDailyMode = daily;
+    levelDef = def;
 
     applyWorldTheme(getWorld(levelDef.world));
     clearAllAnims();
     overlayEl.classList.add('hidden');
+    tutorialOverlayEl.classList.add('hidden');
+    overlayShareBtn.classList.add('hidden');
 
     grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
     objProgress = levelDef.objectives.map(() => 0);
     movesUsed = 0;
-    // Invisible mercy boost on 2+ retries: start with a head-start on King's Golden Scepter
-    const fails = levelFailStreaks[levelDef.id] || 0;
+
+    // Invisible mercy boost on 2+ campaign retries (never applied in fair Daily Mode)
+    const fails = isDailyMode ? 0 : (levelFailStreaks[levelDef.id] || 0);
     const starterCharge = fails >= 2 ? Math.min(4, fails + 1) : 0;
     kingCharge = starterCharge;
     kingChargeColors = Array.from({ length: starterCharge }, (_, i) => getAllowedColors()[i % getAllowedColors().length]);
@@ -1855,8 +2370,7 @@
     history = [];
     nextQueue = [];
 
-    // Populate handcrafted starting layout
-    const now = performance.now();
+    // Populate starting layout
     levelDef.layout.forEach((item, i) => {
       const tile = {
         id: nextTileId++,
@@ -1872,8 +2386,13 @@
     });
 
     refillNextQueue();
-    levelBadgeEl.textContent = `Bölüm ${levelDef.id}`;
-    menuLevelPillEl.textContent = `${levelDef.id}`;
+    if (isDailyMode) {
+      levelBadgeEl.textContent = 'Günlük Yarış';
+      menuLevelPillEl.textContent = 'GÜN';
+    } else {
+      levelBadgeEl.textContent = `Bölüm ${levelDef.id}`;
+      menuLevelPillEl.textContent = `${levelDef.id}`;
+    }
     closeRoyalMenu();
     renderObjectives();
     renderRescueBar();
@@ -1883,12 +2402,33 @@
     syncKingBoardMood(false);
     setKingBubble(levelDef.tip);
 
-    if (levelDef.rescue) {
+    if (isDailyMode && dailyMeta) {
+      showToast(`GÜNLÜK YARIŞ · ${dailyMeta.displayDate}`);
+    } else if (levelDef.rescue) {
       showToast(`KRALI KURTAR: ${worldDef.hazardName.toUpperCase()}!`);
       triggerKingReaction('panic', levelDef.tip, 1600, 0);
     }
 
+    if (!isDailyMode) showTutorialIfNeeded(levelDef.id);
     ensureLoop();
+  }
+
+  function loadLevel(levelId) {
+    const idx = Math.max(0, Math.min(LEVELS.length - 1, levelId - 1));
+    const targetDef = LEVELS[idx];
+    progress.currentLevel = targetDef.id;
+    saveProgress();
+    dailyMeta = null;
+    initLevelState(targetDef, false);
+  }
+
+  function startDailyChallenge() {
+    mapModalEl.classList.add('hidden');
+    closeRoyalMenu();
+    dailyMeta = getDailyDateInfo();
+    dailyRngState = (dailyMeta.seed ^ 0x3C6EF372) >>> 0;
+    const def = buildDailyLevel(dailyMeta);
+    initLevelState(def, true);
   }
 
   // ---- 50-Level Royal Parchment Atlas Modal ----
@@ -1898,6 +2438,17 @@
     mapStarsTotalEl.textContent = `${totalStars} / 150`;
     exploreToggleBtn.innerHTML = `${ICONS.lock(progress.exploreAll, 15)}<span>${progress.exploreAll ? 'Keşif Modu: Açık' : 'Keşif Modu: Kapalı'}</span>`;
     exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);
+
+    // Update Daily Seeded Challenge Hero Card status
+    const today = getDailyDateInfo();
+    const rec = progress.dailyBest[today.dateKey];
+    if (rec) {
+      atlasDailySubEl.textContent = `${today.displayDate} · En iyi: ${rec.moves} hamle (${rec.stars}/3 Yıldız)`;
+      atlasDailyTagEl.textContent = 'TEKRAR';
+    } else {
+      atlasDailySubEl.textContent = `${today.displayDate} · Herkese aynı harita, arkadaşınla kapış!`;
+      atlasDailyTagEl.textContent = 'OYNA';
+    }
 
     mapContentEl.innerHTML = '';
     WORLDS.forEach((w) => {
@@ -1919,7 +2470,7 @@
       wLevels.forEach((lv) => {
         const unlocked = progress.exploreAll || lv.id <= progress.maxUnlocked;
         const stars = progress.stars[lv.id] || 0;
-        const isCurrent = lv.id === levelDef.id;
+        const isCurrent = !isDailyMode && lv.id === levelDef.id;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `level-node ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''} ${lv.rescue ? 'rescue-node' : ''}`;
@@ -2244,6 +2795,13 @@
 
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
+    if (!tutorialOverlayEl.classList.contains('hidden')) {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        dismissTutorial();
+      }
+      return;
+    }
     if (!mapModalEl.classList.contains('hidden')) {
       if (e.key === 'Escape') mapModalEl.classList.add('hidden');
       return;
@@ -2271,6 +2829,7 @@
   let swipeStart = null;
   stageWrap.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
+    if (!overlayEl.classList.contains('hidden') || !tutorialOverlayEl.classList.contains('hidden')) return;
     stageWrap.focus({ preventScroll: true });
     swipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2331,7 +2890,14 @@
   });
 
   undoBtn.addEventListener('click', () => { closeRoyalMenu(); undoMove(); });
-  resetBtn.addEventListener('click', () => { closeRoyalMenu(); loadLevel(levelDef.id); });
+  resetBtn.addEventListener('click', () => {
+    closeRoyalMenu();
+    if (isDailyMode) startDailyChallenge();
+    else loadLevel(levelDef.id);
+  });
+  menuDailyBtn.addEventListener('click', () => startDailyChallenge());
+  atlasDailyBtn.addEventListener('click', () => startDailyChallenge());
+  tutorialOkBtn.addEventListener('click', () => dismissTutorial());
 
   kingBtn.addEventListener('click', () => {
     if (levelStatus !== 'playing') return;
@@ -2366,10 +2932,12 @@
   // ---- Boot Static Handcrafted UI Icons ----
   menuToggleIconEl.innerHTML = ICONS.menu(17);
   menuCloseBtn.innerHTML = ICONS.close(15);
+  menuDailyIconEl.innerHTML = ICONS.daily(18);
   crestCrownSlot.innerHTML = ICONS.crown(24);
   scepterOrbBtn.innerHTML = ICONS.scepter(22);
   atlasCrownIconEl.innerHTML = ICONS.crown(24);
   atlasStarIconEl.innerHTML = ICONS.star(true, 17);
+  atlasDailyIconEl.innerHTML = ICONS.daily(32);
   mapCloseBtn.innerHTML = ICONS.close(16);
 
   // ---- Boot ----

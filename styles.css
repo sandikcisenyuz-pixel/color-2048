@@ -243,6 +243,138 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   animation: rescueDotPulse 0.72s ease-in-out infinite;
 }
 
+.moves-crest.moves-bump {
+  animation: miniPop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Frameless Minimal Floating Objective Badges (Zero Box — Open 3D Sky!) */
+.mini-objectives {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.mini-obj {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #623417 0%, #361909 100%);
+  border: 2.2px solid var(--gold-mid);
+  box-shadow: 0 3px 0 var(--outline-dark), 0 5px 10px rgba(0, 0, 0, 0.42);
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mini-obj.obj-done {
+  border-color: #6CE850;
+  background: linear-gradient(180deg, #276E28 0%, #154217 100%);
+}
+
+.mini-obj.mini-pop {
+  animation: miniPop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes miniPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+.mini-obj .obj-gem-cube {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+
+.mini-obj .obj-gem-cube::after {
+  width: 7px;
+  height: 7px;
+}
+
+.mini-obj .obj-count-badge {
+  right: -6px;
+  bottom: -6px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 11px;
+  border-width: 1.8px;
+}
+
+.mini-obj .obj-check-wrap {
+  right: -6px;
+  bottom: -6px;
+}
+
+.menu-daily-btn {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  border-radius: 13px;
+}
+
+.overlay-share-btn {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.tutorial-dialog {
+  max-width: 300px;
+  padding-top: 32px;
+}
+
+.tutorial-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #462109;
+  line-height: 1.15;
+}
+
+/* Daily Seeded Challenge Hero Card inside Parchment Atlas */
+.atlas-daily-wrap {
+  padding: 10px 14px 2px;
+}
+
+.atlas-daily-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #FFE066 0%, #EE9B16 62%, #C97208 100%);
+  border: 2.8px solid var(--outline-dark);
+  box-shadow: 0 4px 0 #7C3D04, 0 8px 16px rgba(68, 34, 8, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.56);
+  text-align: left;
+  transition: transform 90ms ease, filter 120ms ease;
+}
+
+.atlas-daily-card:hover { filter: brightness(1.05); }
+.atlas-daily-card:active { transform: translateY(3px); box-shadow: 0 1px 0 #7C3D04; }
+.atlas-daily-icon { display: flex; flex-shrink: 0; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.32)); }
+.atlas-daily-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.atlas-daily-title { font-size: 14px; color: #FFFFFF; }
+.atlas-daily-sub { font-family: var(--font-body); font-size: 11.5px; font-weight: 800; color: #4A2107; }
+.atlas-daily-tag {
+  padding: 5px 11px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #6CE850 0%, #24A424 100%);
+  border: 2px solid #124F12;
+  box-shadow: 0 2px 0 #124F12;
+  font-size: 12px;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
 .moves-crest-label {
   font-family: var(--font-display);
   font-size: 11px;

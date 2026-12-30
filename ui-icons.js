@@ -202,6 +202,51 @@
         <rect x="3" y="10.2" width="18" height="3.6" rx="1.8" fill="#FFF8E1" stroke="#4A2208" stroke-width="1.4"/>
         <rect x="3" y="15.9" width="18" height="3.6" rx="1.8" fill="#FFF8E1" stroke="#4A2208" stroke-width="1.4"/>
       </svg>`;
+    },
+
+    // Daily Challenge Ribbon Calendar Medallion
+    daily(size = 20) {
+      const g = uid('dlG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF4A8"/>
+            <stop offset="55%" stop-color="#F7B728"/>
+            <stop offset="100%" stop-color="#C86D06"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="6" width="24" height="22" rx="5.5" fill="url(#${g})" stroke="#542606" stroke-width="2.4"/>
+        <path d="M4 12.5H28" stroke="#542606" stroke-width="2.2"/>
+        <path d="M10.5 3.5V8.5M21.5 3.5V8.5" stroke="#542606" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M16 15.2L17.8 18.8L21.8 19.3L18.9 22L19.6 25.8L16 24L12.4 25.8L13.1 22L10.2 19.3L14.2 18.8L16 15.2Z" fill="#FFFDF5" stroke="#542606" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>`;
+    },
+
+    // Share / Send Score Card Icon
+    share(size = 16) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="18" cy="5" r="3" fill="currentColor"/>
+        <circle cx="6" cy="12" r="3" fill="currentColor"/>
+        <circle cx="18" cy="19" r="3" fill="currentColor"/>
+        <line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>
+        <line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/>
+      </svg>`;
+    },
+
+    // Royal Moves Shield Emblem (for Tutorial Card L11)
+    movesShield(size = 34) {
+      const g = uid('mvG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#5EC0FF"/>
+            <stop offset="55%" stop-color="#1E74E0"/>
+            <stop offset="100%" stop-color="#10449E"/>
+          </linearGradient>
+        </defs>
+        <path d="M18 3L31 8V18C31 25.4 25.2 30.8 18 33.5C10.8 30.8 5 25.4 5 18V8L18 3Z" fill="url(#${g})" stroke="#F4B92A" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M18 11V19L23 22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
     }
   };
 })();

@@ -20,7 +20,7 @@
       <!-- Dynamic World Ambient Particles -->
       <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
 
-      <!-- Compact Corner Menu Trigger + Moves Crest (L11+) + Expandable Royal Menu Drawer -->
+      <!-- Compact Corner Menu Trigger + Minimal Floating Goal Tokens + Moves Crest (L11+) -->
       <div class="scene-layer menu-anchor">
         <button id="menuToggleBtn" type="button" class="royal-btn btn-gold menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)">
           <span id="menuToggleIcon" class="menu-trigger-icon"></span>
@@ -29,7 +29,10 @@
           <span id="menuRescuePip" class="menu-rescue-pip hidden" aria-hidden="true"></span>
         </button>
 
-        <!-- Compact Royal Match Moves Shield (Appears cleanly in top-right corner on Levels 11–50!) -->
+        <!-- Frameless Minimal Floating Objective Tokens (Zero Card Box — Lets 3D Sky Shine!) -->
+        <div id="miniObjectives" class="mini-objectives" aria-label="Anlık bölüm hedefleri"></div>
+
+        <!-- Compact Royal Match Moves Shield (Appears cleanly in top-right corner on Levels 11–50 & Daily!) -->
         <div id="movesCrest" class="moves-crest hidden" aria-label="Kalan hamle hakkı">
           <span class="moves-crest-label">HAMLE</span>
           <span id="movesLeftNum" class="moves-crest-num txt-outline">20</span>
@@ -85,6 +88,12 @@
               <span class="txt-outline">Tekrar</span>
             </button>
           </div>
+
+          <!-- 1-Tap Daily Seeded Challenge Launcher inside Menu -->
+          <button id="menuDailyBtn" type="button" class="royal-btn btn-gold menu-daily-btn">
+            <span id="menuDailyIcon"></span>
+            <span class="txt-outline">Günlük Krallık Yarışı</span>
+          </button>
         </div>
       </div>
 
@@ -140,9 +149,23 @@
                 <div id="overlayBadge" class="overlay-emblem"></div>
                 <div id="overlayStars" class="overlay-stars"></div>
                 <div id="overlaySubtitle" class="overlay-sub"></div>
+                <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
                 <div class="overlay-actions">
                   <button id="overlaySecondaryBtn" type="button" class="royal-btn btn-blue txt-outline"></button>
                   <button id="overlayPrimaryBtn" type="button" class="royal-btn btn-green txt-outline"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Royal Parchment "New Rule!" Milestone Tutorial Card -->
+            <div id="tutorialOverlay" class="stage-overlay hidden">
+              <div class="royal-dialog tutorial-dialog">
+                <div id="tutorialRibbon" class="dialog-ribbon txt-outline">YENİ KURAL!</div>
+                <div id="tutorialIcon" class="overlay-emblem"></div>
+                <div id="tutorialTitle" class="tutorial-title"></div>
+                <div id="tutorialBody" class="overlay-sub"></div>
+                <div class="overlay-actions">
+                  <button id="tutorialOkBtn" type="button" class="royal-btn btn-green txt-outline">ANLADIM</button>
                 </div>
               </div>
             </div>
@@ -171,6 +194,17 @@
       <div class="atlas-subbar">
         <span>5 Krallık · 50 Bölüm</span>
         <button id="exploreToggleBtn" type="button" class="explore-toggle"></button>
+      </div>
+      <!-- Daily Seeded Challenge Hero Card inside Atlas -->
+      <div class="atlas-daily-wrap">
+        <button id="atlasDailyBtn" type="button" class="atlas-daily-card">
+          <span id="atlasDailyIcon" class="atlas-daily-icon"></span>
+          <span class="atlas-daily-info">
+            <span class="atlas-daily-title txt-outline">GÜNLÜK KRALLIK YARIŞI</span>
+            <span id="atlasDailySub" class="atlas-daily-sub">Herkese aynı harita · Arkadaşınla kapış!</span>
+          </span>
+          <span id="atlasDailyTag" class="atlas-daily-tag txt-outline">OYNA</span>
+        </button>
       </div>
       <div id="mapContent" class="atlas-scroll"></div>
     </div>

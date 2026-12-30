@@ -260,6 +260,61 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(dst.x, dst.y, 10, ['#FFFFFF', '#FDE047', '#67E8F9', '#F472B6'], 60, 190, 'star');
   }
 
+  // ---- 4) FLYING GOAL COLLECT SPARKLE ORB (3D Cube -> Floating Objective Badge) ----
+  function spawnCollectOrb(worldX, worldZ, targetEl, colorCss) {
+    const now = performance.now();
+    const src = projectWorldPoint(worldX, 0.56, worldZ);
+    if (!src) return;
+    const stageRect = stageWrap.getBoundingClientRect();
+    let tx = stageRect.width * 0.45, ty = -10;
+    if (targetEl) {
+      const tr = targetEl.getBoundingClientRect();
+      if (tr.width > 0 && tr.height > 0) {
+        tx = tr.left + tr.width * 0.5 - stageRect.left;
+        ty = tr.top + tr.height * 0.5 - stageRect.top;
+      }
+    }
+    const ctrlX = (src.x + tx) * 0.5 + (Math.random() - 0.5) * 44;
+    const ctrlY = Math.min(src.y, ty) - 24;
+    comets.push({
+      x0: src.x, y0: src.y,
+      cx: ctrlX, cy: ctrlY,
+      x1: tx, y1: ty,
+      colorOuter: colorCss || 'rgba(250, 204, 21, 0.85)',
+      colorCore: '#FFFFFF',
+      trail: [],
+      start: now,
+      duration: 300
+    });
+  }
+
+  // ---- 5) VICTORY FIREWORK LAUNCH (From Moves Crest / Top to Board Cell) ----
+  function spawnFireworkArc(sourceEl, targetWorldX, targetWorldZ, durationMs = 200) {
+    const now = performance.now();
+    const stageRect = stageWrap.getBoundingClientRect();
+    let sx = stageRect.width * 0.82, sy = -12;
+    if (sourceEl) {
+      const sr = sourceEl.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0) {
+        sx = sr.left + sr.width * 0.5 - stageRect.left;
+        sy = sr.top + sr.height * 0.5 - stageRect.top;
+      }
+    }
+    const dst = projectWorldPoint(targetWorldX, 0.58, targetWorldZ);
+    if (!dst) return;
+    comets.push({
+      x0: sx, y0: sy,
+      cx: (sx + dst.x) * 0.5 + (Math.random() - 0.5) * 50,
+      cy: Math.min(sy, dst.y) - 42,
+      x1: dst.x, y1: dst.y,
+      colorOuter: 'rgba(251, 146, 60, 0.82)',
+      colorCore: '#FFFBEB',
+      trail: [],
+      start: now,
+      duration: durationMs
+    });
+  }
+
   function clear() {
     bolts = []; comets = []; pillars = []; rings = []; sparks = [];
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
@@ -480,6 +535,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnScepterStrike,
     spawnBombBlastFX,
     spawnRainbowRibbon,
+    spawnCollectOrb,
+    spawnFireworkArc,
     updateAndRender,
     hasActive,
     clear
