@@ -194,6 +194,8 @@
   let hammerMode = false;
   let comboStreak = 0;
   let lostStreakBackup = 0;
+  let failCountedOnLoss = false;
+  let runMaxMoves = null;
   let lastRewardNotice = '';
   let boardLockHintShown = false;
 
@@ -844,11 +846,7 @@
   }
 
   function getEffectiveMaxMoves() {
-    if (!levelDef.maxMoves) return null;
-    if (isSeededRun()) return levelDef.maxMoves;
-    const fails = levelFailStreaks[levelDef.id] || 0;
-    const mercyExtra = fails >= 3 ? 5 : fails >= 2 ? 3 : fails === 1 ? 1 : 0;
-    return levelDef.maxMoves + mercyExtra;
+    return runMaxMoves;
   }
 
   function renderMovesCrest() {
@@ -1616,11 +1614,16 @@
 
   function undoMove() {
     if (!history.length || levelStatus === 'celebrating') return;
+    const wasLost = levelStatus === 'lost';
     const snap = history.pop();
     clearAllAnims();
     hammerMode = false;
     boardLockHintShown = false;
     levelStatus = 'playing';
+    if (wasLost && failCountedOnLoss && !isSeededRun()) {
+      levelFailStreaks[levelDef.id] = Math.max(0, (levelFailStreaks[levelDef.id] || 1) - 1);
+      failCountedOnLoss = false;
+    }
     grid = snap.grid;
     nextQueue = snap.nextQueue;
     objProgress = snap.objProgress;
@@ -2744,6 +2747,7 @@
 
     if (!isSeededRun()) {
       levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
+      failCountedOnLoss = true;
       lostStreakBackup = progress.winStreak || 0;
       if (progress.winStreak > 0) {
         progress.winStreak = 0;
@@ -2751,6 +2755,7 @@
         renderStreakPlaque();
       }
     } else {
+      failCountedOnLoss = false;
       lostStreakBackup = 0;
     }
 
@@ -2803,9 +2808,21 @@
     hammerMode = false;
     comboStreak = 0;
     lostStreakBackup = 0;
+    failCountedOnLoss = false;
     boardLockHintShown = false;
     if (isSeededRun()) {
       runTools = { hammer: 1, shuffle: 1 };
+    }
+
+    // Lock effective move limit once for this attempt so Undo can never add extra moves mid-run
+    if (!levelDef.maxMoves) {
+      runMaxMoves = null;
+    } else if (isSeededRun()) {
+      runMaxMoves = levelDef.maxMoves;
+    } else {
+      const failsForMoves = levelFailStreaks[levelDef.id] || 0;
+      const mercyExtra = failsForMoves >= 3 ? 5 : failsForMoves >= 2 ? 3 : failsForMoves === 1 ? 1 : 0;
+      runMaxMoves = levelDef.maxMoves + mercyExtra;
     }
 
     applyWorldTheme(getWorld(levelDef.world));
