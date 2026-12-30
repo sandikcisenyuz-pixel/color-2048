@@ -2569,7 +2569,7 @@
 
       if (isGrandFinale) {
         overlayRibbonEl.textContent = 'KRALLIK ŞAMPİYONU!';
-        overlaySubtitleEl.textContent = 'Tüm 50 bölümü ve 5 krallığı fethettin!';
+        overlaySubtitleEl.textContent = `Tüm ${LEVELS.length} bölümü ve ${WORLDS.length} krallığı fethettin!`;
       } else if (isWorldFinale) {
         const nextW = getWorld(levelDef.world + 1);
         overlayRibbonEl.textContent = `${worldDef.shortName} Tamam!`;
@@ -2963,14 +2963,15 @@
     initLevelState(def, true);
   }
 
-  // ---- 150-Star Royal Palace Restoration (5 Kingdoms x 3 Monuments = 15 Landmarks) ----
+  // ---- 180-Star Royal Palace Restoration (6 Kingdoms x 3 Monuments = 18 Landmarks) ----
   const PALACE_RANKS = [
     'Gezgin',
     'Çöl Şövalyesi',
     'Buzul Dükü',
     'Ejderha Lordu',
     'Atlantis İmparatoru',
-    'Efsanevi Kral'
+    'Efsanevi Kral',
+    'Dolunay Hükümdarı'
   ];
 
   const PALACE_MONUMENTS = [
@@ -2992,7 +2993,11 @@
 
     { id: 'w5_1', world: 5, name: 'Gökkuşağı Takı',        kind: 'arch',     starsReq: 130, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
     { id: 'w5_2', world: 5, name: 'Yıldız Gözlemevi',      kind: 'tower',    starsReq: 138, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w5_3', world: 5, name: 'Efsanevi Taç Kalesi',   kind: 'citadel',  starsReq: 146, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Efsanevi Kral' }
+    { id: 'w5_3', world: 5, name: 'Efsanevi Taç Kalesi',   kind: 'citadel',  starsReq: 146, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Efsanevi Kral' },
+
+    { id: 'w6_1', world: 6, name: 'Mavi Şurup Çeşmesi',    kind: 'fountain', starsReq: 152, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w6_2', world: 6, name: 'Ejder Meyvesi Kemeri',  kind: 'arch',     starsReq: 162, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w6_3', world: 6, name: 'Dolunay Tuğla Tapınağı', kind: 'citadel', starsReq: 172, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Dolunay Hükümdarı' }
   ];
 
   let activeAtlasTab = 'map';
@@ -3015,9 +3020,9 @@
 
   function getCompletedPalaceCount() {
     let done = 0;
-    for (let w = 1; w <= 5; w++) {
+    for (let w = 1; w <= WORLDS.length; w++) {
       const wMons = PALACE_MONUMENTS.filter((m) => m.world === w);
-      if (wMons.every((m) => progress.builtMonuments[m.id])) done++;
+      if (wMons.length && wMons.every((m) => progress.builtMonuments[m.id])) done++;
     }
     return done;
   }
@@ -3068,7 +3073,7 @@
 
   function renderPalaceTab() {
     const totalStars = getTotalStars();
-    mapStarsTotalEl.textContent = `${totalStars} / 150`;
+    mapStarsTotalEl.textContent = `${totalStars} / ${LEVELS.length * 3}`;
     const builtCount = PALACE_MONUMENTS.filter((m) => progress.builtMonuments[m.id]).length;
     palaceRankTitleEl.textContent = getRoyalRankTitle();
     palaceCountPillEl.textContent = `${builtCount} / ${PALACE_MONUMENTS.length} Yapı`;
@@ -3151,10 +3156,10 @@
     if (isPalace) renderPalaceTab();
   }
 
-  // ---- 50-Level Royal Parchment Atlas Modal ----
+  // ---- 60-Level Royal Parchment Atlas Modal ----
   function openMapModal(initialTab = 'map') {
     const totalStars = getTotalStars();
-    mapStarsTotalEl.textContent = `${totalStars} / 150`;
+    mapStarsTotalEl.textContent = `${totalStars} / ${LEVELS.length * 3}`;
     updatePalaceBadges();
     exploreToggleBtn.innerHTML = `${ICONS.lock(progress.exploreAll, 15)}<span>${progress.exploreAll ? 'Keşif Modu: Açık' : 'Keşif Modu: Kapalı'}</span>`;
     exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);

@@ -294,7 +294,100 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.118, tipDist: 0.570 }))
         .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.49, baseR: 0.095, tipDist: 0.705 })));
     }
+    if (worldId === 6) {
+      // World 6 Moonlight Brick Kingdom: 14 bold cyan & magenta moon-crystal spires!
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.132, tipDist: 0.575 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.105, tipDist: 0.715 })));
+    }
     return [];
+  }
+
+  // ---- Real 3D Toy-Brick Studded Cube Mesh Builder (World 6: Moonlight Brick Kingdom!) ----
+  function createToyBrickCubeMesh(coreHalf = 0.462, coreRadius = 0.092, coreSegs = 3) {
+    const base = createRoundedBoxMesh(coreHalf, coreHalf, coreHalf, coreRadius, coreSegs);
+    const positions = Array.from(base.positions);
+    const normals = Array.from(base.normals);
+    const indices = Array.from(base.indices);
+
+    const studOffsets = [[-0.165, -0.165], [0.165, -0.165], [0.165, 0.165], [-0.165, 0.165]];
+    const studR = 0.094;
+    const baseDist = coreHalf - 0.008;
+    const tipDist = 0.506;
+    const segs = 8;
+
+    for (let f = 0; f < AXIAL_DIRS.length; f++) {
+      const N = AXIAL_DIRS[f];
+      const nx = N[0], ny = N[1], nz = N[2];
+      const upx = Math.abs(ny) < 0.9 ? 0 : 1;
+      const upy = Math.abs(ny) < 0.9 ? 1 : 0;
+      const upz = 0;
+
+      let ux = upy * nz - upz * ny;
+      let uy = upz * nx - upx * nz;
+      let uz = upx * ny - upy * nx;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+
+      const vx = ny * uz - nz * uy;
+      const vy = nz * ux - nx * uz;
+      const vz = nx * uy - ny * ux;
+
+      for (let s = 0; s < studOffsets.length; s++) {
+        const ou = studOffsets[s][0];
+        const ov = studOffsets[s][1];
+        const cx = ux * ou + vx * ov;
+        const cy = uy * ou + vy * ov;
+        const cz = uz * ou + vz * ov;
+
+        // Top cap center
+        const topCenterIdx = positions.length / 3;
+        positions.push(cx + nx * tipDist, cy + ny * tipDist, cz + nz * tipDist);
+        normals.push(nx, ny, nz);
+
+        const topRingStart = positions.length / 3;
+        for (let k = 0; k < segs; k++) {
+          const ang = (k * Math.PI * 2) / segs;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const dx = (ux * ca + vx * sa) * studR;
+          const dy = (uy * ca + vy * sa) * studR;
+          const dz = (uz * ca + vz * sa) * studR;
+          positions.push(cx + dx + nx * tipDist, cy + dy + ny * tipDist, cz + dz + nz * tipDist);
+          normals.push(nx, ny, nz);
+        }
+        for (let k = 0; k < segs; k++) {
+          indices.push(topCenterIdx, topRingStart + k, topRingStart + ((k + 1) % segs));
+        }
+
+        // Smooth cylindrical side wall
+        const sideStart = positions.length / 3;
+        for (let k = 0; k < segs; k++) {
+          const ang = (k * Math.PI * 2) / segs;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const rnx = ux * ca + vx * sa;
+          const rny = uy * ca + vy * sa;
+          const rnz = uz * ca + vz * sa;
+          const dx = rnx * studR, dy = rny * studR, dz = rnz * studR;
+          positions.push(cx + dx + nx * baseDist, cy + dy + ny * baseDist, cz + dz + nz * baseDist);
+          normals.push(rnx, rny, rnz);
+          positions.push(cx + dx + nx * tipDist, cy + dy + ny * tipDist, cz + dz + nz * tipDist);
+          normals.push(rnx, rny, rnz);
+        }
+        for (let k = 0; k < segs; k++) {
+          const k2 = (k + 1) % segs;
+          const b0 = sideStart + k * 2;
+          const t0 = b0 + 1;
+          const b1 = sideStart + k2 * 2;
+          const t1 = b1 + 1;
+          indices.push(b0, b1, t1, b0, t1, t0);
+        }
+      }
+    }
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
   }
 
   // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
@@ -575,7 +668,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             col = mix(seaBody, vec3(0.55, 1.0, 0.94), pearlGlow * (0.7 + 0.3 * pulse));
             col = mix(col, aquaTip, spikeMask);
 
-          } else if (uWorldId > 4.5) {
+          } else if (uWorldId > 4.5 && uWorldId < 5.5) {
             // WORLD 5 SKY CITADEL: CELESTIAL GOLDEN STARBURST CROWN BOMB!
             vec3 royalBody = mix(vec3(0.22, 0.10, 0.44), vec3(0.52, 0.26, 0.86), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
                            + vec3(1.0, 0.92, 1.0) * pow(ndh1, 60.0) * 0.62
@@ -584,6 +677,19 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                          + vec3(1.0, 1.0, 0.95) * pow(ndh1, 44.0) * 0.85;
             col = mix(royalBody, rayGold, spikeMask);
             col += vec3(1.0, 0.94, 0.58) * tipGlow * 0.42 * pulse;
+
+          } else if (uWorldId > 5.5) {
+            // WORLD 6 MOONLIGHT BRICK TEMPLE: DUAL-CRYSTAL CYAN & MAGENTA SPIKY NEBULA BOMB!
+            float isDiag = smoothstep(0.18, 0.28, min(abs(vLocalPos.x), min(abs(vLocalPos.y), abs(vLocalPos.z))));
+            vec3 nebulaCore = mix(vec3(0.08, 0.10, 0.30), vec3(0.24, 0.22, 0.64), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                            + vec3(0.86, 0.92, 1.0) * pow(ndh1, 62.0) * 0.64
+                            + vec3(0.95, 0.42, 0.88) * pow(nv, 2.6) * (0.36 + 0.24 * pulse);
+            vec3 cyanCrystal = mix(vec3(0.10, 0.74, 0.96), vec3(0.88, 1.0, 1.0), clamp(d1 * 0.62 + tipGlow * 0.72, 0.0, 1.0));
+            vec3 pinkCrystal = mix(vec3(0.92, 0.24, 0.68), vec3(1.0, 0.86, 0.96), clamp(d1 * 0.62 + tipGlow * 0.72, 0.0, 1.0));
+            vec3 spireCol = mix(cyanCrystal, pinkCrystal, isDiag)
+                          + vec3(1.0, 1.0, 1.0) * pow(ndh1, 46.0) * 0.82;
+            col = mix(nebulaCore, spireCol, spikeMask);
+            col += mix(vec3(0.32, 0.94, 1.0), vec3(1.0, 0.46, 0.88), isDiag) * tipGlow * 0.40 * pulse;
 
           } else {
             // WORLD 1 DESERT: CLASSIC SUN BOMB (100% PRESERVED!)
@@ -724,7 +830,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             vec2 radDir = fuv / max(rLen, 0.001);
             totalDh = -radDir * (diaTable * 0.26 + outerRing * 0.20);
 
-          } else if (uWorldId > 4.5) {
+          } else if (uWorldId > 4.5 && uWorldId < 5.5) {
             // WORLD 5 SKY CITADEL: ROYAL FILIGREE HALO + 8-POINT CELESTIAL STAR CREST!
             float dFrame = sdRoundBox(fuv, vec2(0.274, 0.274), 0.085);
             float haloOuter = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
@@ -742,6 +848,21 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             frostRimBoost = 0.15;
             vec2 radDir = fuv / max(rLen, 0.001);
             totalDh = -radDir * (diaBevelZone * 0.28 + haloOuter * 0.22);
+
+          } else if (uWorldId > 5.5) {
+            // WORLD 6 MOONLIGHT TOY-BRICK TEMPLE: GLOSSY 4-STUD PLASTIC BRICK + NEBULA RIM!
+            float maxAbsPos = max(abs(vLocalPos.x), max(abs(vLocalPos.y), abs(vLocalPos.z)));
+            float studRaised = smoothstep(0.464, 0.486, maxAbsPos);
+            float dBrickRim = sdRoundBox(fuv, vec2(0.315, 0.315), 0.055);
+            goldBand = (1.0 - smoothstep(0.010, 0.021, abs(dBrickRim))) * flatMask * (1.0 - studRaised) * 0.72;
+            frameGroove = (1.0 - smoothstep(0.016, 0.036, abs(dBrickRim))) * (1.0 - goldBand) * flatMask * (1.0 - studRaised);
+            // Subtle glossy highlight ring on top of each raised 3D toy-brick stud!
+            vec2 studLocal = abs(fuv) - vec2(0.165, 0.165);
+            float studRDist = length(studLocal);
+            float studRim = (1.0 - smoothstep(0.008, 0.017, abs(studRDist - 0.072))) * studRaised * flatMask;
+            diaGold = studRim * 0.65;
+            diaTable = studRaised * flatMask * 0.55;
+            frostRimBoost = 0.20;
 
           } else {
             // WORLD 1 DESERT: CLASSIC ROYAL GOLD + CROWN-DIAMOND (100% PRESERVED!)
@@ -1046,14 +1167,16 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       2: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.90, 1)),
       3: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.68, 2)),
       4: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.24, 7)),
-      5: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.96, 5))
+      5: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.96, 5)),
+      6: uploadMesh(createToyBrickCubeMesh(0.462, 0.092, 3))
     };
     worldBombMeshesGL = {
       1: cubeMeshGL,
       2: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(2))),
       3: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(3))),
       4: uploadMesh(createSpikyCubeMesh(0.39, 0.14, 5, buildWorldBombSpikes(4))),
-      5: uploadMesh(createSpikyCubeMesh(0.39, 0.12, 4, buildWorldBombSpikes(5)))
+      5: uploadMesh(createSpikyCubeMesh(0.39, 0.12, 4, buildWorldBombSpikes(5))),
+      6: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(6)))
     };
     boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
 
@@ -1237,6 +1360,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       else if (world.id === 3) rgb = [0.22, 0.11, 0.10];
       else if (world.id === 4) rgb = [0.06, 0.40, 0.54];
       else if (world.id === 5) rgb = [0.42, 0.20, 0.72];
+      else if (world.id === 6) rgb = [0.18, 0.18, 0.52];
       else rgb = [0.22, 0.13, 0.09];
     }
     else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.12, 0.56, 0.94];
@@ -1388,6 +1512,22 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
               projectFaceLocalPt(mvp, vf.f,  sq,  sq, w, h), projectFaceLocalPt(mvp, vf.f, -sq, sq, w, h)
             ]);
             ctx.stroke();
+          } else if (world.id === 6) {
+            // World 6 Moonlight Toy-Brick: 4 Glossy Raised Stud Circles
+            const studCoords = [[-0.16, -0.16], [0.16, -0.16], [0.16, 0.16], [-0.16, 0.16]];
+            const pRef = projectFaceLocalPt(mvp, vf.f, 0.09, 0, w, h);
+            const pOrig = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+            const sr = Math.max(2.2, Math.hypot(pRef.x - pOrig.x, pRef.y - pOrig.y));
+            studCoords.forEach(([su, sv]) => {
+              const ps = projectFaceLocalPt(mvp, vf.f, su, sv, w, h);
+              ctx.fillStyle = `rgba(255,255,255,${(0.22 * litFace).toFixed(3)})`;
+              ctx.strokeStyle = trimCss;
+              ctx.lineWidth = Math.max(1.1, rPx * 0.15);
+              ctx.beginPath();
+              ctx.ellipse(ps.x, ps.y, sr, sr * 0.82, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            });
           } else {
             // World 1 Desert: Classic Royal Gold Frame + Cut Diamond
             const k = 0.266;
@@ -1439,8 +1579,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             const b2 = projectFaceLocalPt(mvp, vf.f,  0.14, -0.14, w, h);
             const b3 = projectFaceLocalPt(mvp, vf.f,  0.14,  0.14, w, h);
             const b4 = projectFaceLocalPt(mvp, vf.f, -0.14,  0.14, w, h);
-            const spikeFill = world.id === 2 ? '#E0F7FF' : world.id === 3 ? '#FB923C' : world.id === 4 ? '#5EEAD4' : '#FEF08A';
-            const spikeStroke = world.id === 2 ? '#0369A1' : world.id === 3 ? '#431407' : world.id === 4 ? '#78350F' : '#581C87';
+            const spikeFill = world.id === 2 ? '#E0F7FF' : world.id === 3 ? '#FB923C' : world.id === 4 ? '#5EEAD4' : world.id === 6 ? '#67E8F9' : '#FEF08A';
+            const spikeStroke = world.id === 2 ? '#0369A1' : world.id === 3 ? '#431407' : world.id === 4 ? '#78350F' : world.id === 6 ? '#BE185D' : '#581C87';
             [[b1, b2], [b2, b3], [b3, b4], [b4, b1]].forEach(([pA, pB]) => {
               tracePoly(ctx, [pA, pB, spTip]);
               ctx.fillStyle = spikeFill;

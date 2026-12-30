@@ -118,6 +118,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 .ambient-dot { position: absolute; border-radius: 9999px; opacity: 0; }
 .dot-mote { background: radial-gradient(circle, rgba(255, 248, 210, 0.92) 0%, rgba(255, 220, 130, 0) 72%); animation: moteDrift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; }
 .dot-snow { background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(186, 230, 253, 0) 75%); animation: snowFall var(--dur, 6.5s) linear var(--delay, 0s) infinite; }
+.dot-nebula { background: radial-gradient(circle, rgba(245, 208, 254, 0.96) 0%, rgba(103, 232, 249, 0.45) 48%, rgba(244, 114, 182, 0) 78%); animation: moteDrift var(--dur, 6.8s) ease-in-out var(--delay, 0s) infinite; }
 .dot-ember { background: radial-gradient(circle, rgba(255, 236, 153, 0.95) 0%, rgba(249, 115, 22, 0) 75%); animation: emberRise var(--dur, 5.8s) ease-out var(--delay, 0s) infinite; }
 .dot-bubble { border: 1px solid rgba(204, 251, 241, 0.72); background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8), rgba(45, 212, 191, 0.12)); animation: bubbleRise var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; }
 .dot-star { background: radial-gradient(circle, rgba(254, 249, 195, 0.98) 0%, rgba(250, 204, 21, 0) 72%); animation: starTwinkle var(--dur, 5.5s) ease-in-out var(--delay, 0s) infinite; }
@@ -815,6 +816,25 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
   background: rgba(255, 252, 214, 0.88);
   border-color: rgba(255, 246, 178, 0.98);
+  transform: translate(-50%, -50%);
+}
+
+.world-scene[data-world="6"] .obj-gem-cube,
+.world-scene[data-world="6"] .next-jewel-swatch {
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px rgba(244, 152, 224, 0.95), inset 0 2px 3px rgba(255, 255, 255, 0.75), 0 2px 6px rgba(18, 8, 48, 0.56);
+}
+.world-scene[data-world="6"] .obj-gem-cube::after,
+.world-scene[data-world="6"] .next-jewel-swatch::after {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 26% 26%, rgba(255,255,255,0.88) 0 22%, transparent 25%),
+    radial-gradient(circle at 74% 26%, rgba(255,255,255,0.88) 0 22%, transparent 25%),
+    radial-gradient(circle at 26% 74%, rgba(255,255,255,0.88) 0 22%, transparent 25%),
+    radial-gradient(circle at 74% 74%, rgba(255,255,255,0.88) 0 22%, transparent 25%);
   transform: translate(-50%, -50%);
 }
 

@@ -172,6 +172,39 @@ window.KRAL_WORLDS = [
         { name: 'Zümrüt',   rgb: [0.090, 0.765, 0.555], css: 'linear-gradient(135deg, #78F7D2, #0A966C)' }
       ]
     }
+  },
+  {
+    id: 6,
+    key: 'moonlight',
+    name: 'Ay Işığı Şeker Tapınağı',
+    shortName: 'Ay Tapınağı',
+    bg: 'assets/world6_moonlight.jpg',
+    accent: '#F472B6',
+    accentSoft: 'rgba(244, 114, 182, 0.30)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #2B174D 0%, #130D2E 56%, #070618 100%)',
+    boardRgb: [0.135, 0.165, 0.335],
+    slotRgb: [0.068, 0.082, 0.195],
+    borderRgb: [0.680, 0.320, 0.780],
+    trimRgb: [0.96, 0.58, 0.92],
+    shellType: 'nebula',
+    shellRgb: [0.76, 0.56, 0.98],
+    shellDarkRgb: [0.24, 0.14, 0.46],
+    pillarRgb: [0.26, 0.24, 0.52],
+    particleType: 'nebula',
+    hazardName: 'Ay Tutulması',
+    hazardColor: 'linear-gradient(90deg, #4338CA, #EC4899, #67E8F9)',
+    palette: {
+      name: 'Dolunay',
+      preview: ['#FFD754', '#F03888', '#2896FF'],
+      colors: [
+        null,
+        { name: 'Ay Altını',     rgb: [0.990, 0.815, 0.240], css: 'linear-gradient(135deg, #FFF396, #E59B14)' },
+        { name: 'Ejder Meyvesi', rgb: [0.940, 0.220, 0.540], css: 'linear-gradient(135deg, #FF7EC0, #C71464)' },
+        { name: 'Nebula Moru',   rgb: [0.610, 0.310, 0.985], css: 'linear-gradient(135deg, #D5A8FF, #7624E0)' },
+        { name: 'Safir Şurup',   rgb: [0.160, 0.585, 0.985], css: 'linear-gradient(135deg, #7CD4FF, #1463D4)' },
+        { name: 'Kristal Turkuaz',rgb:[0.080, 0.840, 0.700], css: 'linear-gradient(135deg, #72FFE5, #08A689)' }
+      ]
+    }
   }
 ];
 
@@ -564,16 +597,92 @@ window.KRAL_WORLDS = [
       rescue: { maxDanger: 15, stepUp: 1.56, clearPush: 1.68 },
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 1, count: 10 }],
       layout: [p(0, 0), p(3, 3), bm(1, 2), jk(2, 1), ch(0, 2, 2), ch(3, 1, 2), sh(1, 1, 1, 2), sh(2, 2, 1, 2), sh(1, 3, 2, 2)]
+    },
+
+    // =========================================================================
+    // WORLD 6 (51–60): AY IŞIĞI ŞEKER TAPINAĞI — Cosmic Toy-Brick Nebula Realm!
+    // =========================================================================
+    {
+      id: 51, world: 6, name: 'Ay Işığı Kapısı',
+      tip: 'Dolunay krallığına hoş geldin! Kristal bombayı patlat, tapınağı aç!',
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.64, parMoves: 15,
+      objectives: [{ type: 'shell', count: 3 }, { type: 'color', color: 2, count: 9 }, { type: 'color', color: 4, count: 9 }],
+      layout: [bm(1, 2), sh(1, 1, 2, 1), sh(2, 2, 4, 1), sh(2, 1, 1, 1), c(0, 1, 2), c(0, 2, 4), c(3, 1, 4), c(3, 2, 2), c(1, 0, 5)]
+    },
+    {
+      id: 52, world: 6, name: 'Ejder Meyvesi Bahçesi',
+      tip: 'Nebula kabuklarını kır ve şeker hazinesini ortaya çıkar!',
+      colorCount: 5, assist: 0.56, parMoves: 17,
+      objectives: [{ type: 'chest', count: 1 }, { type: 'shell', count: 4 }, { type: 'color', color: 2, count: 10 }],
+      layout: [ch(1, 1, 2), sh(0, 2, 2, 1), sh(1, 2, 2, 1), sh(2, 1, 5, 1), sh(2, 2, 3, 1), c(0, 0, 2), c(3, 0, 4), c(3, 3, 2), c(0, 3, 1)]
+    },
+    {
+      id: 53, world: 6, name: 'Şurup Çeşmesi',
+      tip: 'Yatay ve dikey şimşekleri birleştirip çeşmeyi coştur!',
+      colorCount: 5, assist: 0.54, parMoves: 17,
+      objectives: [{ type: 'shell', count: 6 }, { type: 'booster', count: 2 }, { type: 'color', color: 4, count: 9 }],
+      layout: [p(0, 0), p(3, 3), bh(1, 1), bv(2, 2), sh(1, 3, 4, 2), sh(2, 0, 4, 2), sh(0, 2, 2, 1), sh(3, 1, 5, 1), c(0, 1, 4), c(3, 2, 1)]
+    },
+    {
+      id: 54, world: 6, name: 'Kristal Vagon',
+      tip: 'Çifte hazine sandığı! Kristal bombayla ikisini birden çatlat!',
+      colorCount: 5, assist: 0.52, parMoves: 18,
+      objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 4 }, { type: 'color', color: 5, count: 9 }],
+      layout: [bm(1, 1), ch(1, 2, 2), ch(2, 1, 2), sh(0, 1, 5, 2), sh(3, 2, 5, 2), c(0, 3, 5), c(2, 3, 2), c(3, 0, 5), c(1, 0, 1)]
+    },
+    {
+      id: 55, world: 6, name: 'Kralı Kurtar: Ay Tutulması!',
+      tip: 'Ay tutulması tapınağı karartıyor! Hızlı kombolarla ışığı yak!',
+      colorCount: 5, assist: 0.58, parMoves: 15,
+      rescue: { maxDanger: 14, stepUp: 1.54, clearPush: 1.65 },
+      objectives: [{ type: 'chest', count: 1 }, { type: 'shell', count: 5 }, { type: 'color', color: 3, count: 8 }],
+      layout: [bm(2, 1), ch(1, 2, 2), sh(1, 1, 3, 2), sh(2, 2, 3, 2), sh(0, 2, 4, 1), c(0, 0, 3), c(3, 0, 2), c(3, 3, 3)]
+    },
+    {
+      id: 56, world: 6, name: 'Makaron Merdiveni',
+      tip: 'Joker küpünü doğru zamanda patlat, tüm merdiveni temizle!',
+      colorCount: 5, assist: 0.50, parMoves: 18,
+      objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 5 }, { type: 'color', color: 1, count: 9 }],
+      layout: [jk(0, 3), ch(1, 1, 2), ch(2, 2, 2), sh(0, 1, 1, 2), sh(2, 0, 1, 2), sh(3, 2, 2, 1), c(0, 0, 1), c(3, 0, 5), c(1, 3, 4)]
+    },
+    {
+      id: 57, world: 6, name: 'Yıldız Nebulası',
+      tip: 'Sütunların arasından çapraz yıldırım kur, mor nebulayı topla!',
+      colorCount: 5, assist: 0.48, parMoves: 18,
+      objectives: [{ type: 'shell', count: 6 }, { type: 'booster', count: 2 }, { type: 'color', color: 3, count: 10 }],
+      layout: [p(1, 0), p(2, 3), bh(1, 2), bv(2, 1), sh(0, 1, 3, 2), sh(1, 3, 2, 2), sh(3, 2, 3, 2), c(0, 0, 3), c(3, 0, 4), c(0, 3, 5)]
+    },
+    {
+      id: 58, world: 6, name: 'Hazine Tapınağı',
+      tip: 'Usta bulmaca! Çift sütun, çift sandık ve kalın nebula kabukları!',
+      colorCount: 5, assist: 0.46, parMoves: 19,
+      objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 2, count: 10 }],
+      layout: [p(0, 3), p(3, 0), bm(1, 1), ch(1, 2, 2), ch(2, 1, 2), sh(0, 1, 2, 2), sh(2, 2, 2, 2), sh(3, 2, 4, 2), c(0, 0, 2), c(2, 0, 5)]
+    },
+    {
+      id: 59, world: 6, name: 'Dolunay Şöleni',
+      tip: 'Büyük finalden önceki şölen! Dört güç küpünü zincirleme patlat!',
+      colorCount: 4, colors: [1, 2, 4, 5], assist: 0.80, parMoves: 13,
+      objectives: [{ type: 'any', count: 36 }, { type: 'booster', count: 3 }, { type: 'chest', count: 2 }],
+      layout: [bm(1, 1), bm(2, 2), jk(0, 3), bh(3, 0), ch(1, 2, 2), ch(2, 1, 2), c(0, 0, 2), c(3, 3, 4)]
+    },
+    {
+      id: 60, world: 6, name: 'DOLUNAY TAPINAK FİNALİ!',
+      tip: '60. Bölüm! Ay Tutulmasını yen ve Dolunay Hükümdarı ol!',
+      colorCount: 5, assist: 0.56, parMoves: 16,
+      rescue: { maxDanger: 15, stepUp: 1.56, clearPush: 1.70 },
+      objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 2, count: 10 }],
+      layout: [p(0, 0), p(3, 3), bm(1, 2), jk(2, 1), ch(0, 2, 2), ch(3, 1, 2), sh(1, 1, 2, 2), sh(2, 2, 4, 2), sh(1, 3, 2, 2)]
     }
   ];
 
   // Progressive Late-Level Tactical Rules:
   // - World 1 (L1-10): Unlimited moves (onboarding), 1 cube per move
   // - World 2 (L11-20): Move Limit activates! (generous parMoves + 7..8)
-  // - World 3-5 (L21-50): Move Limit tightens (parMoves + 6 -> +4) AND Empty-Move Penalty (+2 cubes) activates!
+  // - World 3-6 (L21-60): Move Limit tightens (parMoves + 6 -> +4) AND Empty-Move Penalty (+2 cubes) activates!
   window.KRAL_LEVELS.forEach((lv) => {
     if (lv.world >= 2) {
-      const bonusByWorld = { 2: 8, 3: 6, 4: 5, 5: 4 };
+      const bonusByWorld = { 2: 8, 3: 6, 4: 5, 5: 4, 6: 4 };
       const rescueExtra = lv.rescue ? 2 : 0;
       lv.maxMoves = lv.parMoves + (bonusByWorld[lv.world] || 5) + rescueExtra;
     } else {
