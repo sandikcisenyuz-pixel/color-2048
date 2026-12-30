@@ -212,7 +212,7 @@ window.KRAL_WORLDS = [
     },
     {
       id: 4, world: 1, name: 'Kralın Asası',
-      tip: 'Çubuk dolunca bana ya da Altın Asaya dokun, yardım edeyim!',
+      tip: '3’lü ve 4’lü kombolarla Asamı doldur, sonra bana dokun!',
       colorCount: 3, colors: [1, 2, 5], assist: 0.86, parMoves: 11,
       objectives: [{ type: 'color', color: 2, count: 6 }, { type: 'color', color: 5, count: 6 }],
       layout: [c(0, 0, 2), c(0, 2, 2), c(1, 1, 5), c(1, 3, 5), c(2, 0, 1), c(2, 2, 2), c(3, 1, 5), c(3, 3, 1)]
@@ -267,7 +267,7 @@ window.KRAL_WORLDS = [
     // =========================================================================
     {
       id: 11, world: 2, name: 'Buzul Kapıları',
-      tip: 'Buzul Sarayına hoş geldin! Kristal buzları erit!',
+      tip: 'Buzul Sarayında artık Hamle Limiti devrede! Her kaydırmayı iyi seç!',
       colorCount: 4, colors: [1, 2, 3, 4], assist: 0.80, parMoves: 13,
       objectives: [{ type: 'color', color: 4, count: 8 }, { type: 'shell', count: 3 }],
       layout: [sh(1, 1, 4, 1), sh(1, 2, 4, 1), sh(2, 2, 1, 1), c(0, 1, 4), c(2, 0, 2), c(2, 1, 2), c(3, 3, 3)]
@@ -343,7 +343,7 @@ window.KRAL_WORLDS = [
     // =========================================================================
     {
       id: 21, world: 3, name: 'Ejderha Sandığı',
-      tip: 'Hazine Sandığının yanında 2 kez patlat, içinden Joker çıksın!',
+      tip: 'Boş hamlede +2 küp düşer! Sandığı 3’lü kombo veya Güç Küpüyle kır!',
       colorCount: 4, colors: [1, 2, 3, 4], assist: 0.76, parMoves: 14,
       objectives: [{ type: 'chest', count: 1 }, { type: 'color', color: 1, count: 8 }],
       layout: [ch(1, 1, 2), c(0, 1, 1), c(0, 2, 1), c(1, 2, 2), c(2, 2, 2), c(2, 0, 4), c(3, 1, 1)]
@@ -566,4 +566,19 @@ window.KRAL_WORLDS = [
       layout: [p(0, 0), p(3, 3), bm(1, 2), jk(2, 1), ch(0, 2, 2), ch(3, 1, 2), sh(1, 1, 1, 2), sh(2, 2, 1, 2), sh(1, 3, 2, 2)]
     }
   ];
+
+  // Progressive Late-Level Tactical Rules:
+  // - World 1 (L1-10): Unlimited moves (onboarding), 1 cube per move
+  // - World 2 (L11-20): Move Limit activates! (generous parMoves + 7..8)
+  // - World 3-5 (L21-50): Move Limit tightens (parMoves + 6 -> +4) AND Empty-Move Penalty (+2 cubes) activates!
+  window.KRAL_LEVELS.forEach((lv) => {
+    if (lv.world >= 2) {
+      const bonusByWorld = { 2: 8, 3: 6, 4: 5, 5: 4 };
+      const rescueExtra = lv.rescue ? 2 : 0;
+      lv.maxMoves = lv.parMoves + (bonusByWorld[lv.world] || 5) + rescueExtra;
+    } else {
+      lv.maxMoves = null;
+    }
+    lv.emptySpawnCount = lv.world >= 3 ? 2 : 1;
+  });
 })();

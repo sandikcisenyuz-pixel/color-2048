@@ -39,6 +39,8 @@
   const menuToggleIconEl = document.getElementById('menuToggleIcon');
   const menuLevelPillEl = document.getElementById('menuLevelPill');
   const menuRescuePipEl = document.getElementById('menuRescuePip');
+  const movesCrestEl = document.getElementById('movesCrest');
+  const movesLeftNumEl = document.getElementById('movesLeftNum');
   const royalMenuPanel = document.getElementById('royalMenuPanel');
   const menuCloseBtn = document.getElementById('menuCloseBtn');
 
@@ -655,6 +657,25 @@
     soundBtn.style.opacity = progress.sound ? '1' : '0.78';
   }
 
+  function getEffectiveMaxMoves() {
+    if (!levelDef.maxMoves) return null;
+    const fails = levelFailStreaks[levelDef.id] || 0;
+    const mercyExtra = fails >= 3 ? 5 : fails >= 2 ? 3 : fails === 1 ? 1 : 0;
+    return levelDef.maxMoves + mercyExtra;
+  }
+
+  function renderMovesCrest() {
+    const maxM = getEffectiveMaxMoves();
+    if (!maxM) {
+      movesCrestEl.classList.add('hidden');
+      return;
+    }
+    const left = Math.max(0, maxM - movesUsed);
+    movesCrestEl.classList.remove('hidden');
+    movesLeftNumEl.textContent = `${left}`;
+    movesCrestEl.classList.toggle('moves-low', left <= 4);
+  }
+
   function updateUndoButton() {
     undoBtn.disabled = history.length === 0 || levelStatus !== 'playing';
   }
@@ -883,9 +904,10 @@
     return true;
   }
 
-  function splashDamageNeighbors(cells) {
+  function splashDamageNeighbors(cells, canBreakChest = true) {
     const visited = new Set();
     let hits = 0;
+    let bouncedChest = false;
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     for (let i = 0; i < cells.length; i++) {
       const [r, c] = cells[i];
@@ -898,9 +920,21 @@
         visited.add(key);
         const nt = grid[nr][nc];
         if (!nt) continue;
-        if (nt.kind === 'chest') { if (hitChestAt(nr, nc)) hits++; }
-        else if (nt.kind === 'gem' && nt.shell > 0) { if (hitShellAt(nr, nc)) hits++; }
+        if (nt.kind === 'chest') {
+          if (canBreakChest) {
+            if (hitChestAt(nr, nc)) hits++;
+          } else {
+            bouncedChest = true;
+            playBumpSound();
+            spawnHopAnim(nt, nr, nc, 0);
+          }
+        } else if (nt.kind === 'gem' && nt.shell > 0) {
+          if (hitShellAt(nr, nc)) hits++;
+        }
       }
+    }
+    if (bouncedChest) {
+      showToast('SANDIK İÇİN 3’LÜ VEYA GÜÇ KÜPÜ GEREK!');
     }
     return hits;
   }
@@ -943,7 +977,7 @@
       chainQueue.push({ r, c, tile: t });
       return;
     }
-    // Normal gem cleared!
+    // Normal gem cleared by a Power Cube booster -> earns Scepter charge!
     grid[r][c] = null;
     recordObjective('gem', t.color, 1);
     addKingCharge(t.color, 1);
@@ -1210,6 +1244,7 @@
     overlayEl.classList.add('hidden');
     renderObjectives();
     renderRescueBar();
+    renderMovesCrest();
     renderNextQueue();
     renderKingMeter(false);
     updateUndoButton();
@@ -1220,6 +1255,7 @@
 
   function finalizeTurn(impactCount, skipSpawnIfWon = true) {
     movesUsed++;
+    renderMovesCrest();
 
     // Update Rescue Crisis Danger Gauge (with subtle dynamic mercy after 2+ retries)
     if (levelDef.rescue) {
@@ -1245,8 +1281,22 @@
       return;
     }
 
+    // Move Limit Check (Active on World 2–5, Levels 11–50!)
+    const maxM = getEffectiveMaxMoves();
+    if (maxM && movesUsed >= maxM) {
+      handleLevelLoss('moves');
+      return;
+    }
+
     if (skipSpawnIfWon) {
-      spawnFromQueue(SPAWN_PER_MOVE, 130);
+      // Empty-Move Penalty (Active on World 3–5, Levels 21–50!): 2 cubes drop if swipe cleared nothing!
+      const dropCount = (impactCount === 0 && (levelDef.emptySpawnCount || 1) > 1)
+        ? levelDef.emptySpawnCount
+        : SPAWN_PER_MOVE;
+      if (dropCount > 1) {
+        showToast('BOŞ HAMLE! +2 KÜP');
+      }
+      spawnFromQueue(dropCount, 130);
     }
 
     pendingPostMoveCheck = true;
@@ -1494,10 +1544,11 @@
                 if (runLen >= 4) rewardKind = 'bomb';
                 if (rewardKind) spawnedRewards.push({ r: tr, c: tc, kind: rewardKind, at: groupMaxEnd + 145 });
 
+                const turnGroupCleared = { r: tr, c: tc, runLen };
                 totalClearedGems += runLen;
                 groupCount++;
                 largestGroup = Math.max(largestGroup, runLen);
-                turnClearedCells.push([tr, tc]);
+                turnClearedCells.push(turnGroupCleared);
 
                 const cRgb = getColorDef(groupColor).rgb;
                 pendingClears.push({
@@ -1512,8 +1563,11 @@
                       if (gt.kind === 'joker') recordObjective('booster', 0, 1);
                       else recordObjective('gem', gt.color, 1);
                     });
-                    const bonusCharge = runLen >= 3 ? runLen + 1 : runLen;
-                    addKingCharge(groupColor, bonusCharge);
+                    // Combo-Focused Scepter Economy (Active from Level 1!):
+                    // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5!
+                    if (runLen >= 3) {
+                      addKingCharge(groupColor, runLen >= 4 ? 5 : 3);
+                    }
                     spawnShatterFX(tr, tc, cRgb, 7 + runLen * 3, 1.7 + runLen * 0.35);
                     vanishAnims.push({
                       row: tr, col: tc, rgb: cRgb, color: groupColor,
@@ -1575,9 +1629,9 @@
 
     // Multi-group combo reward -> Lightning Beam or Rainbow Joker!
     if ((groupCount >= 2 || totalClearedGems >= 5) && spawnedRewards.length === 0 && turnClearedCells.length > 0) {
-      const [rr, rc] = turnClearedCells[0];
+      const firstHit = turnClearedCells[0];
       const rewardKind = totalClearedGems >= 6 ? 'joker' : (dir === 'left' || dir === 'right' ? 'beam_h' : 'beam_v');
-      spawnedRewards.push({ r: rr, c: rc, kind: rewardKind, at: maxRollEnd + 150 });
+      spawnedRewards.push({ r: firstHit.r, c: firstHit.c, kind: rewardKind, at: maxRollEnd + 150 });
     }
 
     history.push(snap);
@@ -1604,6 +1658,10 @@
 
         if (totalClearedGems > 0) {
           playClearChord(totalClearedGems, groupCount);
+          // Multi-group double/triple combos also award +2 bonus King Scepter charge!
+          if (groupCount >= 2) {
+            addKingCharge(1, 2);
+          }
           if (largestGroup >= 4) {
             triggerShake(0.16);
             showToast('DÖRTLÜ! GÜNEŞ BOMBASI!');
@@ -1618,7 +1676,11 @@
           } else {
             triggerKingReaction('cheer', 'clear2', 950, 3);
           }
-          totalImpact += splashDamageNeighbors(turnClearedCells);
+          // Treasure Chests require 3+/4-match or double-combo (NOT blind 2-matches!)
+          const heavyCells = turnClearedCells.filter((g) => g.runLen >= 3 || groupCount >= 2).map((g) => [g.r, g.c]);
+          const lightCells = turnClearedCells.filter((g) => g.runLen < 3 && groupCount < 2).map((g) => [g.r, g.c]);
+          if (heavyCells.length) totalImpact += splashDamageNeighbors(heavyCells, true);
+          if (lightCells.length) totalImpact += splashDamageNeighbors(lightCells, false);
         }
 
         // Direct same-color crashes into shell cubes
@@ -1742,15 +1804,23 @@
     levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
     playFanfare(false);
     syncKingBoardMood(false);
-    setKingBubble(reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` : 'Tahta kilitlendi! Bir hamle geri alabiliriz.');
+    setKingBubble(
+      reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` :
+      reason === 'moves' ? 'Hamlemiz bitti! 3’lü ve 4’lü kombo kuralım!' :
+      'Tahta kilitlendi! Bir hamle geri alabiliriz.'
+    );
 
     overlayRibbonEl.className = 'dialog-ribbon ribbon-loss txt-outline';
-    overlayRibbonEl.textContent = reason === 'rescue' ? 'KRAL KURTARILAMADI' : 'HAMLE KALMADI';
+    overlayRibbonEl.textContent =
+      reason === 'rescue' ? 'KRAL KURTARILAMADI' :
+      reason === 'moves' ? 'HAMLE BİTTİ!' :
+      'HAMLE KALMADI';
     overlayBadgeEl.innerHTML = reason === 'rescue' ? ICONS.hazard(worldDef.key, 42) : ICONS.shell(worldDef.shellType, 42);
     overlayStarsEl.classList.add('hidden');
-    overlaySubtitleEl.textContent = reason === 'rescue'
-      ? `${worldDef.hazardName} doldu — hızlı kombolarla geri it!`
-      : 'Geri alıp farklı bir yön deneyebilirsin.';
+    overlaySubtitleEl.textContent =
+      reason === 'rescue' ? `${worldDef.hazardName} doldu — hızlı kombolarla geri it!` :
+      reason === 'moves' ? 'Daha az hamlede geçmek için 3’lü/4’lü ve Güç Küpü kur!' :
+      'Geri alıp farklı bir yön deneyebilirsin.';
 
     overlaySecondaryBtn.textContent = 'GERİ AL';
     overlaySecondaryBtn.onclick = () => undoMove();
@@ -1807,6 +1877,7 @@
     closeRoyalMenu();
     renderObjectives();
     renderRescueBar();
+    renderMovesCrest();
     renderKingMeter(false);
     updateUndoButton();
     syncKingBoardMood(false);
