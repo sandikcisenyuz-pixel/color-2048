@@ -33,6 +33,7 @@
   const particlesEl = document.getElementById('ambientParticles');
   const stageWrap = document.getElementById('stageWrap');
   let canvas = document.getElementById('glCanvas');
+  const fxCanvas = document.getElementById('fxCanvas');
 
   const menuToggleBtn = document.getElementById('menuToggleBtn');
   const menuToggleIconEl = document.getElementById('menuToggleIcon');
@@ -152,13 +153,14 @@
   let rafId = null;
   let lastFrameTs = 0;
 
-  // Renderer Instance
+  // Renderer & Cinematic Magic VFX Instances
   const renderer = window.createKralRenderer(
     stageWrap,
     () => canvas,
     (nextCanvas) => { canvas = nextCanvas; },
     { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
   );
+  const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint);
 
   // ---- Helpers ----
   function getWorld(worldId) {
@@ -335,6 +337,50 @@
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.085);
+    } catch (_) {}
+  }
+
+  function playLightningZap() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      // Sharp crackling high-voltage pitch sweep + harmonic sizzle
+      [880, 1420].forEach((startFreq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 140 : 320, now + 0.22);
+        gain.gain.setValueAtTime(idx === 0 ? 0.095 : 0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      });
+    } catch (_) {}
+  }
+
+  function playScepterChime(stepIdx = 0) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+      const freq = notes[Math.min(notes.length - 1, stepIdx)];
+      [freq, freq * 1.5].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        gain.gain.setValueAtTime(i === 0 ? 0.08 : 0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      });
     } catch (_) {}
   }
 
@@ -747,18 +793,9 @@
   }
 
   function spawnBeamFX(row, col, axis) {
-    const now = performance.now();
     const p = cellXZ(row, col);
-    beamAnims.push({
-      x: axis === 'v' ? p.x : 0,
-      z: axis === 'h' ? p.z : 0,
-      axis,
-      rgb: [0.35, 0.90, 1.0],
-      start: now,
-      duration: 360,
-      thickness: 0.65,
-      alpha: 1.0
-    });
+    vfx.spawnLightningBolt(p.x, p.z, axis, BOARD_SPAN / 2);
+    playLightningZap();
     ensureLoop();
   }
 
@@ -943,6 +980,8 @@
       if (kind === 'mega_5x5') {
         playBoomSound(true);
         triggerShake(0.32);
+        const bp = cellXZ(r, c);
+        vfx.spawnBombBlastFX(bp.x, bp.z, true);
         spawnShatterFX(r, c, [1.0, 0.80, 0.22], 20, 3.6);
         showToast('MEGA GÜNEŞ PATLAMASI!');
         triggerKingReaction('ecstatic', 'bomb', 1700, 12);
@@ -950,7 +989,6 @@
           for (let cc = c - 2; cc <= c + 2; cc++) blastCell(rr, cc, nextChains, impact);
         }
       } else if (kind === 'mega_cross') {
-        playBoomSound(true);
         triggerShake(0.28);
         spawnBeamFX(r, c, 'h');
         spawnBeamFX(r, c, 'v');
@@ -964,6 +1002,8 @@
       } else if (kind === 'bomb') {
         playBoomSound(false);
         triggerShake(0.24);
+        const bp = cellXZ(r, c);
+        vfx.spawnBombBlastFX(bp.x, bp.z, false);
         spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
         if (stepIndex === 0) {
           showToast('GÜNEŞ BOMBASI!');
@@ -973,7 +1013,6 @@
           for (let dc = -1; dc <= 1; dc++) blastCell(r + dr, c + dc, nextChains, impact);
         }
       } else if (kind === 'beam_h') {
-        playBoomSound(false);
         triggerShake(0.18);
         spawnBeamFX(r, c, 'h');
         if (stepIndex === 0) {
@@ -982,7 +1021,6 @@
         }
         for (let cc = 0; cc < SIZE; cc++) blastCell(r, cc, nextChains, impact);
       } else if (kind === 'beam_v') {
-        playBoomSound(false);
         triggerShake(0.18);
         spawnBeamFX(r, c, 'v');
         if (stepIndex === 0) {
@@ -993,6 +1031,8 @@
       } else if (kind === 'joker') {
         const targetColor = entry.targetColor || pickTopObjectiveColorOnBoard();
         const targetRgb = getColorDef(targetColor).rgb;
+        const originP = cellXZ(r, c);
+        const ribbonHue = `rgba(${Math.round(targetRgb[0]*255)},${Math.round(targetRgb[1]*255)},${Math.round(targetRgb[2]*255)},0.82)`;
         playFanfare(true);
         triggerShake(0.22);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
@@ -1003,6 +1043,8 @@
           for (let cc = 0; cc < SIZE; cc++) {
             const cell = grid[rr][cc];
             if (cell && cell.kind === 'gem' && cell.color === targetColor) {
+              const tp = cellXZ(rr, cc);
+              vfx.spawnRainbowRibbon(originP.x, originP.z, tp.x, tp.z, ribbonHue);
               if (cell.shell > 0) {
                 hitShellAt(rr, cc);
                 impact.count += 1;
@@ -1035,10 +1077,10 @@
     runStep();
   }
 
-  // ---- KRAL'IN AKTİF ALTIN ASASI (Active King Power!) ----
+  // ---- KRAL'IN AKTİF ALTIN ASASI (Cinematic Flying Comet + Staggered Celestial Sunbeams!) ----
   function castKingScepter() {
     if (!kingReady || levelStatus !== 'playing') return;
-    if (rollAnims.length || vanishAnims.length || pendingClears.length) return;
+    if (rollAnims.length || vanishAnims.length || pendingClears.length || delayedActions.length) return;
 
     saveSnapshot();
     kingReady = false;
@@ -1046,23 +1088,21 @@
     kingChargeColors = [];
     renderKingMeter(false);
 
-    playFanfare(true);
-    triggerShake(0.24);
-    triggerKingReaction('ecstatic', 'scepter', 1800, 14);
+    triggerKingReaction('ecstatic', 'scepter', 2000, 14);
     showToast('KRALIN ALTIN ASASI!');
+    playScepterChime(0);
 
-    // 1) Crack up to 2 chests or crusted shells
-    let cracked = 0;
-    for (let r = 0; r < SIZE && cracked < 2; r++) {
-      for (let c = 0; c < SIZE && cracked < 2; c++) {
+    // Collect ordered magic strike plan: up to 2 chests/shells + up to 3 priority gems
+    const strikes = [];
+    for (let r = 0; r < SIZE && strikes.length < 2; r++) {
+      for (let c = 0; c < SIZE && strikes.length < 2; c++) {
         const t = grid[r][c];
-        if (!t) continue;
-        if (t.kind === 'chest') { hitChestAt(r, c); cracked++; }
-        else if (t.kind === 'gem' && t.shell > 0) { hitShellAt(r, c); cracked++; }
+        if (t && (t.kind === 'chest' || (t.kind === 'gem' && t.shell > 0))) {
+          strikes.push({ type: t.kind === 'chest' ? 'chest' : 'shell', r, c });
+        }
       }
     }
 
-    // 2) Clear up to 3 high-priority objective gems (or normal gems)
     const targetColor = pickTopObjectiveColorOnBoard();
     const candidates = [];
     const fallback = [];
@@ -1070,37 +1110,71 @@
       for (let c = 0; c < SIZE; c++) {
         const t = grid[r][c];
         if (t && t.kind === 'gem' && !t.shell) {
-          if (t.color === targetColor) candidates.push({ r, c, t });
-          else fallback.push({ r, c, t });
+          if (t.color === targetColor) candidates.push({ type: 'gem', r, c });
+          else fallback.push({ type: 'gem', r, c });
         }
       }
     }
-    const targets = candidates.concat(fallback).slice(0, 3);
-    const clearedCells = [];
-    targets.forEach(({ r, c, t }) => {
-      grid[r][c] = null;
-      recordObjective('gem', t.color, 1);
-      spawnShatterFX(r, c, [1.0, 0.85, 0.30], 10, 2.2);
-      clearedCells.push([r, c]);
+    candidates.concat(fallback).slice(0, 3).forEach((s) => strikes.push(s));
+
+    // Launch blazing golden royal comet from King's hand to the first strike (or board center)
+    const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
+    vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 230);
+
+    const now = performance.now();
+    const clearedGemCells = [];
+
+    // Execute staggered celestial golden sunbeam strikes (105ms apart for rhythmic magic feel!)
+    strikes.forEach((st, idx) => {
+      const fireAt = now + 205 + idx * 105;
+      delayedActions.push({
+        at: fireAt,
+        fn: () => {
+          const p = cellXZ(st.r, st.c);
+          vfx.spawnScepterStrike(p.x, p.z, false);
+          playScepterChime(idx + 1);
+          triggerShake(0.11);
+          const cur = grid[st.r][st.c];
+          if (!cur) return;
+          if (st.type === 'chest' && cur.kind === 'chest') {
+            hitChestAt(st.r, st.c);
+          } else if (st.type === 'shell' && cur.kind === 'gem' && cur.shell > 0) {
+            hitShellAt(st.r, st.c);
+          } else if (st.type === 'gem' && cur.kind === 'gem' && !cur.shell) {
+            grid[st.r][st.c] = null;
+            recordObjective('gem', cur.color, 1);
+            spawnShatterFX(st.r, st.c, [1.0, 0.86, 0.30], 10, 2.0);
+            clearedGemCells.push([st.r, st.c]);
+          }
+        }
+      });
     });
-    splashDamageNeighbors(clearedCells);
 
-    // 3) Gift a bonus Sun Bomb in an empty cell!
-    const empty = getEmptyCells();
-    if (empty.length > 0) {
-      const slot = empty[Math.floor(Math.random() * empty.length)];
-      const bombTile = { id: nextTileId++, kind: 'bomb', color: 0, shell: 0, row: slot.r, col: slot.c };
-      grid[slot.r][slot.c] = bombTile;
-      spawnHopAnim(bombTile, slot.r, slot.c, 90);
-    }
+    // Final celestial beat: splash neighbors + materialize bonus Sun Bomb + push back Rescue hazard!
+    const finaleAt = now + 235 + strikes.length * 105;
+    delayedActions.push({
+      at: finaleAt,
+      fn: () => {
+        if (clearedGemCells.length) splashDamageNeighbors(clearedGemCells);
+        const empty = getEmptyCells();
+        if (empty.length > 0) {
+          const slot = empty[Math.floor(Math.random() * empty.length)];
+          const p = cellXZ(slot.r, slot.c);
+          vfx.spawnScepterStrike(p.x, p.z, true);
+          playFanfare(true);
+          triggerShake(0.15);
+          const bombTile = { id: nextTileId++, kind: 'bomb', color: 0, shell: 0, row: slot.r, col: slot.c };
+          grid[slot.r][slot.c] = bombTile;
+          spawnHopAnim(bombTile, slot.r, slot.c, 30);
+        }
+        if (levelDef.rescue) {
+          rescueDanger = Math.max(0, rescueDanger - 2.8);
+          renderRescueBar();
+        }
+        pendingPostMoveCheck = true;
+      }
+    });
 
-    // 4) In Rescue Mode, Golden Scepter pushes hazard far back!
-    if (levelDef.rescue) {
-      rescueDanger = Math.max(0, rescueDanger - 2.8);
-      renderRescueBar();
-    }
-
-    pendingPostMoveCheck = true;
     updateUndoButton();
     ensureLoop();
   }
@@ -1244,6 +1318,7 @@
     beamAnims = [];
     delayedActions = [];
     pendingPostMoveCheck = false;
+    vfx.clear();
   }
 
   function flushInstantAnims() {
@@ -1877,6 +1952,7 @@
       ringAnims,
       beamAnims
     });
+    vfx.updateAndRender(now);
   }
 
   function ensureLoop() {
@@ -2061,6 +2137,7 @@
     renderNow(now);
 
     const active = !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
+      || vfx.hasActive()
       || shakeAmp > 0.002
       || Math.abs(tiltX - targetTiltX) > 0.001
       || Math.abs(tiltZ - targetTiltZ) > 0.001

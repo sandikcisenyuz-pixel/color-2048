@@ -1483,5 +1483,17 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return best;
   }
 
-  return { init, render, pickCellAtClientPos };
+  // Project any 3D board-local point into CSS pixels relative to stageWrap (for synced VFX overlay)
+  function projectWorldPoint(x, y, z) {
+    if (!lastCamState) return null;
+    const boardMVP = mat4Multiply(lastCamState.projView, lastCamState.boardRot);
+    const pt = projectPt(boardMVP, x, y, z, lastCamState.w, lastCamState.h);
+    return {
+      x: pt.x / lastCamState.dpr,
+      y: pt.y / lastCamState.dpr,
+      scale: (lastCamState.h / lastCamState.dpr) / Math.max(2.5, pt.w)
+    };
+  }
+
+  return { init, render, pickCellAtClientPos, projectWorldPoint };
 };

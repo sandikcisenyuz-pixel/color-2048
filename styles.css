@@ -730,6 +730,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .stage-wrap:active { cursor: grabbing; }
 .stage-canvas { width: 100%; height: 100%; display: block; }
+.fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: block; }
 
 /* ============================================================================
    ROYAL 3D KING COMPANION & PARCHMENT SPEECH BANNER

@@ -1,0 +1,487 @@
+// ============================================================================
+// KRAL KÜP 3D — CINEMATIC 60 FPS ADDITIVE MAGIC VFX OVERLAY ENGINE
+// Crackling multi-branch electric lightning bolts, Royal Golden Scepter
+// flying comets + celestial sunbeam pillars, rainbow prism ribbons & bomb bloom
+// ============================================================================
+
+window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldPoint) {
+  const ctx = fxCanvas.getContext('2d');
+  let bolts = [];     // Crackling forked electric lightning arcs
+  let comets = [];    // Flying golden comets / curved energy ribbons
+  let pillars = [];   // Descending celestial golden sunbeams
+  let rings = [];     // Expanding glowing radial shock-rings & star-flares
+  let sparks = [];    // Velocity-streaking incandescent sparks & royal stars
+  let lastTs = 0;
+
+  function resize() {
+    const cw = stageWrap.clientWidth || 320;
+    const ch = stageWrap.clientHeight || 280;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(cw * dpr));
+    const h = Math.max(1, Math.round(ch * dpr));
+    if (fxCanvas.width !== w || fxCanvas.height !== h) {
+      fxCanvas.width = w;
+      fxCanvas.height = h;
+    }
+    return { cw, ch, dpr };
+  }
+
+  // Generate jagged polyline with fractal midpoint displacement
+  function buildLightningPath(x1, y1, x2, y2, jag, steps = 16) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const pts = [{ x: x1, y: y1 }];
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const env = Math.sin(t * Math.PI); // pin endpoints cleanly
+      const offset = (Math.random() - 0.5) * 2 * jag * env;
+      pts.push({
+        x: x1 + dx * t + nx * offset,
+        y: y1 + dy * t + ny * offset
+      });
+    }
+    pts.push({ x: x2, y: y2 });
+    return pts;
+  }
+
+  function buildForks(mainPts, count, forkLen) {
+    const forks = [];
+    for (let i = 0; i < count; i++) {
+      const idx = 2 + Math.floor(Math.random() * Math.max(1, mainPts.length - 4));
+      const p = mainPts[idx];
+      const next = mainPts[Math.min(mainPts.length - 1, idx + 1)];
+      const baseAng = Math.atan2(next.y - p.y, next.x - p.x);
+      const ang = baseAng + (Math.random() > 0.5 ? 1 : -1) * (0.42 + Math.random() * 0.55);
+      const fl = forkLen * (0.55 + Math.random() * 0.65);
+      forks.push(buildLightningPath(p.x, p.y, p.x + Math.cos(ang) * fl, p.y + Math.sin(ang) * fl, fl * 0.22, 6));
+    }
+    return forks;
+  }
+
+  function drawStar4(x, y, rOuter, rInner, rot, fillStyle, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? rOuter : rInner;
+      const a = (i * Math.PI) / 4;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function emitSparks(x, y, count, palette, speedMin = 70, speedMax = 240, shape = 'streak') {
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      sparks.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (shape === 'star' ? 40 : 15),
+        size: shape === 'star' ? (4 + Math.random() * 5.5) : (1.8 + Math.random() * 2.4),
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 7,
+        color: palette[i % palette.length],
+        shape,
+        gravity: shape === 'star' ? 160 : 280,
+        start: now,
+        duration: 280 + Math.random() * 280
+      });
+    }
+  }
+
+  // ---- 1) CRACKLING HIGH-VOLTAGE LIGHTNING BOLT (H or V row/col clear!) ----
+  function spawnLightningBolt(worldX, worldZ, axis, boardHalfSpan) {
+    const now = performance.now();
+    const pStart = axis === 'h'
+      ? projectWorldPoint(-boardHalfSpan * 0.96, 0.58, worldZ)
+      : projectWorldPoint(worldX, 0.58, -boardHalfSpan * 0.96);
+    const pEnd = axis === 'h'
+      ? projectWorldPoint(boardHalfSpan * 0.96, 0.58, worldZ)
+      : projectWorldPoint(worldX, 0.58, boardHalfSpan * 0.96);
+    const pOrigin = projectWorldPoint(worldX, 0.58, worldZ);
+    if (!pStart || !pEnd || !pOrigin) return;
+
+    const spanPx = Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y);
+    const mainJag = Math.max(12, spanPx * 0.068);
+    const mainPts = buildLightningPath(pStart.x, pStart.y, pEnd.x, pEnd.y, mainJag, 18);
+    const subPts = buildLightningPath(pStart.x, pStart.y, pEnd.x, pEnd.y, mainJag * 1.25, 14);
+    const forks = buildForks(mainPts, 5, Math.max(22, spanPx * 0.14));
+
+    bolts.push({
+      pStart, pEnd, pOrigin,
+      mainJag, spanPx,
+      mainPts, subPts, forks,
+      lastJitter: now,
+      start: now,
+      duration: 460,
+      outerColor: 'rgba(34, 145, 255, 0.52)',
+      midColor: 'rgba(120, 238, 255, 0.95)',
+      coreColor: '#FFFFFF'
+    });
+
+    // Blazing origin electric nova + sparks along the entire bolt path
+    rings.push({
+      x: pOrigin.x, y: pOrigin.y,
+      r0: 8, r1: 68,
+      color: '#7DD3FC', core: '#FFFFFF',
+      star: true, start: now, duration: 360
+    });
+
+    const elecColors = ['#FFFFFF', '#BAE6FD', '#38BDF8', '#FEF08A'];
+    emitSparks(pOrigin.x, pOrigin.y, 16, elecColors, 90, 270, 'streak');
+    for (let k = 0; k < 4; k++) {
+      const t = (k + 0.5) / 4;
+      const sx = pStart.x + (pEnd.x - pStart.x) * t;
+      const sy = pStart.y + (pEnd.y - pStart.y) * t;
+      emitSparks(sx, sy, 7, elecColors, 55, 180, 'streak');
+      rings.push({
+        x: sx, y: sy, r0: 4, r1: 30,
+        color: '#38BDF8', core: '#E0F2FE',
+        star: false, start: now + k * 22, duration: 240
+      });
+    }
+  }
+
+  // ---- 2) ROYAL GOLDEN SCEPTER: FLYING COMET + CELESTIAL SUNBEAMS ----
+  function getKingSourceInStage(kingBtnEl) {
+    const stageRect = stageWrap.getBoundingClientRect();
+    if (kingBtnEl) {
+      const kr = kingBtnEl.getBoundingClientRect();
+      if (kr.width > 0 && kr.height > 0) {
+        return {
+          x: kr.left + kr.width * 0.48 - stageRect.left,
+          y: kr.top + kr.height * 0.34 - stageRect.top
+        };
+      }
+    }
+    return { x: stageRect.width * 0.85, y: 12 };
+  }
+
+  function spawnScepterComet(kingBtnEl, targetWorldX, targetWorldZ, durationMs = 260) {
+    const now = performance.now();
+    const src = getKingSourceInStage(kingBtnEl);
+    const dst = projectWorldPoint(targetWorldX, 0.62, targetWorldZ);
+    if (!dst) return;
+
+    // Graceful high royal arc from King to target
+    const ctrlX = (src.x + dst.x) * 0.5;
+    const ctrlY = Math.min(src.y, dst.y) - 65;
+
+    comets.push({
+      x0: src.x, y0: src.y,
+      cx: ctrlX, cy: ctrlY,
+      x1: dst.x, y1: dst.y,
+      colorOuter: 'rgba(245, 158, 11, 0.65)',
+      colorCore: '#FFFBEB',
+      trail: [],
+      start: now,
+      duration: durationMs
+    });
+
+    // Launch sparkle burst at King's hand
+    emitSparks(src.x, src.y, 12, ['#FFF7B2', '#FACC15', '#FB923C'], 40, 140, 'star');
+  }
+
+  function spawnScepterStrike(worldX, worldZ, isBombGift = false) {
+    const now = performance.now();
+    const pFloor = projectWorldPoint(worldX, 0.08, worldZ);
+    const pTop = projectWorldPoint(worldX, 0.60, worldZ);
+    if (!pFloor || !pTop) return;
+
+    // Descending golden celestial sunbeam column!
+    pillars.push({
+      x: pFloor.x,
+      yBottom: pFloor.y + 4,
+      width: isBombGift ? 42 : 34,
+      colorOuter: isBombGift ? 'rgba(251, 146, 60, 0.55)' : 'rgba(250, 204, 21, 0.55)',
+      colorCore: '#FFFDE7',
+      start: now,
+      duration: isBombGift ? 520 : 420
+    });
+
+    // Radiant golden magic circle + star flare
+    rings.push({
+      x: pFloor.x, y: pFloor.y,
+      r0: 6, r1: isBombGift ? 54 : 44,
+      color: '#FACC15', core: '#FFFBEB',
+      star: true, start: now, duration: 380
+    });
+
+    // Shower of royal 4-point gold stars & golden sparks
+    const goldPal = ['#FFFFFF', '#FEF08A', '#FACC15', '#F59E0B'];
+    emitSparks(pTop.x, pTop.y, isBombGift ? 16 : 12, goldPal, 65, 210, 'star');
+    emitSparks(pTop.x, pTop.y, 10, goldPal, 80, 240, 'streak');
+  }
+
+  // ---- 3) SUN BOMB FIERY BLOOM + RAINBOW PRISM ARCS ----
+  function spawnBombBlastFX(worldX, worldZ, big = false) {
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.45, worldZ);
+    if (!p) return;
+
+    rings.push({
+      x: p.x, y: p.y,
+      r0: 10, r1: big ? 135 : 96,
+      color: '#F97316', core: '#FEF08A',
+      star: true, start: now, duration: big ? 460 : 380
+    });
+    const firePal = ['#FFFFFF', '#FEF08A', '#FBBF24', '#F97316', '#EF4444'];
+    emitSparks(p.x, p.y, big ? 28 : 20, firePal, 110, big ? 360 : 280, 'streak');
+    emitSparks(p.x, p.y, big ? 14 : 9, ['#FFFBEB', '#FDE047'], 70, 210, 'star');
+  }
+
+  function spawnRainbowRibbon(fromX, fromZ, toX, toZ, hueCss) {
+    const now = performance.now();
+    const src = projectWorldPoint(fromX, 0.58, fromZ);
+    const dst = projectWorldPoint(toX, 0.55, toZ);
+    if (!src || !dst) return;
+    const midX = (src.x + dst.x) * 0.5 + (Math.random() - 0.5) * 36;
+    const midY = Math.min(src.y, dst.y) - 38 - Math.random() * 24;
+    comets.push({
+      x0: src.x, y0: src.y,
+      cx: midX, cy: midY,
+      x1: dst.x, y1: dst.y,
+      colorOuter: hueCss || 'rgba(168, 85, 247, 0.72)',
+      colorCore: '#FFFFFF',
+      trail: [],
+      start: now,
+      duration: 240
+    });
+    emitSparks(dst.x, dst.y, 10, ['#FFFFFF', '#FDE047', '#67E8F9', '#F472B6'], 60, 190, 'star');
+  }
+
+  function clear() {
+    bolts = []; comets = []; pillars = []; rings = []; sparks = [];
+    if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+  }
+
+  function hasActive() {
+    return bolts.length > 0 || comets.length > 0 || pillars.length > 0 || rings.length > 0 || sparks.length > 0;
+  }
+
+  function drawPolyline(pts, stroke, width, alpha) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateAndRender(now) {
+    const { cw, ch, dpr } = resize();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (!hasActive()) { lastTs = now; return; }
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - (lastTs || now)) / 1000));
+    lastTs = now;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1) Celestial Golden Sunbeam Pillars
+    for (let i = pillars.length - 1; i >= 0; i--) {
+      const pl = pillars[i];
+      const u = (now - pl.start) / pl.duration;
+      if (u >= 1) { pillars.splice(i, 1); continue; }
+      const fadeIn = Math.min(1, u / 0.16);
+      const fadeOut = 1 - Math.max(0, (u - 0.35) / 0.65);
+      const alpha = fadeIn * fadeOut;
+      const w = pl.width * (0.75 + 0.45 * fadeIn) * (1 - u * 0.35);
+
+      const g = ctx.createLinearGradient(pl.x, 0, pl.x, pl.yBottom);
+      g.addColorStop(0, 'rgba(255, 240, 160, 0)');
+      g.addColorStop(0.35, pl.colorOuter);
+      g.addColorStop(0.88, pl.colorCore);
+      g.addColorStop(1, 'rgba(255, 252, 220, 0)');
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(pl.x - w * 0.72, 0);
+      ctx.lineTo(pl.x + w * 0.72, 0);
+      ctx.lineTo(pl.x + w * 0.44, pl.yBottom);
+      ctx.lineTo(pl.x - w * 0.44, pl.yBottom);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hot inner golden ray core
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.fillStyle = pl.colorCore;
+      ctx.fillRect(pl.x - w * 0.11, 0, w * 0.22, pl.yBottom);
+      ctx.restore();
+    }
+
+    // 2) Crackling Electric Lightning Bolts
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i];
+      const u = (now - b.start) / b.duration;
+      if (u >= 1) { bolts.splice(i, 1); continue; }
+
+      // Regenerate electric crackle geometry every ~38ms for authentic live electricity!
+      if (now - b.lastJitter > 38) {
+        b.lastJitter = now;
+        const amp = b.mainJag * (1 - u * 0.35);
+        b.mainPts = buildLightningPath(b.pStart.x, b.pStart.y, b.pEnd.x, b.pEnd.y, amp, 18);
+        b.subPts = buildLightningPath(b.pStart.x, b.pStart.y, b.pEnd.x, b.pEnd.y, amp * 1.3, 14);
+        b.forks = buildForks(b.mainPts, 5, Math.max(20, b.spanPx * 0.13));
+      }
+
+      const flicker = u < 0.72 ? (0.78 + 0.22 * Math.sin(u * 48)) : (1 - (u - 0.72) / 0.28);
+      const alpha = Math.max(0, Math.min(1, flicker * (1 - u * 0.55)));
+      const thick = 1 - u * 0.45;
+
+      // Outer sapphire electric aura
+      drawPolyline(b.mainPts, b.outerColor, 18 * thick, alpha * 0.55);
+      // Secondary crackling tendril
+      drawPolyline(b.subPts, b.midColor, 4.2 * thick, alpha * 0.65);
+      // Branching forks
+      for (let f = 0; f < b.forks.length; f++) {
+        drawPolyline(b.forks[f], b.midColor, 3.0 * thick, alpha * 0.78);
+        drawPolyline(b.forks[f], b.coreColor, 1.2 * thick, alpha * 0.85);
+      }
+      // Bright cyan plasma sheath + blazing white core
+      drawPolyline(b.mainPts, b.midColor, 7.5 * thick, alpha * 0.92);
+      drawPolyline(b.mainPts, b.coreColor, 2.6 * thick, alpha);
+    }
+
+    // 3) Flying Golden Scepter Comets & Rainbow Energy Ribbons
+    for (let i = comets.length - 1; i >= 0; i--) {
+      const cm = comets[i];
+      const u = Math.max(0, (now - cm.start) / cm.duration);
+      if (u >= 1.28) { comets.splice(i, 1); continue; }
+      const t = Math.min(1, u);
+      const inv = 1 - t;
+      const px = inv * inv * cm.x0 + 2 * inv * t * cm.cx + t * t * cm.x1;
+      const py = inv * inv * cm.y0 + 2 * inv * t * cm.cy + t * t * cm.y1;
+
+      if (u <= 1.0) {
+        cm.trail.push({ x: px, y: py });
+        if (Math.random() < 0.65) {
+          emitSparks(px, py, 1, ['#FFFFFF', '#FEF08A', '#FACC15'], 18, 65, 'star');
+        }
+      }
+      if (cm.trail.length > 14) cm.trail.shift();
+
+      const tailAlpha = u > 1 ? Math.max(0, 1 - (u - 1) / 0.28) : 1;
+      for (let k = 1; k < cm.trail.length; k++) {
+        const frac = k / cm.trail.length;
+        ctx.save();
+        ctx.globalAlpha = frac * tailAlpha * 0.85;
+        ctx.strokeStyle = cm.colorOuter;
+        ctx.lineWidth = 10 * frac;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cm.trail[k - 1].x, cm.trail[k - 1].y);
+        ctx.lineTo(cm.trail[k].x, cm.trail[k].y);
+        ctx.stroke();
+
+        ctx.strokeStyle = cm.colorCore;
+        ctx.lineWidth = 3.5 * frac;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (u <= 1.0) {
+        const g = ctx.createRadialGradient(px, py, 1, px, py, 20);
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(0.42, cm.colorOuter);
+        g.addColorStop(1, 'rgba(255, 220, 100, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.fill();
+        drawStar4(px, py, 14, 4.2, now * 0.012, '#FFFFFF', 0.95);
+      }
+    }
+
+    // 4) Expanding Magic Rings & Impact Star-Flares
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const rg = rings[i];
+      if (now < rg.start) continue;
+      const u = (now - rg.start) / rg.duration;
+      if (u >= 1) { rings.splice(i, 1); continue; }
+      const ease = 1 - Math.pow(1 - u, 3);
+      const r = rg.r0 + (rg.r1 - rg.r0) * ease;
+      const alpha = 1 - u;
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(1.5, 6 * (1 - u));
+      ctx.beginPath();
+      ctx.ellipse(rg.x, rg.y, r, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = rg.core;
+      ctx.lineWidth = Math.max(1, 2.2 * (1 - u));
+      ctx.stroke();
+      ctx.restore();
+
+      if (rg.star && u < 0.75) {
+        const sAlpha = 1 - u / 0.75;
+        drawStar4(rg.x, rg.y, r * 0.58, r * 0.14, u * 1.4, rg.core, sAlpha * 0.95);
+      }
+    }
+
+    // 5) Incandescent Sparks & 4-Point Royal Stars
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      const u = (now - sp.start) / sp.duration;
+      if (u >= 1) { sparks.splice(i, 1); continue; }
+      sp.vy += sp.gravity * dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= Math.pow(0.28, dt);
+      sp.rot += sp.vrot * dt;
+      const alpha = 1 - u * u;
+
+      if (sp.shape === 'star') {
+        const sz = sp.size * (1 - u * 0.55);
+        drawStar4(sp.x, sp.y, sz * 1.5, sz * 0.42, sp.rot, sp.color, alpha);
+      } else {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = sp.size * (1 - u * 0.5);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(sp.x - sp.vx * 0.036, sp.y - sp.vy * 0.036);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  return {
+    spawnLightningBolt,
+    spawnScepterComet,
+    spawnScepterStrike,
+    spawnBombBlastFX,
+    spawnRainbowRibbon,
+    updateAndRender,
+    hasActive,
+    clear
+  };
+};
