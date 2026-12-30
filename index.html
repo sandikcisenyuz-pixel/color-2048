@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#24160C" />
-  <meta name="description" content="Kral Küp 3D — 60 Bölümlük 6 Krallık Seferi! 3D mücevher küpleri takla attır, güç küplerini patlat ve Kralı kurtar!" />
-  <meta property="og:title" content="Kral Küp 3D — 60 Bölümlük Krallık Seferi" />
-  <meta property="og:description" content="6 benzersiz 3D krallık, 60 bölüm, özel 3D blok tasarımları, dikenli bombalar, Kralın Altın Asası ve Kralı Kurtar turları!" />
+  <meta name="description" content="Kral Küp 3D — 500 Bölümlük 10 Krallık Seferi! 3D mücevher küpleri takla attır, portalları, zincirleri ve güç küplerini fethet!" />
+  <meta property="og:title" content="Kral Küp 3D — 500 Bölümlük 10 Krallık Seferi" />
+  <meta property="og:description" content="10 benzersiz 3D krallık, 500 bölüm, 7 özel mekanik, 4K buz küpleri, Krallık Kitabı ve 30 Saray Anıtı!" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232B1A0D'/%3E%3Cpath d='M12 44L16 20L27 30L32 16L37 30L48 20L52 44Z' fill='%23F5B82E' stroke='%23FEF08A' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpolygon points='32,26 37,33 32,40 27,33' fill='%23DF353E'/%3E%3C/svg%3E" />
-  <title>Kral Küp 3D — 60 Bölümlük Krallık Seferi</title>
+  <title>Kral Küp 3D — 500 Bölümlük 10 Krallık Seferi</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -20,14 +20,20 @@
       <!-- Dynamic World Ambient Particles -->
       <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
 
-      <!-- Compact Corner Menu Trigger + Minimal Floating Goal Tokens + Moves Crest (L11+) -->
+      <!-- Compact Corner Menu + 1-Tap Spellbook Trigger + Minimal Floating Goal Tokens + Moves Crest -->
       <div class="scene-layer menu-anchor">
-        <button id="menuToggleBtn" type="button" class="royal-btn btn-gold menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)">
-          <span id="menuToggleIcon" class="menu-trigger-icon"></span>
-          <span class="txt-outline">Menü</span>
-          <span id="menuLevelPill" class="menu-level-pill txt-outline">1</span>
-          <span id="menuRescuePip" class="menu-rescue-pip hidden" aria-hidden="true"></span>
-        </button>
+        <div class="menu-left-cluster">
+          <button id="menuToggleBtn" type="button" class="royal-btn btn-gold menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)">
+            <span id="menuToggleIcon" class="menu-trigger-icon"></span>
+            <span class="txt-outline">Menü</span>
+            <span id="menuLevelPill" class="menu-level-pill txt-outline">1</span>
+            <span id="menuRescuePip" class="menu-rescue-pip hidden" aria-hidden="true"></span>
+          </button>
+          <button id="hudBookBtn" type="button" class="royal-btn btn-green btn-circle hud-book-btn" title="Krallık Kitabı Haritası (H)" aria-label="Krallık Kitabı Haritası">
+            <span id="hudBookIcon"></span>
+            <span id="hudBookPip" class="palace-ready-pip hidden">1</span>
+          </button>
+        </div>
 
         <!-- Frameless Minimal Floating Objective Tokens (Zero Card Box — Lets 3D Sky Shine!) -->
         <div id="miniObjectives" class="mini-objectives" aria-label="Anlık bölüm hedefleri"></div>
@@ -182,103 +188,174 @@
               <span id="comboFlameIcon" class="combo-flame-icon"></span>
               <span id="comboFlameText" class="txt-outline">x2</span>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <!-- Royal Parchment Victory / Rescue / Game Over Dialog -->
-            <div id="overlay" class="stage-overlay hidden">
-              <div class="royal-dialog">
-                <div id="overlayRibbon" class="dialog-ribbon txt-outline">Bölüm Geçildi!</div>
-                <div id="overlayBadge" class="overlay-emblem"></div>
-                <div id="overlayStars" class="overlay-stars"></div>
-                <div id="overlayStreakPill" class="overlay-streak-pill hidden"></div>
-                <div id="overlaySubtitle" class="overlay-sub"></div>
-                <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
-                <div class="overlay-actions">
-                  <button id="overlaySecondaryBtn" type="button" class="royal-btn btn-blue txt-outline"></button>
-                  <button id="overlayPrimaryBtn" type="button" class="royal-btn btn-green txt-outline"></button>
-                </div>
-              </div>
-            </div>
+      <!-- Full-Screen Royal Parchment Victory / Rescue / Game Over Dialog -->
+      <div id="overlay" class="stage-overlay hidden">
+        <div class="royal-dialog">
+          <div id="overlayRibbon" class="dialog-ribbon txt-outline">Bölüm Geçildi!</div>
+          <div id="overlayBadge" class="overlay-emblem"></div>
+          <div id="overlayStars" class="overlay-stars"></div>
+          <div id="overlayStreakPill" class="overlay-streak-pill hidden"></div>
+          <div id="overlaySubtitle" class="overlay-sub"></div>
+          <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
+          <div class="overlay-actions">
+            <button id="overlaySecondaryBtn" type="button" class="royal-btn btn-blue txt-outline"></button>
+            <button id="overlayPrimaryBtn" type="button" class="royal-btn btn-green txt-outline"></button>
+          </div>
+        </div>
+      </div>
 
-            <!-- Royal Parchment "New Rule!" Milestone Tutorial Card -->
-            <div id="tutorialOverlay" class="stage-overlay hidden">
-              <div class="royal-dialog tutorial-dialog">
-                <div id="tutorialRibbon" class="dialog-ribbon txt-outline">YENİ KURAL!</div>
-                <div id="tutorialIcon" class="overlay-emblem"></div>
-                <div id="tutorialTitle" class="tutorial-title"></div>
-                <div id="tutorialBody" class="overlay-sub"></div>
-                <div class="overlay-actions">
-                  <button id="tutorialOkBtn" type="button" class="royal-btn btn-green txt-outline">ANLADIM</button>
-                </div>
-              </div>
-            </div>
+      <!-- Full-Screen Royal Parchment "New Rule!" Milestone Tutorial Card -->
+      <div id="tutorialOverlay" class="stage-overlay hidden">
+        <div class="royal-dialog tutorial-dialog">
+          <div id="tutorialRibbon" class="dialog-ribbon txt-outline">YENİ KURAL!</div>
+          <div id="tutorialIcon" class="overlay-emblem"></div>
+          <div id="tutorialTitle" class="tutorial-title"></div>
+          <div id="tutorialBody" class="overlay-sub"></div>
+          <div class="overlay-actions">
+            <button id="tutorialOkBtn" type="button" class="royal-btn btn-green txt-outline">ANLADIM</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 50-Level Royal Parchment Atlas Modal -->
-  <div id="mapModal" class="map-modal hidden" role="dialog" aria-modal="true" aria-label="50 Bölümlük Krallık Haritası">
-    <div class="atlas-dialog">
-      <div class="atlas-header">
-        <div class="atlas-title-group">
-          <span id="atlasCrownIcon"></span>
-          <span class="atlas-title txt-outline">KRALLIK HARİTASI</span>
-        </div>
-        <div class="atlas-header-right">
-          <span class="atlas-stars-crest">
-            <span id="atlasStarIcon"></span>
-            <span id="mapStarsTotal">0 / 180</span>
-          </span>
-          <button id="mapCloseBtn" type="button" class="royal-btn btn-red btn-circle" aria-label="Haritayı kapat"></button>
-        </div>
-      </div>
-      <!-- Atlas Segmented Tabs: Harita | Saraylar -->
-      <div class="atlas-tabs" role="tablist">
-        <button id="atlasTabMap" type="button" class="atlas-tab active" role="tab" aria-selected="true">
-          <span id="atlasTabMapIcon" class="atlas-tab-icon"></span>
-          <span class="txt-outline">Harita</span>
-        </button>
-        <button id="atlasTabPalace" type="button" class="atlas-tab" role="tab" aria-selected="false">
-          <span id="atlasTabPalaceIcon" class="atlas-tab-icon"></span>
-          <span class="txt-outline">Saraylar</span>
-          <span id="palaceTabPip" class="palace-ready-pip hidden">1</span>
-        </button>
-      </div>
+  <!-- 500-Level Royal Illuminated Spellbook / Krallık Kitabı Modal -->
+  <div id="mapModal" class="map-modal hidden" role="dialog" aria-modal="true" aria-label="500 Bölümlük Krallık Kitabı">
+    <div class="grimoire-shell">
+      <!-- Deep Emerald Foliage Silhouettes Behind Top Book Edge -->
+      <svg class="grimoire-leaves" viewBox="0 0 460 110" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-10 88 C32 30, 88 18, 148 56 C108 86, 56 102, -10 104 Z" fill="#116E39"/>
+        <path d="M44 92 C78 36, 136 28, 186 68 C142 94, 96 105, 44 106 Z" fill="#0B542B"/>
+        <path d="M470 88 C428 30, 372 18, 312 56 C352 86, 404 102, 470 104 Z" fill="#116E39"/>
+        <path d="M416 92 C382 36, 324 28, 274 68 C318 94, 364 105, 416 106 Z" fill="#0B542B"/>
+      </svg>
 
-      <!-- Tab 1: 50-Level Campaign Map + Daily Challenge -->
-      <div id="atlasMapPane" class="atlas-pane">
-        <div class="atlas-subbar">
-          <span>6 Krallık · 60 Bölüm</span>
-          <button id="exploreToggleBtn" type="button" class="explore-toggle"></button>
-        </div>
-        <!-- Daily Seeded Challenge Hero Card inside Atlas -->
-        <div class="atlas-daily-wrap">
-          <button id="atlasDailyBtn" type="button" class="atlas-daily-card">
-            <span id="atlasDailyIcon" class="atlas-daily-icon"></span>
-            <span class="atlas-daily-info">
-              <span class="atlas-daily-title txt-outline">GÜNLÜK KRALLIK YARIŞI</span>
-              <span id="atlasDailySub" class="atlas-daily-sub">Herkese aynı harita · Arkadaşınla kapış!</span>
-            </span>
-            <span id="atlasDailyTag" class="atlas-daily-tag txt-outline">OYNA</span>
+      <!-- Top Header: 4 Glowing Gold Circular Buttons + Center Hanging Emerald Power Ribbon -->
+      <div class="grimoire-topbar">
+        <div class="grimoire-btn-pair">
+          <button id="mapCloseBtn" type="button" class="grimoire-orb-btn" title="Oyuna dön" aria-label="Haritayı kapat"></button>
+          <button id="atlasTabPalace" type="button" class="grimoire-orb-btn" role="tab" aria-selected="false" title="Saraylar ve Anıtlar">
+            <span id="atlasTabPalaceIcon"></span>
+            <span id="palaceTabPip" class="grimoire-alert-pip hidden">!</span>
           </button>
         </div>
-        <div id="mapContent" class="atlas-scroll"></div>
+
+        <!-- Iconic Hanging Emerald-Green Royal Power Ribbon -->
+        <button id="bookPowerBanner" type="button" class="grimoire-emerald-ribbon" title="6 Krallık hızlı geçiş">
+          <span class="emerald-ribbon-fold" aria-hidden="true"></span>
+          <span class="emerald-ribbon-top">
+            <span id="atlasStarIcon" class="emerald-bolt"></span>
+            <span id="mapStarsTotal" class="emerald-score">0</span>
+          </span>
+          <span id="bookPowerSub" class="emerald-ribbon-sub">KRALİYET GÜCÜ</span>
+          <span class="emerald-ribbon-v" aria-hidden="true"></span>
+          <span class="emerald-mini-dot" aria-hidden="true">!</span>
+        </button>
+
+        <div class="grimoire-btn-pair">
+          <button id="exploreToggleBtn" type="button" class="grimoire-orb-btn" title="Keşif Modu: Tüm 60 bölümü aç / kapat">
+            <span id="bookExploreIcon"></span>
+            <span id="bookExplorePip" class="grimoire-alert-pip">!</span>
+          </button>
+          <button id="bookSoundBtn" type="button" class="grimoire-orb-btn" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat"></button>
+        </div>
       </div>
 
-      <!-- Tab 2: 150-Star Royal Palace Restoration (5 Kingdoms x 3 Monuments) -->
-      <div id="atlasPalacePane" class="atlas-pane hidden">
-        <div class="palace-rank-bar">
-          <div class="palace-rank-left">
-            <span id="palaceRankCrown" class="palace-rank-crown"></span>
-            <div class="palace-rank-info">
-              <span class="palace-rank-kicker">KRALİYET ÜNVANIN</span>
-              <span id="palaceRankTitle" class="palace-rank-title txt-outline">Gezgin</span>
+      <!-- Quick 6-World Chapter Jump Drawer (Toggled via Emerald Ribbon or Dünyalar Dock) -->
+      <div id="bookWorldPicker" class="grimoire-world-picker hidden" role="region" aria-label="Krallık seçici"></div>
+
+      <!-- Open Illustrated Parchment Spellbook -->
+      <div class="grimoire-book-wrap">
+        <!-- Left Opposite Page Spine Peek -->
+        <div class="grimoire-left-edge" aria-hidden="true"></div>
+        <!-- Layered Stacked Pages Behind Right Side -->
+        <div class="grimoire-page-stack stack-3" aria-hidden="true"></div>
+        <div class="grimoire-page-stack stack-2" aria-hidden="true"></div>
+        <div class="grimoire-page-stack stack-1" aria-hidden="true"></div>
+
+        <!-- Main Cream Parchment Page -->
+        <div class="grimoire-page">
+          <!-- Golden Filigree Corner Flourishes (Top-Right & Bottom-Right) -->
+          <svg class="page-filigree filigree-tr" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M12 10 C32 8, 48 14, 52 34 C54 44, 46 52, 38 48 C32 45, 34 36, 40 36 C45 36, 47 41, 44 44" stroke="#FFF6D6" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+            <path d="M24 14 C36 14, 44 22, 44 32" stroke="#FFF6D6" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+          </svg>
+          <svg class="page-filigree filigree-br" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M12 54 C32 56, 48 50, 52 30 C54 20, 46 12, 38 16 C32 19, 34 28, 40 28 C45 28, 47 23, 44 20" stroke="#FFF6D6" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+            <path d="M24 50 C36 50, 44 42, 44 32" stroke="#FFF6D6" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+          </svg>
+
+          <!-- Carved Wooden Page-Turn Chevron Tabs -->
+          <button id="bookPrevBtn" type="button" class="book-turn-tab book-turn-prev" title="Önceki sayfa" aria-label="Önceki sayfa">
+            <svg width="20" height="28" viewBox="0 0 22 32" fill="none" aria-hidden="true">
+              <path d="M18 4L5 16L18 28" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="bookNextBtn" type="button" class="book-turn-tab book-turn-next" title="Sonraki sayfa" aria-label="Sonraki sayfa">
+            <svg width="20" height="28" viewBox="0 0 22 32" fill="none" aria-hidden="true">
+              <path d="M4 4L17 16L4 28" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <!-- TAB 1: 6-Node Winding Parchment Road (10 Pages x 6 Levels = 60 Levels!) -->
+          <div id="atlasMapPane" class="grimoire-pane">
+            <div id="bookChapterLabel" class="book-chapter-label">BÖLÜM I · ÇÖL VAHASI</div>
+            <div id="mapContent" class="book-map-stage"></div>
+            <div class="book-page-footer">
+              <span id="bookPagePill" class="book-page-pill">1/10</span>
             </div>
           </div>
-          <span id="palaceCountPill" class="palace-count-pill">0 / 18 Yapı</span>
+
+          <!-- TAB 2: 180-Star Royal Palace Restoration Inside the Open Parchment Book -->
+          <div id="atlasPalacePane" class="grimoire-pane hidden">
+            <div class="book-palace-header">
+              <div class="book-palace-rank">
+                <span id="palaceRankCrown" class="palace-rank-crown"></span>
+                <div class="palace-rank-info">
+                  <span class="palace-rank-kicker">KRALİYET ÜNVANIN</span>
+                  <span id="palaceRankTitle" class="book-palace-title">Gezgin</span>
+                </div>
+              </div>
+              <div class="book-palace-right">
+                <span id="palaceCountPill" class="book-palace-pill">0 / 18</span>
+                <button id="atlasTabMap" type="button" class="book-back-map-btn">HARİTA</button>
+              </div>
+            </div>
+            <div id="palaceContent" class="book-palace-scroll"></div>
+          </div>
         </div>
-        <div id="palaceContent" class="atlas-scroll"></div>
+      </div>
+
+      <!-- Bottom Luminous Plum/Magenta 3D Prop Dock (4 Action Props + Tools Counter Badge) -->
+      <div class="grimoire-dock">
+        <div id="bookToolsBadge" class="dock-tools-counter" title="Toplam Kraliyet Aracı (Çekiç + Karıştırıcı)">
+          <span id="bookToolsCount">4</span>
+          <span class="dock-tools-plus">+</span>
+        </div>
+
+        <button id="atlasDailyBtn" type="button" class="dock-slot">
+          <span id="atlasDailyIcon" class="dock-prop"></span>
+          <span id="atlasDailyTag" class="dock-pill">GÜNLÜK YARIŞ</span>
+        </button>
+
+        <button id="dockPalaceBtn" type="button" class="dock-slot">
+          <span id="dockPalaceIcon" class="dock-prop"></span>
+          <span class="dock-pill">SARAYLAR</span>
+        </button>
+
+        <button id="dockDuelBtn" type="button" class="dock-slot">
+          <span id="dockDuelIcon" class="dock-prop"></span>
+          <span class="dock-pill">DÜELLO KUR</span>
+        </button>
+
+        <button id="dockWorldsBtn" type="button" class="dock-slot">
+          <span id="dockWorldsIcon" class="dock-prop"></span>
+          <span class="dock-pill">DÜNYALAR</span>
+        </button>
       </div>
     </div>
   </div>

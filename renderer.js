@@ -198,6 +198,103 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
+  // ---- High-Res 4K Sculpted Glacial Ice Cube Mesh Builder (World 2!) ----
+  // 19x19 high-density subdivided bevel-box per face (2,166 verts, 3,888 tris) with
+  // continuous C-infinity organic melted-glass contour modulation and analytical smooth
+  // normals (ZERO low-poly triangle facets, ZERO face-edge seams!) so 4K PBR textures,
+  // tangent-space normal maps & parallax refraction gleam like Octane / Blender Cycles!
+  function createChippedIceCubeMesh() {
+    const hx = HALF_S, hy = HALF_S, hz = HALF_S;
+    const r = 0.114;
+    const bevelSegs = 6;
+    const cx = hx - r, cy = hy - r, cz = hz - r;
+    const k = cx / hx;
+
+    const stops = [];
+    for (let i = 0; i <= bevelSegs; i++) stops.push(-1 + (1 - k) * (i / bevelSegs));
+    const innerStops = [-0.56, -0.28, 0, 0.28, 0.56];
+    for (let i = 0; i < innerStops.length; i++) stops.push(innerStops[i] * k);
+    for (let i = 0; i <= bevelSegs; i++) stops.push(k + (1 - k) * (i / bevelSegs));
+
+    // Continuous 3D melted-crystal contour field (smooth across all 6 faces!)
+    function iceDisp(x, y, z) {
+      return 0.0072 * Math.sin(x * 7.2 + y * 5.6 + 0.4) * Math.cos(z * 6.8 - x * 4.2)
+           + 0.0046 * Math.cos(y * 9.4 - z * 8.1 + 0.9) * Math.sin(x * 5.3 + z * 4.7);
+    }
+
+    const eps = 0.004;
+    const faces = [
+      { n: [0, 1, 0],  u: [1, 0, 0],  v: [0, 0, -1] },
+      { n: [0, -1, 0], u: [1, 0, 0],  v: [0, 0, 1]  },
+      { n: [0, 0, 1],  u: [1, 0, 0],  v: [0, 1, 0]  },
+      { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0]  },
+      { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0]  },
+      { n: [-1, 0, 0], u: [0, 0, 1],  v: [0, 1, 0]  }
+    ];
+
+    const positions = [];
+    const normals = [];
+    const indices = [];
+    let vertOffset = 0;
+    const nu = stops.length, nv = stops.length;
+
+    for (let fi = 0; fi < faces.length; fi++) {
+      const f = faces[fi];
+      for (let j = 0; j < nv; j++) {
+        const tv = stops[j];
+        for (let i = 0; i < nu; i++) {
+          const tu = stops[i];
+          const qx = (f.n[0] + f.u[0] * tu + f.v[0] * tv) * hx;
+          const qy = (f.n[1] + f.u[1] * tu + f.v[1] * tv) * hy;
+          const qz = (f.n[2] + f.u[2] * tu + f.v[2] * tv) * hz;
+
+          const px = Math.max(-cx, Math.min(cx, qx));
+          const py = Math.max(-cy, Math.min(cy, qy));
+          const pz = Math.max(-cz, Math.min(cz, qz));
+
+          const dx = qx - px, dy = qy - py, dz = qz - pz;
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const nx0 = dx / len, ny0 = dy / len, nz0 = dz / len;
+
+          const bx = px + nx0 * r;
+          const by = py + ny0 * r;
+          const bz = pz + nz0 * r;
+
+          const d = iceDisp(bx, by, bz);
+          const gx = (iceDisp(bx + eps, by, bz) - iceDisp(bx - eps, by, bz)) / (2 * eps);
+          const gy = (iceDisp(bx, by + eps, bz) - iceDisp(bx, by - eps, bz)) / (2 * eps);
+          const gz = (iceDisp(bx, by, bz + eps) - iceDisp(bx, by, bz - eps)) / (2 * eps);
+
+          let nx = nx0 - gx * 0.65;
+          let ny = ny0 - gy * 0.65;
+          let nz = nz0 - gz * 0.65;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          nx /= nl; ny /= nl; nz /= nl;
+
+          positions.push(bx + nx0 * d, by + ny0 * d, bz + nz0 * d);
+          normals.push(nx, ny, nz);
+        }
+      }
+
+      for (let j = 0; j < nv - 1; j++) {
+        for (let i = 0; i < nu - 1; i++) {
+          const a = vertOffset + j * nu + i;
+          const b = a + 1;
+          const c = a + nu + 1;
+          const d = a + nu;
+          indices.push(a, b, c, a, c, d);
+        }
+      }
+      vertOffset += nu * nv;
+    }
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
   // ---- Real 3D Procedural Spiky Bomb / Sea-Mine / Crystal-Spike Mesh Builder ----
   // Appends outward-facing CCW 4-sided faceted 3D spikes onto a rounded core cube!
   function createSpikyCubeMesh(coreHalf, coreRadius, coreSegs, spikeSpecs) {
@@ -276,9 +373,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   function buildWorldBombSpikes(worldId) {
     if (worldId === 2) {
-      // World 2 Glacier: 14 sharp ice-crystal spikes (6 bold axial + 8 diagonal frost needles!)
-      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.135, tipDist: 0.565 }))
-        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.105, tipDist: 0.715 })));
+      // World 2 Glacier: 14 BOLD long ice-crystal spikes (unmistakably spiky from top-down camera!)
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.28, baseR: 0.145, tipDist: 0.590 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.40, baseR: 0.125, tipDist: 0.765 })));
     }
     if (worldId === 3) {
       // World 3 Volcano: 8 thick forged iron-magma corner horns + 6 axial studs
@@ -298,6 +395,26 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       // World 6 Moonlight Brick Kingdom: 14 bold cyan & magenta moon-crystal spires!
       return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.132, tipDist: 0.575 }))
         .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.105, tipDist: 0.715 })));
+    }
+    if (worldId === 7) {
+      // World 7 Emerald Forest: 14 thorny emerald bramble spikes!
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.136, tipDist: 0.580 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.46, baseR: 0.108, tipDist: 0.710 })));
+    }
+    if (worldId === 8) {
+      // World 8 Clockwork Citadel: 6 brass steam-valve horns + 8 corner cogs!
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.145, tipDist: 0.570 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.112, tipDist: 0.680 })));
+    }
+    if (worldId === 9) {
+      // World 9 Crystal Cavern: 14 long sharp amethyst-turquoise crystal spires!
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.31, baseR: 0.135, tipDist: 0.595 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.43, baseR: 0.112, tipDist: 0.745 })));
+    }
+    if (worldId === 10) {
+      // World 10 Eternal Cosmos: 14 radiant supernova starburst rays!
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.33, baseR: 0.125, tipDist: 0.590 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.46, baseR: 0.102, tipDist: 0.735 })));
     }
     return [];
   }
@@ -447,6 +564,12 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     uniform float uFlash;
     uniform float uTime;
     uniform float uWorldId;
+    uniform vec4 uFxFlags;
+    uniform sampler2D uIceTexA;
+    uniform sampler2D uIceTexB;
+    uniform sampler2D uIceNormA;
+    uniform sampler2D uIceNormB;
+    uniform float uIceTexReady;
 
     float sdRoundBox(vec2 p, vec2 b, float r) {
       vec2 q = abs(p) - b + vec2(r);
@@ -456,6 +579,10 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     float sdOctagon(vec2 p, float r) {
       vec2 q = abs(p);
       return max(max(q.x, q.y), (q.x + q.y) * 0.7071) - r;
+    }
+
+    float texLum(vec3 c) {
+      return dot(c, vec3(0.299, 0.587, 0.114));
     }
 
     vec3 rainbowHue(float t) {
@@ -533,9 +660,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         col = mix(litStone, trimLit, trimMask);
 
       // -------------------------------------------------------------
-      // ROYAL TREASURE CHEST (uTileType > 5.5)
+      // ROYAL TREASURE CHEST (uTileType > 5.5 && uTileType < 6.5)
       // -------------------------------------------------------------
-      } else if (uTileType > 5.5) {
+      } else if (uTileType > 5.5 && uTileType < 6.5) {
         vec3 an = abs(ln);
         vec2 fuv = (an.y >= an.x && an.y >= an.z) ? vLocalPos.xz
                  : (an.x >= an.z ? vLocalPos.zy : vLocalPos.xy);
@@ -581,6 +708,62 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         col += vec3(1.0, 0.86, 0.32) * crackedGlow * 0.95;
 
       // -------------------------------------------------------------
+      // SPREADING LIVING VINE OBSTACLE (uTileType > 6.5 && uTileType < 7.5)
+      // -------------------------------------------------------------
+      } else if (uTileType > 6.5 && uTileType < 7.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.20;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+        float pulse = 0.55 + 0.45 * sin(uTime * 3.8 + vLocalPos.x * 5.0);
+
+        float veinPattern = abs(sin((vLocalPos.x + vLocalPos.y) * 14.0 + sin(vLocalPos.z * 11.0) * 1.4));
+        float brightVein = 1.0 - smoothstep(0.06, 0.22, veinPattern);
+        vec3 deepVine = vec3(0.04, 0.22, 0.09);
+        vec3 lushVine = vec3(0.14, 0.62, 0.22);
+        vec3 limeGlow = vec3(0.68, 0.98, 0.34);
+
+        vec3 baseV = mix(deepVine, lushVine, clamp(d1 * 0.82 + d2 + 0.12, 0.0, 1.0));
+        col = mix(baseV, limeGlow, brightVein * (0.45 + 0.30 * pulse));
+        col += vec3(0.82, 1.0, 0.65) * (pow(ndh1, 46.0) * 0.42 + pow(nv, 2.8) * 0.26);
+
+      // -------------------------------------------------------------
+      // ROYAL GOLDEN CROWN RELIC — DROP TO BOTTOM EXIT! (uTileType > 7.5)
+      // -------------------------------------------------------------
+      } else if (uTileType > 7.5) {
+        vec3 an = abs(ln);
+        vec2 fuv = (an.y >= an.x && an.y >= an.z) ? vLocalPos.xz
+                 : (an.x >= an.z ? vLocalPos.zy : vLocalPos.xy);
+        float maxAxis = max(an.x, max(an.y, an.z));
+        float flatMask = smoothstep(0.88, 0.98, maxAxis);
+
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.24;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+        float pulse = 0.55 + 0.45 * sin(uTime * 4.5);
+
+        float dFrame = sdRoundBox(fuv, vec2(0.285, 0.285), 0.065);
+        float rimBand = (1.0 - smoothstep(0.015, 0.032, abs(dFrame))) * flatMask;
+        float dGem = abs(fuv.x) + abs(fuv.y);
+        float rubyCenter = (1.0 - smoothstep(0.115, 0.140, dGem)) * flatMask;
+        float innerGlow = (1.0 - smoothstep(0.055, 0.085, dGem)) * flatMask;
+
+        vec3 goldDark = vec3(0.54, 0.30, 0.04);
+        vec3 goldHi   = vec3(1.00, 0.87, 0.30);
+        vec3 goldLit  = mix(goldDark, goldHi, clamp(d1 * 0.86 + d2 + 0.16, 0.0, 1.0))
+                      + vec3(1.0, 0.98, 0.84) * (pow(ndh1, 56.0) * 0.92 + pow(nv, 2.8) * (0.28 + 0.20 * pulse));
+        vec3 rubyCol  = mix(vec3(0.58, 0.04, 0.12), vec3(1.0, 0.24, 0.36), clamp(d1 * 0.85 + 0.22, 0.0, 1.0))
+                      + vec3(1.0, 0.92, 0.95) * (pow(ndh1, 72.0) * 0.85 + innerGlow * 0.35);
+
+        col = mix(goldLit, vec3(1.0, 0.97, 0.78), rimBand * 0.65);
+        col = mix(col, rubyCol, rubyCenter);
+
+      // -------------------------------------------------------------
       // GEM CUBES + SPECIAL POWER CUBES (uTileType 0..4)
       // -------------------------------------------------------------
       } else {
@@ -620,11 +803,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           float ndh1 = max(dot(N, H1), 0.0001);
           float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
 
-          // Exact 3D Rounded-Box SDF outside the 0.39 core cube (covers BOTH axial & diagonal spikes!)
-          vec3 qb = abs(vLocalPos) - vec3(0.28);
-          float dOutCore = length(max(qb, 0.0)) + min(max(qb.x, max(qb.y, qb.z)), 0.0) - 0.115;
-          float spikeMask = smoothstep(0.012, 0.045, dOutCore);
-          float tipGlow = smoothstep(0.055, 0.135, dOutCore);
+          // Exact 3D Rounded-Box SDF outside the core cube (covers BOTH axial & diagonal spikes!)
+          float coreOff = (uWorldId > 1.5 && uWorldId < 2.5) ? 0.245 : 0.28;
+          float coreRad = (uWorldId > 1.5 && uWorldId < 2.5) ? 0.102 : 0.115;
+          vec3 qb = abs(vLocalPos) - vec3(coreOff);
+          float dOutCore = length(max(qb, 0.0)) + min(max(qb.x, max(qb.y, qb.z)), 0.0) - coreRad;
+          float spikeMask = smoothstep(0.010, 0.042, dOutCore);
+          float tipGlow = smoothstep(0.055, 0.150, dOutCore);
 
           if (uWorldId > 1.5 && uWorldId < 2.5) {
             // WORLD 2 GLACIER: SPIKY FROST-CRYSTAL ICE BOMB!
@@ -678,7 +863,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             col = mix(royalBody, rayGold, spikeMask);
             col += vec3(1.0, 0.94, 0.58) * tipGlow * 0.42 * pulse;
 
-          } else if (uWorldId > 5.5) {
+          } else if (uWorldId > 5.5 && uWorldId < 6.5) {
             // WORLD 6 MOONLIGHT BRICK TEMPLE: DUAL-CRYSTAL CYAN & MAGENTA SPIKY NEBULA BOMB!
             float isDiag = smoothstep(0.18, 0.28, min(abs(vLocalPos.x), min(abs(vLocalPos.y), abs(vLocalPos.z))));
             vec3 nebulaCore = mix(vec3(0.08, 0.10, 0.30), vec3(0.24, 0.22, 0.64), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
@@ -690,6 +875,48 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                           + vec3(1.0, 1.0, 1.0) * pow(ndh1, 46.0) * 0.82;
             col = mix(nebulaCore, spireCol, spikeMask);
             col += mix(vec3(0.32, 0.94, 1.0), vec3(1.0, 0.46, 0.88), isDiag) * tipGlow * 0.40 * pulse;
+
+          } else if (uWorldId > 6.5 && uWorldId < 7.5) {
+            // WORLD 7 EMERALD FOREST: THORNY BRAMBLE EMERALD BOMB!
+            vec3 barkBody = mix(vec3(0.05, 0.22, 0.10), vec3(0.12, 0.56, 0.24), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                          + vec3(0.85, 1.0, 0.72) * pow(ndh1, 56.0) * 0.55
+                          + vec3(0.45, 0.98, 0.52) * pow(nv, 2.6) * (0.32 + 0.24 * pulse);
+            vec3 thornCol = mix(vec3(0.24, 0.76, 0.28), vec3(0.92, 1.0, 0.56), clamp(d1 * 0.6 + tipGlow * 0.78, 0.0, 1.0))
+                          + vec3(1.0, 1.0, 0.90) * pow(ndh1, 44.0) * 0.78;
+            col = mix(barkBody, thornCol, spikeMask);
+            col += vec3(0.65, 1.0, 0.42) * tipGlow * 0.36 * pulse;
+
+          } else if (uWorldId > 7.5 && uWorldId < 8.5) {
+            // WORLD 8 CLOCKWORK CITADEL: BRASS STEAM-VALVE COG BOMB!
+            vec3 copperBody = mix(vec3(0.24, 0.12, 0.06), vec3(0.64, 0.34, 0.12), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                            + vec3(1.0, 0.88, 0.62) * pow(ndh1, 52.0) * 0.64
+                            + vec3(0.32, 0.86, 1.0) * pow(nv, 2.8) * (0.30 + 0.24 * pulse);
+            vec3 brassSpike = mix(vec3(0.68, 0.44, 0.08), vec3(1.0, 0.92, 0.54), clamp(d1 * 0.7 + tipGlow * 0.65, 0.0, 1.0))
+                            + vec3(1.0, 0.98, 0.86) * pow(ndh1, 42.0) * 0.84;
+            col = mix(copperBody, brassSpike, spikeMask);
+            col += vec3(1.0, 0.78, 0.28) * tipGlow * 0.38 * pulse;
+
+          } else if (uWorldId > 8.5 && uWorldId < 9.5) {
+            // WORLD 9 CRYSTAL CAVERN: PRISMATIC AMETHYST-AQUA GEODE SPIRE BOMB!
+            float isDiag = smoothstep(0.18, 0.28, min(abs(vLocalPos.x), min(abs(vLocalPos.y), abs(vLocalPos.z))));
+            vec3 caveCore = mix(vec3(0.16, 0.06, 0.28), vec3(0.42, 0.16, 0.72), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                          + vec3(0.95, 0.88, 1.0) * pow(ndh1, 64.0) * 0.68
+                          + vec3(0.34, 0.96, 0.92) * pow(nv, 2.5) * (0.36 + 0.24 * pulse);
+            vec3 shardA = mix(vec3(0.84, 0.32, 0.98), vec3(1.0, 0.92, 1.0), clamp(d1 * 0.6 + tipGlow * 0.75, 0.0, 1.0));
+            vec3 shardB = mix(vec3(0.14, 0.84, 0.80), vec3(0.90, 1.0, 0.98), clamp(d1 * 0.6 + tipGlow * 0.75, 0.0, 1.0));
+            vec3 shardCol = mix(shardA, shardB, isDiag) + vec3(1.0) * pow(ndh1, 48.0) * 0.86;
+            col = mix(caveCore, shardCol, spikeMask);
+            col += mix(vec3(0.92, 0.45, 1.0), vec3(0.32, 0.98, 0.92), isDiag) * tipGlow * 0.42 * pulse;
+
+          } else if (uWorldId > 9.5) {
+            // WORLD 10 ETERNAL COSMOS: SUPERNOVA GOLDEN-VIOLET STARBURST BOMB!
+            vec3 voidCore = mix(vec3(0.08, 0.07, 0.26), vec3(0.26, 0.18, 0.66), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                          + vec3(1.0, 0.95, 0.78) * pow(ndh1, 66.0) * 0.72
+                          + vec3(1.0, 0.84, 0.32) * pow(nv, 2.5) * (0.38 + 0.26 * pulse);
+            vec3 novaRay = mix(vec3(0.88, 0.56, 0.08), vec3(1.0, 0.98, 0.76), clamp(d1 * 0.6 + tipGlow * 0.82, 0.0, 1.0))
+                         + vec3(1.0, 1.0, 0.96) * pow(ndh1, 48.0) * 0.90;
+            col = mix(voidCore, novaRay, spikeMask);
+            col += vec3(1.0, 0.90, 0.42) * tipGlow * 0.46 * pulse;
 
           } else {
             // WORLD 1 DESERT: CLASSIC SUN BOMB (100% PRESERVED!)
@@ -762,6 +989,131 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           col += vec3(1.0, 0.98, 0.95) * (pow(ndh1, 56.0) * 0.72 + pow(nv, 3.0) * 0.28);
 
         // ---- NORMAL WORLD-THEMED JEWEL BLOCK (uTileType == 0.0) + OPTIONAL CRUST SHELL ----
+        } else if (uWorldId > 1.5 && uWorldId < 2.5) {
+          // =========================================================================
+          // WORLD 2 GLACIER: TRUE 4K PBR TEXTURED + NORMAL-MAPPED + PARALLAX
+          // REFRACTED VOLUMETRIC CRYSTAL ICE CUBE!
+          // Seamless triplanar 1024x1024 carved glacial ice textures + real tangent-
+          // space normal map + IOR 1.31 internal depth parallax + Beer-Lambert jewel
+          // optical absorption + SSS glow + wet clearcoat + sunset sky Fresnel!
+          // =========================================================================
+          float invSpan = ${(1.0 / (2.0 * HALF_S)).toFixed(4)};
+
+          // Seamless triplanar UVs with unique orientation per face (no cloned sides!)
+          vec2 uvY = clamp(vec2(ln.y >= 0.0 ? vLocalPos.x : -vLocalPos.x, vLocalPos.z) * invSpan + 0.5, 0.004, 0.996);
+          vec2 uvZ = clamp(vec2(ln.z >= 0.0 ? vLocalPos.x : -vLocalPos.x, -vLocalPos.y) * invSpan + 0.5, 0.004, 0.996);
+          vec2 uvX = clamp(vec2(ln.x >= 0.0 ? -vLocalPos.z : vLocalPos.z, -vLocalPos.y) * invSpan + 0.5, 0.004, 0.996);
+          // Rotate X-face UV 90 deg so left/right faces differ organically from front/back!
+          vec2 uvXRot = vec2(1.0 - uvX.y, uvX.x);
+
+          // Tight cubic triplanar blend across rounded 3D crystal bevels (ZERO seams!)
+          vec3 tw = pow(max(an, vec3(0.0001)), vec3(8.0));
+          tw /= max(tw.x + tw.y + tw.z, 0.0001);
+
+          // Sample 4K surface crystal luminance & tangent-space normal map!
+          float lumY = texLum(texture2D(uIceTexA, uvY).rgb);
+          float lumZ = texLum(texture2D(uIceTexB, uvZ).rgb);
+          float lumX = texLum(texture2D(uIceTexB, uvXRot).rgb);
+          float lumSurf = lumY * tw.y + lumZ * tw.z + lumX * tw.x;
+
+          vec3 nMapY = texture2D(uIceNormA, uvY).xyz * 2.0 - 1.0;
+          vec3 nMapZ = texture2D(uIceNormB, uvZ).xyz * 2.0 - 1.0;
+          vec3 nMapX = texture2D(uIceNormB, uvXRot).xyz * 2.0 - 1.0;
+
+          // Build exact per-face local normal perturbation so wet speculars glide smoothly over carved ice!
+          vec3 locNY = vec3(nMapY.x * (ln.y >= 0.0 ? 1.0 : -1.0), 0.0, nMapY.y);
+          vec3 locNZ = vec3(nMapZ.x * (ln.z >= 0.0 ? 1.0 : -1.0), -nMapZ.y, 0.0);
+          vec3 locNX = vec3(0.0, -nMapX.x, nMapX.y * (ln.x >= 0.0 ? -1.0 : 1.0));
+          vec3 bumpLoc = (locNY * tw.y + locNZ * tw.z + locNX * tw.x) * (0.44 * uIceTexReady);
+
+          vec3 nLoc = normalize(ln + bumpLoc);
+          vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
+
+          // True 3D IOR 1.31 refracted interior parallax ray (deep crystal planes shift in 3D!)
+          vec3 refrW = refract(-V, N, 0.763);
+          vec3 refrL = vec3(dot(refrW, vBasisX), dot(refrW, vBasisY), dot(refrW, vBasisZ));
+
+          vec2 uvYDeep = clamp(uvY + refrL.xz * 0.135, 0.01, 0.99);
+          vec2 uvZDeep = clamp(uvZ + vec2(refrL.x, -refrL.y) * 0.135, 0.01, 0.99);
+          vec2 uvXDeep = clamp(uvXRot + vec2(refrL.y, -refrL.z) * 0.135, 0.01, 0.99);
+
+          // Cross-sample alternate 4K crystal texture inside the volume for genuine 3D depth!
+          float deepY = texLum(texture2D(uIceTexB, vec2(1.0 - uvYDeep.y, uvYDeep.x)).rgb);
+          float deepZ = texLum(texture2D(uIceTexA, uvZDeep).rgb);
+          float deepX = texLum(texture2D(uIceTexA, uvXDeep).rgb);
+          float lumDeep = deepY * tw.y + deepZ * tw.z + deepX * tw.x;
+
+          // Expand 4K texture optical dynamic range [0.34..0.96] -> [0.0..1.0]
+          float cSurf = mix(0.55, clamp((lumSurf - 0.34) / 0.62, 0.0, 1.0), uIceTexReady);
+          float cDeep = mix(0.50, clamp((lumDeep - 0.34) / 0.62, 0.0, 1.0), uIceTexReady);
+
+          float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.28;
+          float topFace = max(N.y, 0.0);
+          vec3 H1 = normalize(L1 + V);
+          vec3 Htop = normalize(Ltop + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float ndht = max(dot(N, Htop), 0.0001);
+          float ndv = max(dot(N, V), 0.0001);
+          float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.4);
+          float bevelZone = 1.0 - flatMask;
+
+          // Beer-Lambert Colored Jewel Ice Volume:
+          // Deep recessed crystal core -> lush saturated transparent jewel depth
+          // Translucent mid volume -> crisp vivid glowing crystal ice
+          // Internal refracted caustic planes -> luminous electric icy scatter
+          vec3 deepCore   = pow(max(uColor, vec3(0.015)), vec3(1.90)) * 0.38;
+          vec3 vividIce   = mix(uColor * 1.14, uColor * vec3(0.86, 1.06, 1.20), 0.22);
+          vec3 causticIce = mix(uColor * 1.44 + vec3(0.10, 0.16, 0.24), vec3(0.96, 0.995, 1.0), 0.52);
+
+          // Combine 3D directional lighting + crisp crystal clarity + deep parallax refraction!
+          float volLight = clamp(d1 * 0.72 + d2 + topFace * 0.24 + 0.08, 0.0, 1.0);
+          float crystalT = clamp(cSurf * 0.48 + cDeep * 0.52, 0.0, 1.0);
+
+          vec3 iceCol = mix(deepCore, vividIce, clamp(volLight * 0.72 + crystalT * 0.46 - 0.12, 0.0, 1.0));
+          // Glowing internal caustic glow where light refracts through deep crystal facets!
+          float causticMask = smoothstep(0.42, 0.86, cDeep) * (0.38 + 0.62 * volLight);
+          iceCol = mix(iceCol, causticIce, causticMask * 0.56);
+
+          // Physical Subsurface Scattering (SSS): light passing THROUGH the ice block glows out edges!
+          float sss = pow(clamp(dot(V, normalize(-L1 + N * 0.55)), 0.0, 1.0), 2.2) * (0.42 + 0.58 * cDeep);
+          iceCol += causticIce * sss * 0.42;
+
+          // Razor-sharp 4K carved crystal ridge highlights, specular refraction bands & air bubbles!
+          float ridgeGlint = smoothstep(0.68, 0.95, cSurf);
+          vec3 glintCol = mix(uColor * 1.30, vec3(0.98, 0.998, 1.0), 0.84);
+          iceCol = mix(iceCol, glintCol, ridgeGlint * 0.72);
+
+          // Crisp luminous wet-crystal total internal reflection along the 3D sculpted bevel!
+          vec3 bevelCol = mix(uColor * 1.28, vec3(0.95, 0.995, 1.0), 0.74);
+          iceCol = mix(iceCol, bevelCol, clamp(bevelZone * (0.32 + 0.48 * max(d1, topFace)), 0.0, 0.78));
+
+          // Sunset-Glacier Sky Mirror Reflection (warm peach-lavender clouds + glacier cyan zenith!)
+          vec3 R = reflect(-V, N);
+          vec3 skyPeach = vec3(1.0, 0.86, 0.84);
+          vec3 skyGlacier = vec3(0.80, 0.97, 1.0);
+          vec3 envSky = mix(skyPeach, skyGlacier, clamp(R.y * 1.35 + 0.35, 0.0, 1.0));
+          iceCol = mix(iceCol, envSky, fresnel * 0.44);
+
+          // Crisp 4K wet-ice dual clearcoat specular pinpoints (glides dynamically over normal map!)
+          float specSharp = pow(ndh1, 220.0) * 1.55 + pow(ndh1, 48.0) * 0.26;
+          float specTop   = pow(ndht, 96.0) * 0.62;
+          col = iceCol + vec3(1.0, 0.995, 0.99) * specSharp + vec3(0.92, 0.99, 1.0) * specTop;
+
+          // WORLD 2 CRUSTED FROST SHELL OVERLAY (uShell == 1 cracked, uShell == 2 thick!)
+          if (uShell > 0.5) {
+            float thick = step(1.5, uShell);
+            float dDiaIce = abs(fuv.x) + abs(fuv.y);
+            float winR = mix(0.21, 0.135, thick);
+            float crustMask = smoothstep(winR - 0.025, winR + 0.035, dDiaIce);
+            vec3 shellIce = mix(uShellDark, uShellColor, clamp(d1 * 0.68 + cSurf * 0.46, 0.0, 1.0))
+                          + vec3(0.96, 0.995, 1.0) * (ridgeGlint * 0.35 + pow(ndh1, 48.0) * 0.46);
+            float crackL = 1.0 - smoothstep(0.010, 0.024, abs(fuv.x - fuv.y * 0.85 + sin(fuv.y * 18.0) * 0.03));
+            shellIce = mix(shellIce, vec3(0.10, 0.34, 0.62), crackL * 0.72);
+            col = mix(col, shellIce, mix(0.74, 0.89, thick) * clamp(crustMask + bevelZone * 0.85, 0.0, 1.0));
+          }
+
+        // ---- NORMAL WORLD-THEMED JEWEL BLOCK (Worlds 1, 3, 4, 5, 6) + OPTIONAL CRUST SHELL ----
         } else {
           float dDia = abs(fuv.x) + abs(fuv.y);
           float rLen = length(fuv);
@@ -776,24 +1128,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           vec2 totalDh = vec2(0.0);
           float frostRimBoost = 0.0;
 
-          if (uWorldId > 1.5 && uWorldId < 2.5) {
-            // WORLD 2 GLACIER: FACETED ICE CRYSTAL + 6-POINT SNOWFLAKE CARVING!
-            float dHex = sdOctagon(fuv, 0.275);
-            goldBand = (1.0 - smoothstep(0.012, 0.025, abs(dHex))) * flatMask;
-            frameGroove = (1.0 - smoothstep(0.018, 0.040, abs(dHex))) * (1.0 - goldBand) * flatMask;
-
-            // 6-ray crystal snowflake star in center
-            float sRay = abs(sin(angF * 3.0)) * rLen;
-            float flakeArms = (1.0 - smoothstep(0.012, 0.024, sRay)) * (1.0 - smoothstep(0.165, 0.195, rLen)) * flatMask;
-            float hexCore = (1.0 - smoothstep(0.009, 0.019, abs(rLen - 0.088))) * flatMask;
-            diaGold = clamp(flakeArms * 0.92 + hexCore, 0.0, 1.0);
-            diaTable = (1.0 - smoothstep(0.055, 0.085, rLen)) * flatMask;
-            diaBevelZone = smoothstep(0.08, 0.16, rLen) * (1.0 - smoothstep(0.22, 0.27, rLen)) * flatMask;
-            frostRimBoost = 0.22;
-            vec2 radDir = fuv / max(rLen, 0.001);
-            totalDh = radDir * (diaBevelZone * 0.24 - goldBand * 0.22);
-
-          } else if (uWorldId > 2.5 && uWorldId < 3.5) {
+          if (uWorldId > 2.5 && uWorldId < 3.5) {
             // WORLD 3 VOLCANO: FORGED DRAGON-ARMOR OCTAGON + CORNER RIVETS + SHIELD CREST!
             float dOct = sdOctagon(fuv, 0.295);
             goldBand = (1.0 - smoothstep(0.014, 0.028, abs(dOct))) * flatMask;
@@ -849,7 +1184,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             vec2 radDir = fuv / max(rLen, 0.001);
             totalDh = -radDir * (diaBevelZone * 0.28 + haloOuter * 0.22);
 
-          } else if (uWorldId > 5.5) {
+          } else if (uWorldId > 5.5 && uWorldId < 6.5) {
             // WORLD 6 MOONLIGHT TOY-BRICK TEMPLE: GLOSSY 4-STUD PLASTIC BRICK + NEBULA RIM!
             float maxAbsPos = max(abs(vLocalPos.x), max(abs(vLocalPos.y), abs(vLocalPos.z)));
             float studRaised = smoothstep(0.464, 0.486, maxAbsPos);
@@ -863,6 +1198,48 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             diaGold = studRim * 0.65;
             diaTable = studRaised * flatMask * 0.55;
             frostRimBoost = 0.20;
+
+          } else if (uWorldId > 6.5 && uWorldId < 7.5) {
+            // WORLD 7 EMERALD FOREST: CARVED LEAF-RUNE MEDALLION + BOTANICAL FRAME!
+            float dFrame = sdRoundBox(fuv, vec2(0.278, 0.278), 0.095);
+            goldBand = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.018, 0.040, abs(dFrame))) * (1.0 - goldBand) * flatMask;
+            float leafD = max(abs(fuv.x + fuv.y) * 0.72, abs(fuv.x - fuv.y) * 1.15);
+            diaGold = (1.0 - smoothstep(0.009, 0.019, abs(leafD - 0.155))) * flatMask;
+            diaTable = (1.0 - smoothstep(0.05, 0.11, leafD)) * flatMask;
+            frostRimBoost = 0.10;
+
+          } else if (uWorldId > 7.5 && uWorldId < 8.5) {
+            // WORLD 8 CLOCKWORK CITADEL: BRASS RIVETED OCTAGON + GEAR COG CREST!
+            float dOct = sdOctagon(fuv, 0.292);
+            goldBand = (1.0 - smoothstep(0.013, 0.026, abs(dOct))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.020, 0.044, abs(dOct))) * (1.0 - goldBand) * flatMask;
+            float cogR = 0.152 + 0.024 * cos(angF * 8.0);
+            float cogRing = (1.0 - smoothstep(0.010, 0.022, abs(rLen - cogR))) * flatMask;
+            float axle = (1.0 - smoothstep(0.042, 0.056, rLen)) * flatMask;
+            diaGold = clamp(cogRing + axle * 0.85, 0.0, 1.0);
+            diaTable = (1.0 - smoothstep(0.06, 0.12, rLen)) * flatMask;
+
+          } else if (uWorldId > 8.5 && uWorldId < 9.5) {
+            // WORLD 9 CRYSTAL CAVERN: FACETED PRISM HEX-CRYSTAL MEDALLION!
+            float dHex = max(abs(fuv.x) * 1.12, abs(fuv.x) * 0.56 + abs(fuv.y) * 0.96);
+            goldBand = (1.0 - smoothstep(0.011, 0.022, abs(dHex - 0.275))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.016, 0.036, abs(dHex - 0.275))) * (1.0 - goldBand) * flatMask;
+            diaGold = (1.0 - smoothstep(0.009, 0.018, abs(dHex - 0.150))) * flatMask;
+            diaTable = (1.0 - smoothstep(0.05, 0.11, dHex)) * flatMask;
+            frostRimBoost = 0.24;
+
+          } else if (uWorldId > 9.5) {
+            // WORLD 10 ETERNAL COSMOS: GOLDEN ASTRAL ARMILLARY RING + 8-POINT STAR!
+            float ring1 = (1.0 - smoothstep(0.012, 0.024, abs(rLen - 0.258))) * flatMask;
+            float dS1 = abs(fuv.x) + abs(fuv.y);
+            float dS2 = max(abs(fuv.x), abs(fuv.y)) * 1.35;
+            float dStar = min(dS1, dS2);
+            goldBand = ring1;
+            frameGroove = (1.0 - smoothstep(0.018, 0.038, abs(rLen - 0.258))) * (1.0 - ring1) * flatMask;
+            diaGold = (1.0 - smoothstep(0.009, 0.019, abs(dStar - 0.165))) * flatMask;
+            diaTable = (1.0 - smoothstep(0.05, 0.11, dStar)) * flatMask;
+            frostRimBoost = 0.22;
 
           } else {
             // WORLD 1 DESERT: CLASSIC ROYAL GOLD + CROWN-DIAMOND (100% PRESERVED!)
@@ -964,6 +1341,44 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             col = mix(col, crustCol, shellOpacity);
           }
         }
+
+        // ---- SHARED 500-LEVEL GEM MECHANIC OVERLAYS (CHAINS, CHAMELEON, COUNTDOWN!) ----
+        if (uTileType < 0.5) {
+          // 1) CHAMELEON SHIFTING PRISM HALO (uFxFlags.y > 0.5)
+          if (uFxFlags.y > 0.5) {
+            float chPhase = uTime * 0.85 + (fuv.x - fuv.y) * 1.4;
+            vec3 chPrism = rainbowHue(chPhase);
+            float chRing = (1.0 - smoothstep(0.012, 0.032, abs(length(fuv) - 0.22))) * flatMask;
+            float chEdge = (1.0 - flatMask) * 0.52;
+            col = mix(col, chPrism * 1.15, clamp(chRing * 0.82 + chEdge * 0.45, 0.0, 0.85));
+          }
+
+          // 2) COUNTDOWN CLOCK PULSING DANGER RIM (uFxFlags.z > 0.05)
+          if (uFxFlags.z > 0.05) {
+            float cdSpeed = mix(4.2, 11.0, uFxFlags.z);
+            float cdPulse = 0.5 + 0.5 * sin(uTime * cdSpeed);
+            float dCd = sdRoundBox(fuv, vec2(0.315, 0.315), 0.06);
+            float cdFrame = (1.0 - smoothstep(0.012, 0.034, abs(dCd))) * flatMask;
+            float cdRim = (1.0 - flatMask) * 0.72;
+            vec3 cdCol = mix(vec3(0.24, 0.06, 0.08), vec3(1.0, 0.16, 0.20), clamp(0.35 + 0.65 * cdPulse * uFxFlags.z, 0.0, 1.0));
+            col = mix(col, cdCol, clamp(cdFrame * 0.90 + cdRim * (0.45 + 0.35 * uFxFlags.z), 0.0, 0.88));
+          }
+
+          // 3) FORGED IRON X-CHAINS + GOLDEN PADLOCK BOSS (uFxFlags.x > 0.5)
+          if (uFxFlags.x > 0.5) {
+            float dDiag1 = abs(fuv.x - fuv.y) * 0.7071;
+            float dDiag2 = abs(fuv.x + fuv.y) * 0.7071;
+            float chainStrap = 1.0 - smoothstep(0.036, 0.054, min(dDiag1, dDiag2));
+            float linkWave = 0.5 + 0.5 * sin((fuv.x + fuv.y) * 44.0) * cos((fuv.x - fuv.y) * 44.0);
+            float lockBoss = (1.0 - smoothstep(0.088, 0.112, length(fuv))) * flatMask;
+            float lockHole = (1.0 - smoothstep(0.025, 0.036, length(fuv))) * flatMask;
+            vec3 ironCol = mix(vec3(0.16, 0.20, 0.26), vec3(0.76, 0.82, 0.88), clamp(0.35 + 0.55 * linkWave, 0.0, 1.0));
+            vec3 lockGold = mix(vec3(0.55, 0.32, 0.06), vec3(1.0, 0.88, 0.36), clamp(0.65 + 0.35 * max(ln.y, 0.0), 0.0, 1.0));
+            col = mix(col, ironCol, chainStrap * 0.92);
+            col = mix(col, lockGold, lockBoss * 0.96);
+            col = mix(col, vec3(0.12, 0.06, 0.03), lockHole * 0.92);
+          }
+        }
       }
 
       col = mix(col, vec3(1.0, 0.985, 0.92), uFlash);
@@ -1040,11 +1455,129 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
-  let cubeMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let cubeMeshGL = null, glacierBoosterMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
   let worldCubeMeshesGL = {};
   let worldBombMeshesGL = {};
+  let iceTexA = null, iceTexB = null, iceNormA = null, iceNormB = null;
+  let iceTexLoaded = 0;
   let uCube = {}, uQuad = {};
   let lastCamState = null;
+
+  function createSolidTextureGL(r, g, b, a) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([r, g, b, a]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  function applyAnisotropy(tex) {
+    const ext = gl.getExtension('EXT_texture_filter_anisotropic')
+      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
+      || gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
+    if (ext) {
+      const maxAniso = gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+    }
+  }
+
+  function uploadNormalMapFromImageGL(normTex, img) {
+    try {
+      const N = 512;
+      const c = document.createElement('canvas');
+      c.width = N; c.height = N;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, N, N);
+      const data = ctx.getImageData(0, 0, N, N).data;
+      const hRaw = new Float32Array(N * N);
+      for (let i = 0; i < N * N; i++) {
+        hRaw[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255;
+      }
+      // Smooth once with 3x3 binomial kernel to remove JPEG micro-noise while preserving sharp crystal ridges
+      const h = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) {
+        const ym = Math.max(0, y - 1) * N, y0 = y * N, yp = Math.min(N - 1, y + 1) * N;
+        for (let x = 0; x < N; x++) {
+          const xm = Math.max(0, x - 1), xp = Math.min(N - 1, x + 1);
+          h[y0 + x] = (
+            hRaw[ym + xm] + 2 * hRaw[ym + x] + hRaw[ym + xp] +
+            2 * hRaw[y0 + xm] + 4 * hRaw[y0 + x] + 2 * hRaw[y0 + xp] +
+            hRaw[yp + xm] + 2 * hRaw[yp + x] + hRaw[yp + xp]
+          ) * 0.0625;
+        }
+      }
+      const out = new Uint8Array(N * N * 4);
+      const strength = 2.15;
+      for (let y = 0; y < N; y++) {
+        const ym1 = Math.max(0, y - 1) * N, y0 = y * N, yp1 = Math.min(N - 1, y + 1) * N;
+        const ym3 = Math.max(0, y - 3) * N, yp3 = Math.min(N - 1, y + 3) * N;
+        for (let x = 0; x < N; x++) {
+          const xm1 = Math.max(0, x - 1), xp1 = Math.min(N - 1, x + 1);
+          const xm3 = Math.max(0, x - 3), xp3 = Math.min(N - 1, x + 3);
+          // Multi-scale Scharr derivative (captures both fine trapped bubbles & broad carved ice facets!)
+          const gx1 = (3 * h[ym1 + xp1] + 10 * h[y0 + xp1] + 3 * h[yp1 + xp1])
+                    - (3 * h[ym1 + xm1] + 10 * h[y0 + xm1] + 3 * h[yp1 + xm1]);
+          const gy1 = (3 * h[yp1 + xm1] + 10 * h[yp1 + x] + 3 * h[yp1 + xp1])
+                    - (3 * h[ym1 + xm1] + 10 * h[ym1 + x] + 3 * h[ym1 + xp1]);
+          const gx3 = (h[y0 + xp3] - h[y0 + xm3]) * 6.0;
+          const gy3 = (h[yp3 + x] - h[ym3 + x]) * 6.0;
+          const gx = (gx1 * 0.045 + gx3 * 0.22) * strength;
+          const gy = (gy1 * 0.045 + gy3 * 0.22) * strength;
+          let nx = -gx, ny = -gy, nz = 1.0;
+          const invL = 1.0 / (Math.hypot(nx, ny, nz) || 1);
+          nx *= invL; ny *= invL; nz *= invL;
+          const idx = (y0 + x) * 4;
+          out[idx]     = Math.max(0, Math.min(255, Math.round((nx * 0.5 + 0.5) * 255)));
+          out[idx + 1] = Math.max(0, Math.min(255, Math.round((ny * 0.5 + 0.5) * 255)));
+          out[idx + 2] = Math.max(0, Math.min(255, Math.round((nz * 0.5 + 0.5) * 255)));
+          out[idx + 3] = Math.max(0, Math.min(255, Math.round(h[y0 + x] * 255)));
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, normTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      applyAnisotropy(normTex);
+    } catch (_) {
+      // Safe fallback under restricted file:// origins (keeps flat tangent normal)
+    }
+  }
+
+  function load4KIceTextures() {
+    iceTexA  = createSolidTextureGL(178, 206, 226, 255);
+    iceTexB  = createSolidTextureGL(178, 206, 226, 255);
+    iceNormA = createSolidTextureGL(128, 128, 255, 180);
+    iceNormB = createSolidTextureGL(128, 128, 255, 180);
+    iceTexLoaded = 0;
+
+    function loadPair(src, colorTex, normTex) {
+      const img = new Image();
+      img.onload = () => {
+        if (!gl || gl.isContextLost()) return;
+        gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        applyAnisotropy(colorTex);
+        uploadNormalMapFromImageGL(normTex, img);
+        iceTexLoaded++;
+      };
+      img.src = src;
+    }
+
+    loadPair('assets/ice_cube_4k_a.jpg', iceTexA, iceNormA);
+    loadPair('assets/ice_cube_4k_b.jpg', iceTexB, iceNormB);
+  }
 
   function compileShader(type, src) {
     const sh = gl.createShader(type);
@@ -1141,7 +1674,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       uShell: gl.getUniformLocation(cubeProg, 'uShell'),
       uFlash: gl.getUniformLocation(cubeProg, 'uFlash'),
       uTime: gl.getUniformLocation(cubeProg, 'uTime'),
-      uWorldId: gl.getUniformLocation(cubeProg, 'uWorldId')
+      uWorldId: gl.getUniformLocation(cubeProg, 'uWorldId'),
+      uFxFlags: gl.getUniformLocation(cubeProg, 'uFxFlags'),
+      uIceTexA: gl.getUniformLocation(cubeProg, 'uIceTexA'),
+      uIceTexB: gl.getUniformLocation(cubeProg, 'uIceTexB'),
+      uIceNormA: gl.getUniformLocation(cubeProg, 'uIceNormA'),
+      uIceNormB: gl.getUniformLocation(cubeProg, 'uIceNormB'),
+      uIceTexReady: gl.getUniformLocation(cubeProg, 'uIceTexReady')
     };
 
     uQuad = {
@@ -1162,21 +1701,31 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     // World 4 (Atlantis): lush pillowy sea-glass pearl bevel + 6-horn sea-mine bomb!
     // World 5 (Sky Citadel): luminous celestial bevel + 14-ray golden starburst bomb!
     cubeMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL, 7));
+    glacierBoosterMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.85, 1));
+    vineMeshGL = uploadMesh(createSpikyCubeMesh(0.41, 0.13, 3, AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.36, baseR: 0.14, tipDist: 0.54 }))));
     worldCubeMeshesGL = {
       1: cubeMeshGL,
-      2: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.90, 1)),
+      2: uploadMesh(createChippedIceCubeMesh()),
       3: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.68, 2)),
       4: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.24, 7)),
       5: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.96, 5)),
-      6: uploadMesh(createToyBrickCubeMesh(0.462, 0.092, 3))
+      6: uploadMesh(createToyBrickCubeMesh(0.462, 0.092, 3)),
+      7: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.10, 6)),
+      8: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.64, 2)),
+      9: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.78, 1)),
+      10: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.04, 6))
     };
     worldBombMeshesGL = {
       1: cubeMeshGL,
-      2: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(2))),
+      2: uploadMesh(createSpikyCubeMesh(0.345, 0.10, 2, buildWorldBombSpikes(2))),
       3: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(3))),
       4: uploadMesh(createSpikyCubeMesh(0.39, 0.14, 5, buildWorldBombSpikes(4))),
       5: uploadMesh(createSpikyCubeMesh(0.39, 0.12, 4, buildWorldBombSpikes(5))),
-      6: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(6)))
+      6: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(6))),
+      7: uploadMesh(createSpikyCubeMesh(0.37, 0.11, 2, buildWorldBombSpikes(7))),
+      8: uploadMesh(createSpikyCubeMesh(0.38, 0.10, 2, buildWorldBombSpikes(8))),
+      9: uploadMesh(createSpikyCubeMesh(0.35, 0.10, 2, buildWorldBombSpikes(9))),
+      10: uploadMesh(createSpikyCubeMesh(0.37, 0.12, 3, buildWorldBombSpikes(10)))
     };
     boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
 
@@ -1193,6 +1742,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     gl.cullFace(gl.BACK);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
+    load4KIceTextures();
+    gl.useProgram(cubeProg);
+    if (uCube.uIceTexA) gl.uniform1i(uCube.uIceTexA, 0);
+    if (uCube.uIceTexB) gl.uniform1i(uCube.uIceTexB, 1);
+    if (uCube.uIceNormA) gl.uniform1i(uCube.uIceNormA, 2);
+    if (uCube.uIceNormB) gl.uniform1i(uCube.uIceNormB, 3);
+
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       switchToCanvas2DFallback();
@@ -1206,7 +1762,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     const canvas = getCanvas();
     const cw = stageWrap.clientWidth || 320;
     const ch = stageWrap.clientHeight || 280;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
     const w = Math.max(1, Math.round(cw * dpr));
     const h = Math.max(1, Math.round(ch * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -1219,7 +1775,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   function computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY) {
     const aspect = w / Math.max(1, h);
-    const distScale = aspect < 1.15 ? 1.15 / Math.max(0.76, aspect) : 1.0;
+    const distScale = aspect < 1.08 ? 1.08 / Math.max(0.55, aspect) : 1.0;
     const camPos = [
       BASE_CAM[0] + (shakeX || 0),
       BASE_CAM[1] * distScale + (shakeY || 0),
@@ -1240,6 +1796,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       case 'joker':  return 4.0;
       case 'pillar': return 5.0;
       case 'chest':  return 6.0;
+      case 'vine':   return 7.0;
+      case 'relic':  return 8.0;
       default:       return 0.0;
     }
   }
@@ -1267,13 +1825,14 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     gl.vertexAttribPointer(uQuad.aQuad, 2, gl.FLOAT, false, 0, 0);
   }
 
-  function drawMeshGL(mesh, modelMat, rgb, tileType, shell, flash) {
+  function drawMeshGL(mesh, modelMat, rgb, tileType, shell, flash, fxFlags) {
     gl.uniformMatrix4fv(uCube.uModel, false, modelMat);
     gl.uniformMatrix3fv(uCube.uNormalMat, false, mat3NormalFromMat4(modelMat));
     gl.uniform3fv(uCube.uColor, rgb);
     gl.uniform1f(uCube.uTileType, tileType);
     gl.uniform1f(uCube.uShell, shell || 0);
     gl.uniform1f(uCube.uFlash, flash || 0);
+    if (uCube.uFxFlags) gl.uniform4fv(uCube.uFxFlags, fxFlags || [0, 0, 0, 0]);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   }
 
@@ -1437,28 +1996,17 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
         if (kind === 'gem') {
           if (world.id === 2) {
-            // World 2 Glacier: Crystal Snowflake Octagon
-            const k = 0.27;
-            const d = 0.18;
-            const octPts = [
-              projectFaceLocalPt(mvp, vf.f, -d, -k, w, h), projectFaceLocalPt(mvp, vf.f, d, -k, w, h),
-              projectFaceLocalPt(mvp, vf.f,  k, -d, w, h), projectFaceLocalPt(mvp, vf.f, k,  d, w, h),
-              projectFaceLocalPt(mvp, vf.f,  d,  k, w, h), projectFaceLocalPt(mvp, vf.f, -d, k, w, h),
-              projectFaceLocalPt(mvp, vf.f, -k,  d, w, h), projectFaceLocalPt(mvp, vf.f, -k,-d, w, h)
-            ];
-            tracePoly(ctx, octPts);
-            ctx.strokeStyle = `rgba(210,246,255,${(0.92 * litFace).toFixed(3)})`;
-            ctx.lineWidth = Math.max(1.4, rPx * 0.19);
+            // World 2 Glacier 2D Fallback: Luminous Translucent 4K Crystal Ice Block!
+            tracePoly(ctx, fPts);
+            ctx.strokeStyle = `rgba(235,253,255,${(0.92 * litFace).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.8, rPx * 0.24);
             ctx.stroke();
-            const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
-            for (let a = 0; a < 3; a++) {
-              const ang = (a * Math.PI) / 3;
-              const p1 = projectFaceLocalPt(mvp, vf.f, Math.cos(ang) * 0.17, Math.sin(ang) * 0.17, w, h);
-              const p2 = projectFaceLocalPt(mvp, vf.f, -Math.cos(ang) * 0.17, -Math.sin(ang) * 0.17, w, h);
-              ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-            }
-            ctx.fillStyle = `rgba(235,252,255,${(0.55 * litFace).toFixed(3)})`;
-            ctx.beginPath(); ctx.arc(pc.x, pc.y, Math.max(2, rPx * 0.25), 0, Math.PI * 2); ctx.fill();
+            const gSheen = ctx.createLinearGradient(fPts[0].x, fPts[0].y, fPts[2].x, fPts[2].y);
+            gSheen.addColorStop(0, `rgba(255,255,255,${(0.42 * litFace).toFixed(3)})`);
+            gSheen.addColorStop(0.5, `rgba(180,242,255,${(0.14 * litFace).toFixed(3)})`);
+            gSheen.addColorStop(1, 'rgba(10,35,75,0.22)');
+            ctx.fillStyle = gSheen;
+            ctx.fill();
           } else if (world.id === 3) {
             // World 3 Volcano: Dragon Armor Octagon + Corner Rivets
             const k = 0.28, d = 0.19;
@@ -1704,6 +2252,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
         gl.uniform1f(uCube.uWorldId, world.id || 1);
+        gl.uniform1f(uCube.uIceTexReady, iceTexLoaded >= 2 ? 1.0 : 0.0);
+        if (iceTexA) {
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, iceTexA);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, iceTexB);
+          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, iceNormA);
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, iceNormB);
+        }
         bindCubeMeshGL(boardMeshGL);
         const slabModel = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1));
         drawMeshGL(boardMeshGL, slabModel, world.boardRgb, -1.0, 0, 0);
@@ -1769,6 +2324,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
         gl.uniform1f(uCube.uWorldId, world.id || 1);
+        gl.uniform1f(uCube.uIceTexReady, iceTexLoaded >= 2 ? 1.0 : 0.0);
+        if (iceTexA) {
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, iceTexA);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, iceTexB);
+          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, iceNormA);
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, iceNormB);
+        }
 
         const worldCubeMesh = worldCubeMeshesGL[world.id] || cubeMeshGL;
         const worldBombMesh = worldBombMeshesGL[world.id] || cubeMeshGL;
@@ -1778,7 +2340,11 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           const item = drawQueue[i];
           const targetMesh = item.kind === 'bomb'
             ? worldBombMesh
-            : (item.kind === 'pillar' || item.kind === 'chest' ? cubeMeshGL : worldCubeMesh);
+            : (item.kind === 'vine'
+                ? vineMeshGL
+                : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
+                    ? cubeMeshGL
+                    : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)));
           if (targetMesh !== boundMesh) {
             bindCubeMeshGL(targetMesh);
             boundMesh = targetMesh;
@@ -1789,7 +2355,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           );
           const tCode = tileTypeCode(item.kind);
           const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;
-          drawMeshGL(targetMesh, m, colRgb, tCode, item.shell || 0, item.flash || 0);
+          const cdUrg = item.countdown > 0 ? Math.max(0.2, Math.min(1, 1.15 - item.countdown * 0.14)) : 0;
+          const fxFlags = [item.chained ? 1 : 0, item.chameleon ? 1 : 0, cdUrg, 0];
+          drawMeshGL(targetMesh, m, colRgb, tCode, item.shell || 0, item.flash || 0, fxFlags);
         }
 
         if (shardAnims.length > 0 && boundMesh !== worldCubeMesh) {

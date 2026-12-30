@@ -40,6 +40,9 @@
   const menuToggleIconEl = document.getElementById('menuToggleIcon');
   const menuLevelPillEl = document.getElementById('menuLevelPill');
   const menuRescuePipEl = document.getElementById('menuRescuePip');
+  const hudBookBtn = document.getElementById('hudBookBtn');
+  const hudBookIconEl = document.getElementById('hudBookIcon');
+  const hudBookPipEl = document.getElementById('hudBookPip');
   const miniObjectivesEl = document.getElementById('miniObjectives');
   const movesCrestEl = document.getElementById('movesCrest');
   const movesLeftNumEl = document.getElementById('movesLeftNum');
@@ -120,20 +123,34 @@
     gameover: document.getElementById('kingImgOver')
   };
 
-  // Map Modal DOM
+  // Illuminated Royal Spellbook / Map Modal DOM
   const mapModalEl = document.getElementById('mapModal');
-  const atlasCrownIconEl = document.getElementById('atlasCrownIcon');
   const atlasStarIconEl = document.getElementById('atlasStarIcon');
   const mapCloseBtn = document.getElementById('mapCloseBtn');
   const mapContentEl = document.getElementById('mapContent');
   const mapStarsTotalEl = document.getElementById('mapStarsTotal');
+  const bookPowerBannerBtn = document.getElementById('bookPowerBanner');
+  const bookPowerSubEl = document.getElementById('bookPowerSub');
   const exploreToggleBtn = document.getElementById('exploreToggleBtn');
+  const bookExploreIconEl = document.getElementById('bookExploreIcon');
+  const bookExplorePipEl = document.getElementById('bookExplorePip');
+  const bookSoundBtn = document.getElementById('bookSoundBtn');
+  const bookWorldPickerEl = document.getElementById('bookWorldPicker');
+  const bookPrevBtn = document.getElementById('bookPrevBtn');
+  const bookNextBtn = document.getElementById('bookNextBtn');
+  const bookChapterLabelEl = document.getElementById('bookChapterLabel');
+  const bookPagePillEl = document.getElementById('bookPagePill');
+  const bookToolsCountEl = document.getElementById('bookToolsCount');
   const atlasDailyBtn = document.getElementById('atlasDailyBtn');
   const atlasDailyIconEl = document.getElementById('atlasDailyIcon');
-  const atlasDailySubEl = document.getElementById('atlasDailySub');
   const atlasDailyTagEl = document.getElementById('atlasDailyTag');
+  const dockPalaceBtn = document.getElementById('dockPalaceBtn');
+  const dockPalaceIconEl = document.getElementById('dockPalaceIcon');
+  const dockDuelBtn = document.getElementById('dockDuelBtn');
+  const dockDuelIconEl = document.getElementById('dockDuelIcon');
+  const dockWorldsBtn = document.getElementById('dockWorldsBtn');
+  const dockWorldsIconEl = document.getElementById('dockWorldsIcon');
   const atlasTabMapBtn = document.getElementById('atlasTabMap');
-  const atlasTabMapIconEl = document.getElementById('atlasTabMapIcon');
   const atlasTabPalaceBtn = document.getElementById('atlasTabPalace');
   const atlasTabPalaceIconEl = document.getElementById('atlasTabPalaceIcon');
   const palaceTabPipEl = document.getElementById('palaceTabPip');
@@ -298,7 +315,7 @@
 
   function isTileAnchored(tile) {
     if (!tile) return false;
-    return tile.kind === 'pillar' || tile.kind === 'chest' || (tile.kind === 'gem' && tile.shell > 0);
+    return tile.kind === 'pillar' || tile.kind === 'chest' || tile.kind === 'vine' || (tile.kind === 'gem' && (tile.shell > 0 || tile.chained));
   }
 
   function isBooster(tile) {
@@ -781,6 +798,18 @@
           iconWrap.innerHTML = ICONS.chest(iconSize);
         } else if (obj.type === 'booster') {
           iconWrap.innerHTML = ICONS.booster(iconSize, worldDef.id);
+        } else if (obj.type === 'chain') {
+          iconWrap.innerHTML = ICONS.chain(iconSize);
+        } else if (obj.type === 'vine') {
+          iconWrap.innerHTML = ICONS.vine(iconSize);
+        } else if (obj.type === 'chameleon') {
+          iconWrap.innerHTML = ICONS.chameleon(iconSize);
+        } else if (obj.type === 'countdown') {
+          iconWrap.innerHTML = ICONS.countdown(iconSize);
+        } else if (obj.type === 'portal') {
+          iconWrap.innerHTML = ICONS.portal(iconSize);
+        } else if (obj.type === 'relic') {
+          iconWrap.innerHTML = ICONS.relic(iconSize);
         } else {
           iconWrap.innerHTML = ICONS.anyGem(iconSize);
         }
@@ -860,6 +889,10 @@
   function updateSoundButton() {
     soundBtn.innerHTML = `${ICONS.sound(progress.sound, 16)}<span class="txt-outline">${progress.sound ? 'Ses' : 'Sessiz'}</span>`;
     soundBtn.style.opacity = progress.sound ? '1' : '0.78';
+    if (bookSoundBtn) {
+      bookSoundBtn.innerHTML = ICONS.bookGear(progress.sound, 23);
+      bookSoundBtn.title = progress.sound ? 'Ses: Açık (kapatmak için tıkla)' : 'Ses: Kapalı (açmak için tıkla)';
+    }
   }
 
   function getEffectiveMaxMoves() {
@@ -947,6 +980,10 @@
         const orbColor =
           type === 'gem' && colorId ? rgbToRgba(getColorDef(colorId).rgb, 0.90) :
           type === 'shell' ? rgbToRgba(worldDef.shellRgb, 0.92) :
+          type === 'vine' ? 'rgba(74, 222, 128, 0.94)' :
+          type === 'chain' ? 'rgba(203, 213, 225, 0.94)' :
+          type === 'portal' ? 'rgba(232, 121, 249, 0.94)' :
+          type === 'countdown' ? 'rgba(248, 113, 113, 0.94)' :
           type === 'booster' ? 'rgba(56, 189, 248, 0.92)' :
           'rgba(250, 204, 21, 0.94)';
         hitIndices.forEach((idx) => {
@@ -1092,7 +1129,9 @@
       pose: {
         x: p.x, y: HALF_S, z: p.z,
         rx: 0, ry: 0, rz: 0, sx: 0.25, sy: 0.25, sz: 0.25,
-        kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0, flash: 0.35
+        kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0,
+        chained: Boolean(tile.chained), chameleon: Boolean(tile.chameleon), countdown: tile.countdown || 0,
+        flash: 0.35
       }
     });
     ensureLoop();
@@ -1128,7 +1167,9 @@
     ensureLoop();
   }
 
-  // ---- Obstacle Damage Helpers (Shells & Treasure Chests!) ----
+  // ---- Obstacle & 500-Level Mechanic Helpers (Shells, Chains, Vines, Relics, Chests!) ----
+  let vineClearedThisTurn = false;
+
   function hitShellAt(r, c) {
     const t = grid[r][c];
     if (!t || t.kind !== 'gem' || !t.shell || t.shell <= 0) return false;
@@ -1140,6 +1181,84 @@
     spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35);
     spawnHopAnim(t, r, c, 0);
     return true;
+  }
+
+  function hitChainAt(r, c) {
+    const t = grid[r][c];
+    if (!t || t.kind !== 'gem' || !t.chained) return false;
+    t.chained = false;
+    recordObjective('chain', 0, 1, r, c);
+    addKingCharge(t.color, 1);
+    playCrackSound();
+    haptic(16);
+    const p = cellXZ(r, c);
+    vfx.spawnChainBreak(p.x, p.z);
+    spawnShatterFX(r, c, [0.76, 0.82, 0.88], 8, 1.45);
+    spawnHopAnim(t, r, c, 0);
+    showToast('ZİNCİR KIRILDI!');
+    return true;
+  }
+
+  function hitVineAt(r, c) {
+    const t = grid[r][c];
+    if (!t || t.kind !== 'vine') return false;
+    grid[r][c] = null;
+    vineClearedThisTurn = true;
+    recordObjective('vine', 0, 1, r, c);
+    addKingCharge(5, 1);
+    playCrackSound();
+    haptic(14);
+    const p = cellXZ(r, c);
+    vfx.spawnVineBurst(p.x, p.z);
+    spawnShatterFX(r, c, [0.22, 0.84, 0.34], 9, 1.55);
+    // Guarantee zero softlock: if all vines are wiped from board, auto-finish any vine objective!
+    let anyVineLeft = false;
+    for (let rr = 0; rr < SIZE && !anyVineLeft; rr++) {
+      for (let cc = 0; cc < SIZE && !anyVineLeft; cc++) {
+        if (grid[rr][cc] && grid[rr][cc].kind === 'vine') anyVineLeft = true;
+      }
+    }
+    if (!anyVineLeft) {
+      levelDef.objectives.forEach((obj, idx) => {
+        if (obj.type === 'vine' && objProgress[idx] < obj.count) {
+          objProgress[idx] = obj.count;
+          renderObjectives([idx]);
+        }
+      });
+    }
+    return true;
+  }
+
+  function checkRelicEscapes() {
+    let escaped = 0;
+    for (let c = 0; c < SIZE; c++) {
+      const t = grid[SIZE - 1][c];
+      if (t && t.kind === 'relic') {
+        grid[SIZE - 1][c] = null;
+        escaped++;
+        const p = cellXZ(SIZE - 1, c);
+        vfx.spawnRelicEscape(p.x, p.z);
+        spawnShatterFX(SIZE - 1, c, [1.0, 0.84, 0.25], 14, 2.2);
+        playRoyalTrumpet();
+        playCoinShimmer();
+        haptic([18, 28, 36]);
+        recordObjective('relic', 0, 1, SIZE - 1, c);
+        addKingCharge(1, 3);
+        showToast('KRALİYET TAŞI KURTARILDI!');
+        triggerKingReaction('ecstatic', 'Harika! Kraliyet Taşı hazineye ulaştı!', 1500, 10);
+      }
+    }
+    return escaped;
+  }
+
+  function recordSpecialGemClear(tile, r, c) {
+    if (!tile) return;
+    if (tile.chameleon) recordObjective('chameleon', 0, 1, r, c);
+    if (tile.countdown > 0) {
+      recordObjective('countdown', 0, 1, r, c);
+      addKingCharge(tile.color || 1, 2);
+      showToast('SAATLİ KÜP ETKİSİZ!');
+    }
   }
 
   function hitChestAt(r, c) {
@@ -1193,6 +1312,10 @@
             playBumpSound();
             spawnHopAnim(nt, nr, nc, 0);
           }
+        } else if (nt.kind === 'vine') {
+          if (hitVineAt(nr, nc)) hits++;
+        } else if (nt.kind === 'gem' && nt.chained) {
+          if (hitChainAt(nr, nc)) hits++;
         } else if (nt.kind === 'gem' && nt.shell > 0) {
           if (hitShellAt(nr, nc)) hits++;
         }
@@ -1229,9 +1352,17 @@
   function blastCell(r, c, chainQueue, impactCounter) {
     if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
     const t = grid[r][c];
-    if (!t || t.kind === 'pillar') return;
+    if (!t || t.kind === 'pillar' || t.kind === 'relic') return;
     if (t.kind === 'chest') {
       if (hitChestAt(r, c)) impactCounter.count += 1;
+      return;
+    }
+    if (t.kind === 'vine') {
+      if (hitVineAt(r, c)) impactCounter.count += 1;
+      return;
+    }
+    if (t.kind === 'gem' && t.chained) {
+      if (hitChainAt(r, c)) impactCounter.count += 1;
       return;
     }
     if (t.kind === 'gem' && t.shell > 0) {
@@ -1245,6 +1376,7 @@
     // Normal gem cleared by a Power Cube booster -> earns Scepter charge!
     grid[r][c] = null;
     recordObjective('gem', t.color, 1, r, c);
+    recordSpecialGemClear(t, r, c);
     addKingCharge(t.color, 1);
     spawnShatterFX(r, c, getColorDef(t.color).rgb, 8, 1.85);
     impactCounter.count += 1;
@@ -1350,12 +1482,16 @@
             if (cell && cell.kind === 'gem' && cell.color === targetColor) {
               const tp = cellXZ(rr, cc);
               vfx.spawnRainbowRibbon(originP.x, originP.z, tp.x, tp.z, ribbonHue);
-              if (cell.shell > 0) {
+              if (cell.chained) {
+                hitChainAt(rr, cc);
+                impact.count += 1;
+              } else if (cell.shell > 0) {
                 hitShellAt(rr, cc);
                 impact.count += 1;
               } else {
                 grid[rr][cc] = null;
                 recordObjective('gem', targetColor, 1, rr, cc);
+                recordSpecialGemClear(cell, rr, cc);
                 addKingCharge(targetColor, 1);
                 spawnShatterFX(rr, cc, targetRgb, 8, 1.9);
                 clearedPos.push([rr, cc]);
@@ -1400,30 +1536,33 @@
     playScepterChime(0);
     haptic([15, 25, 20]);
 
-    // Collect ordered magic strike plan: up to 2 chests/shells + up to 3 priority gems
+    // Collect ordered magic strike plan: up to 2 chests/vines/chains/shells + up to 3 priority gems (countdown first!)
     const strikes = [];
     for (let r = 0; r < SIZE && strikes.length < 2; r++) {
       for (let c = 0; c < SIZE && strikes.length < 2; c++) {
         const t = grid[r][c];
-        if (t && (t.kind === 'chest' || (t.kind === 'gem' && t.shell > 0))) {
-          strikes.push({ type: t.kind === 'chest' ? 'chest' : 'shell', r, c });
+        if (t && (t.kind === 'chest' || t.kind === 'vine' || (t.kind === 'gem' && (t.shell > 0 || t.chained)))) {
+          const stType = t.kind === 'chest' ? 'chest' : t.kind === 'vine' ? 'vine' : t.chained ? 'chain' : 'shell';
+          strikes.push({ type: stType, r, c });
         }
       }
     }
 
     const targetColor = pickTopObjectiveColorOnBoard();
+    const urgentCd = [];
     const candidates = [];
     const fallback = [];
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const t = grid[r][c];
-        if (t && t.kind === 'gem' && !t.shell) {
-          if (t.color === targetColor) candidates.push({ type: 'gem', r, c });
+        if (t && t.kind === 'gem' && !t.shell && !t.chained) {
+          if (t.countdown > 0) urgentCd.push({ type: 'gem', r, c });
+          else if (t.color === targetColor) candidates.push({ type: 'gem', r, c });
           else fallback.push({ type: 'gem', r, c });
         }
       }
     }
-    candidates.concat(fallback).slice(0, 3).forEach((s) => strikes.push(s));
+    urgentCd.concat(candidates, fallback).slice(0, 3).forEach((s) => strikes.push(s));
 
     // Launch blazing golden royal comet from King's hand to the first strike (or board center)
     const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
@@ -1447,11 +1586,16 @@
           if (!cur) return;
           if (st.type === 'chest' && cur.kind === 'chest') {
             hitChestAt(st.r, st.c);
+          } else if (st.type === 'vine' && cur.kind === 'vine') {
+            hitVineAt(st.r, st.c);
+          } else if (st.type === 'chain' && cur.kind === 'gem' && cur.chained) {
+            hitChainAt(st.r, st.c);
           } else if (st.type === 'shell' && cur.kind === 'gem' && cur.shell > 0) {
             hitShellAt(st.r, st.c);
-          } else if (st.type === 'gem' && cur.kind === 'gem' && !cur.shell) {
+          } else if (st.type === 'gem' && cur.kind === 'gem' && !cur.shell && !cur.chained) {
             grid[st.r][st.c] = null;
             recordObjective('gem', cur.color, 1, st.r, st.c);
+            recordSpecialGemClear(cur, st.r, st.c);
             spawnShatterFX(st.r, st.c, [1.0, 0.86, 0.30], 10, 2.0);
             clearedGemCells.push([st.r, st.c]);
           }
@@ -1505,10 +1649,10 @@
 
   function applyHammerAt(r, c) {
     const t = grid[r][c];
-    if (!t || t.kind === 'pillar') {
+    if (!t || t.kind === 'pillar' || t.kind === 'relic') {
       playBumpSound();
       haptic(10);
-      showToast(t ? 'TAŞ SÜTUN KIRILAMAZ!' : 'BİR KÜPE DOKUN!');
+      showToast(t && t.kind === 'relic' ? 'KRALİYET TAŞINI ALTA İNDİR!' : t ? 'TAŞ SÜTUN KIRILAMAZ!' : 'BİR KÜPE DOKUN!');
       return false;
     }
 
@@ -1529,6 +1673,12 @@
     if (t.kind === 'chest') {
       hitChestAt(r, c);
       pendingPostMoveCheck = true;
+    } else if (t.kind === 'vine') {
+      hitVineAt(r, c);
+      pendingPostMoveCheck = true;
+    } else if (t.kind === 'gem' && t.chained) {
+      hitChainAt(r, c);
+      pendingPostMoveCheck = true;
     } else if (t.kind === 'gem' && t.shell > 0) {
       hitShellAt(r, c);
       pendingPostMoveCheck = true;
@@ -1538,6 +1688,7 @@
     } else {
       grid[r][c] = null;
       recordObjective('gem', t.color, 1, r, c);
+      recordSpecialGemClear(t, r, c);
       spawnShatterFX(r, c, getColorDef(t.color).rgb, 12, 2.2);
       showToast('ALTIN ÇEKİÇ!');
       triggerKingReaction('cheer', 'Tam isabet! Tertemiz kırdık!', 1300, 6);
@@ -1679,6 +1830,80 @@
   function finalizeTurn(impactCount, skipSpawnIfWon = true) {
     movesUsed++;
     boardLockHintShown = false;
+
+    // 1) Check if any Golden Crown Relic reached the bottom exit row!
+    impactCount += checkRelicEscapes() * 2;
+
+    // 2) Tick Countdown Clock Gems (dark pulse steals 2 moves or spikes danger if hits 0!)
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem' && t.countdown > 0) {
+          t.countdown -= 1;
+          if (t.countdown <= 0) {
+            t.countdown = 5;
+            playBoomSound(false);
+            haptic([24, 24, 32]);
+            triggerShake(0.24);
+            spawnShatterFX(r, c, [0.95, 0.16, 0.22], 12, 2.1);
+            if (levelDef.rescue) {
+              rescueDanger = Math.min(levelDef.rescue.maxDanger, rescueDanger + 3.2);
+              renderRescueBar();
+              showToast('SAAT DOLDU! TEHLİKE ARTTI!');
+            } else {
+              movesUsed += 2;
+              showToast('SAAT DOLDU! -2 HAMLE!');
+            }
+            triggerKingReaction('panic', 'Saatli küp patladı! Çabuk onu rengiyle eşle!', 1500, 0);
+          }
+        }
+      }
+    }
+
+    // 3) Morph Chameleon Cubes to next palette color!
+    const allowedCols = getAllowedColors();
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem' && t.chameleon) {
+          const ci = allowedCols.indexOf(t.color);
+          t.color = allowedCols[(ci + 1) % allowedCols.length];
+          spawnHopAnim(t, r, c, 35);
+        }
+      }
+    }
+
+    // 4) Spreading Vines grow onto 1 adjacent empty cell if NO vine was cleared this turn!
+    if (!vineClearedThisTurn) {
+      const vines = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (grid[r][c] && grid[r][c].kind === 'vine') vines.push([r, c]);
+        }
+      }
+      if (vines.length > 0 && vines.length < 6) {
+        const spreadTargets = [];
+        const dirs4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        vines.forEach(([vr, vc]) => {
+          dirs4.forEach(([dr, dc]) => {
+            const nr = vr + dr, nc = vc + dc;
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && !grid[nr][nc]) {
+              spreadTargets.push([nr, nc]);
+            }
+          });
+        });
+        if (spreadTargets.length > 0) {
+          const [sr, sc] = spreadTargets[Math.floor(rand() * spreadTargets.length)];
+          const newVine = { id: nextTileId++, kind: 'vine', color: 0, shell: 0, row: sr, col: sc };
+          grid[sr][sc] = newVine;
+          spawnHopAnim(newVine, sr, sc, 70);
+          const vp = cellXZ(sr, sc);
+          vfx.spawnVineBurst(vp.x, vp.z);
+          showToast('SARMAŞIK YAYILDI!');
+        }
+      }
+    }
+    vineClearedThisTurn = false;
     renderMovesCrest();
 
     // Consecutive Match Combo Chain ("Alev Modu" — x2, x3, x4...)
@@ -1771,8 +1996,8 @@
           }
           prev = t;
         }
-        // Check if last mobile tile can crash into an anchored matching shell right ahead (at segStart - 1)
-        if (segStart > 0 && line[segStart - 1] && line[segStart - 1].kind === 'gem' && line[segStart - 1].shell > 0) {
+        // Check if first mobile tile can crash into an anchored matching shell OR chained cube right ahead (at segStart - 1)
+        if (segStart > 0 && line[segStart - 1] && line[segStart - 1].kind === 'gem' && (line[segStart - 1].shell > 0 || line[segStart - 1].chained)) {
           const firstMob = line.slice(segStart, segEnd).find(Boolean);
           if (firstMob && (firstMob.kind === 'joker' || (firstMob.kind === 'gem' && firstMob.color === line[segStart - 1].color))) {
             return true;
@@ -1864,6 +2089,9 @@
     const turnBoosterCombos = [];
     const spawnedRewards = []; // { r, c, kind }
     const shellCrashHits = []; // [r, c]
+    const chainCrashHits = []; // [r, c]
+    const portalArrivals = []; // { tile, atR, atC }
+    vineClearedThisTurn = false;
     let totalClearedGems = 0;
     let groupCount = 0;
     let largestGroup = 0;
@@ -1900,13 +2128,14 @@
             if (lineTiles[i]) items.push({ tile: lineTiles[i], fromIdx: i });
           }
 
-          // Special check: if first mobile item matches an anchored shell cube directly at segStart - 1!
+          // Special check: if first mobile item matches an anchored shell OR chained cube directly at segStart - 1!
           if (items.length > 0 && segStart > 0) {
             const ahead = lineTiles[segStart - 1];
             const lead = items[0];
-            if (ahead && ahead.kind === 'gem' && ahead.shell > 0 &&
+            if (ahead && ahead.kind === 'gem' && (ahead.shell > 0 || ahead.chained) &&
                (lead.tile.kind === 'joker' || (lead.tile.kind === 'gem' && lead.tile.color === ahead.color))) {
-              shellCrashHits.push(coords[segStart - 1]);
+              if (ahead.chained) chainCrashHits.push(coords[segStart - 1]);
+              else shellCrashHits.push(coords[segStart - 1]);
               moved = true;
             }
           }
@@ -2013,7 +2242,10 @@
                     let jokerHits = 0;
                     groupTiles.forEach((gt) => {
                       if (gt.kind === 'joker') jokerHits++;
-                      else gemHits++;
+                      else {
+                        gemHits++;
+                        recordSpecialGemClear(gt, tr, tc);
+                      }
                     });
                     if (gemHits > 0) recordObjective('gem', groupColor, gemHits, tr, tc);
                     if (jokerHits > 0) recordObjective('booster', 0, jokerHits, tr, tc);
@@ -2060,6 +2292,12 @@
                 dir, steps, start: now, duration: dur, isGhost: false,
                 pose: makeStaticPose(fr, fc, tile)
               });
+              if (levelDef.portals && levelDef.portals.length === 2) {
+                const [pA, pB] = levelDef.portals;
+                if ((tr === pA[0] && tc === pA[1]) || (tr === pB[0] && tc === pB[1])) {
+                  portalArrivals.push({ tile, atR: tr, atC: tc });
+                }
+              }
             }
             outIdx++;
             i++;
@@ -2140,7 +2378,7 @@
           if (lightCells.length) totalImpact += splashDamageNeighbors(lightCells, false);
         }
 
-        // Direct same-color crashes into shell cubes
+        // Direct same-color crashes into shell & chained cubes
         const hitKeys = new Set();
         shellCrashHits.forEach(([sr, sc]) => {
           const k = `${sr},${sc}`;
@@ -2149,6 +2387,39 @@
             if (hitShellAt(sr, sc)) totalImpact += 1;
           }
         });
+        chainCrashHits.forEach(([cr, cc]) => {
+          const k = `c:${cr},${cc}`;
+          if (!hitKeys.has(k)) {
+            hitKeys.add(k);
+            if (hitChainAt(cr, cc)) totalImpact += 1;
+          }
+        });
+
+        // Arcane Floor Portal Teleportation! (A <-> B)
+        if (portalArrivals.length > 0 && levelDef.portals && levelDef.portals.length === 2) {
+          const [pA, pB] = levelDef.portals;
+          for (let pi = 0; pi < portalArrivals.length; pi++) {
+            const arr = portalArrivals[pi];
+            if (grid[arr.atR][arr.atC] !== arr.tile) continue;
+            const isAtA = arr.atR === pA[0] && arr.atC === pA[1];
+            const dst = isAtA ? pB : pA;
+            if (!grid[dst[0]][dst[1]]) {
+              grid[arr.atR][arr.atC] = null;
+              arr.tile.row = dst[0];
+              arr.tile.col = dst[1];
+              grid[dst[0]][dst[1]] = arr.tile;
+              const srcP = cellXZ(arr.atR, arr.atC);
+              const dstP = cellXZ(dst[0], dst[1]);
+              vfx.spawnPortalWarp(srcP.x, srcP.z, dstP.x, dstP.z);
+              playScepterChime(3);
+              haptic(14);
+              spawnHopAnim(arr.tile, dst[0], dst[1], 0);
+              recordObjective('portal', 0, 1, dst[0], dst[1]);
+              showToast('PORTAL IŞINLAMASI!');
+              totalImpact += 1;
+            }
+          }
+        }
 
         // Spawn earned Power Cube rewards on empty landing spots!
         spawnedRewards.forEach((rw) => {
@@ -2180,7 +2451,9 @@
       sx: tile.kind === 'pillar' ? 0.88 : 1,
       sy: tile.kind === 'pillar' ? 1.24 : 1,
       sz: tile.kind === 'pillar' ? 0.88 : 1,
-      kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0, flash: 0
+      kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0,
+      chained: Boolean(tile.chained), chameleon: Boolean(tile.chameleon), countdown: tile.countdown || 0,
+      flash: 0
     };
   }
 
@@ -2232,6 +2505,42 @@
       icon: () => ICONS.booster(44),
       title: 'Boş Hamlede +2 Küp!',
       body: 'Eşleşme yapmayan her kaydırmada tahtaya 2 yeni küp düşer. Her hamlede mutlaka kombo veya güç kur!'
+    },
+    61: {
+      ribbon: 'YENİ MEKANİK!',
+      icon: () => ICONS.chain(44),
+      title: 'Zincirli Küpler',
+      body: 'Demir zincirli küpler kaymaz. Yanında eşleşme kur, aynı renkle çarp ya da Güç Küpüyle zincirini kır!'
+    },
+    86: {
+      ribbon: 'YENİ ENGEL!',
+      icon: () => ICONS.vine(44),
+      title: 'Yayılan Sarmaşık',
+      body: 'Sarmaşık temizlemediğin her hamlede yanındaki boş kareye yayılır! Komşu eşleşmelerle hemen kontrol altına al!'
+    },
+    111: {
+      ribbon: 'YENİ KÜP!',
+      icon: () => ICONS.chameleon(44),
+      title: 'Bukalemun Küp',
+      body: 'Bukalemun küp her hamleden sonra sıradaki renge dönüşür! Zamanlamayı tutturup dev kombolar kur!'
+    },
+    136: {
+      ribbon: 'DİKKAT!',
+      icon: () => ICONS.countdown(44),
+      title: 'Saatli Küpler',
+      body: 'Üzerindeki sayaç 0’a inmeden rengiyle eşle veya bombayla patlat; yoksa patlayıp hamle çalar!'
+    },
+    161: {
+      ribbon: 'BÜYÜLÜ GEÇİT!',
+      icon: () => ICONS.portal(44),
+      title: 'Işınlanma Portalları',
+      body: 'Mavi veya mor portal halkasına giren küp anında karşı portaldan çıkar! Portalları kombo köprüsü yap!'
+    },
+    211: {
+      ribbon: 'KRALİYET GÖREVİ!',
+      icon: () => ICONS.relic(44),
+      title: 'Altın Kraliyet Taşı',
+      body: 'Altın Kraliyet Taşı eşleşmez — onu kaydırarak altın okların gösterdiği en alt sıraya indir!'
     }
   };
 
@@ -2865,7 +3174,8 @@
     history = [];
     nextQueue = [];
 
-    // Populate starting layout
+    // Populate starting layout (supports all 500-level mechanics!)
+    vineClearedThisTurn = false;
     levelDef.layout.forEach((item, i) => {
       const tile = {
         id: nextTileId++,
@@ -2873,6 +3183,9 @@
         color: item.color || 0,
         shell: item.shell || 0,
         hp: item.hp || 0,
+        chained: Boolean(item.chained),
+        chameleon: Boolean(item.chameleon),
+        countdown: item.countdown || 0,
         row: item.r,
         col: item.c
       };
@@ -2933,6 +3246,12 @@
     } else if (levelDef.rescue) {
       showToast(`KRALI KURTAR: ${worldDef.hazardName.toUpperCase()}!`);
       triggerKingReaction('panic', levelDef.tip, 1600, 0);
+    } else if (levelDef.difficulty === 'boss') {
+      showToast(`BOSS BÖLÜMÜ · BÖLÜM ${levelDef.id}!`);
+    } else if (levelDef.difficulty === 'super') {
+      showToast('SÜPER ZOR BÖLÜM!');
+    } else if (levelDef.difficulty === 'hard') {
+      showToast('ZOR BÖLÜM!');
     } else if (streakGiftToast) {
       showToast(streakGiftToast);
     }
@@ -2963,7 +3282,7 @@
     initLevelState(def, true);
   }
 
-  // ---- 180-Star Royal Palace Restoration (6 Kingdoms x 3 Monuments = 18 Landmarks) ----
+  // ---- 1.500-Star Royal Palace Restoration (10 Kingdoms x 3 Monuments = 30 Landmarks) ----
   const PALACE_RANKS = [
     'Gezgin',
     'Çöl Şövalyesi',
@@ -2971,33 +3290,53 @@
     'Ejderha Lordu',
     'Atlantis İmparatoru',
     'Efsanevi Kral',
-    'Dolunay Hükümdarı'
+    'Dolunay Hükümdarı',
+    'Orman Koruyucusu',
+    'Saatçi Efendisi',
+    'Kristal Hükümdar',
+    'Kozmos İmparatoru'
   ];
 
   const PALACE_MONUMENTS = [
-    { id: 'w1_1', world: 1, name: 'Altın Vaha Çeşmesi',    kind: 'fountain', starsReq: 3,   hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w1_2', world: 1, name: 'Güneş Avlusu Kemeri',   kind: 'arch',     starsReq: 9,   hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w1_3', world: 1, name: 'Zümrüt Kubbe Sarayı',   kind: 'citadel',  starsReq: 18,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Çöl Şövalyesi' },
+    { id: 'w1_1',  world: 1,  name: 'Altın Vaha Çeşmesi',      kind: 'fountain', starsReq: 3,    hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w1_2',  world: 1,  name: 'Güneş Avlusu Kemeri',     kind: 'arch',     starsReq: 9,    hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w1_3',  world: 1,  name: 'Zümrüt Kubbe Sarayı',     kind: 'citadel',  starsReq: 18,   hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Çöl Şövalyesi' },
 
-    { id: 'w2_1', world: 2, name: 'Buzul Kristal Kemeri',  kind: 'arch',     starsReq: 28,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w2_2', world: 2, name: 'Kristal Taht Salonu',   kind: 'throne',   starsReq: 40,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w2_3', world: 2, name: 'Kuzey Işıkları Kulesi', kind: 'tower',    starsReq: 52,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Buzul Dükü' },
+    { id: 'w2_1',  world: 2,  name: 'Buzul Kristal Kemeri',    kind: 'arch',     starsReq: 28,   hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w2_2',  world: 2,  name: 'Kristal Taht Salonu',     kind: 'throne',   starsReq: 40,   hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w2_3',  world: 2,  name: 'Kuzey Işıkları Kulesi',   kind: 'tower',    starsReq: 52,   hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Buzul Dükü' },
 
-    { id: 'w3_1', world: 3, name: 'Obsidyen Ateş Çeşmesi', kind: 'fountain', starsReq: 64,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w3_2', world: 3, name: 'Ejderha Kapısı',        kind: 'arch',     starsReq: 76,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w3_3', world: 3, name: 'Kor Hazine Tahtı',      kind: 'throne',   starsReq: 88,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Ejderha Lordu' },
+    { id: 'w3_1',  world: 3,  name: 'Obsidyen Ateş Çeşmesi',   kind: 'fountain', starsReq: 64,   hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w3_2',  world: 3,  name: 'Ejderha Kapısı',          kind: 'arch',     starsReq: 76,   hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w3_3',  world: 3,  name: 'Kor Hazine Tahtı',        kind: 'throne',   starsReq: 88,   hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Ejderha Lordu' },
 
-    { id: 'w4_1', world: 4, name: 'İnci Şelale Çeşmesi',   kind: 'fountain', starsReq: 100, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w4_2', world: 4, name: 'Mercan Gözetleme Kulesi', kind: 'tower',  starsReq: 112, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w4_3', world: 4, name: 'Atlantis Taht Sarayı',  kind: 'citadel',  starsReq: 122, hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Atlantis İmparatoru' },
+    { id: 'w4_1',  world: 4,  name: 'İnci Şelale Çeşmesi',     kind: 'fountain', starsReq: 100,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w4_2',  world: 4,  name: 'Mercan Gözetleme Kulesi', kind: 'tower',    starsReq: 112,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w4_3',  world: 4,  name: 'Atlantis Taht Sarayı',    kind: 'citadel',  starsReq: 122,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Atlantis İmparatoru' },
 
-    { id: 'w5_1', world: 5, name: 'Gökkuşağı Takı',        kind: 'arch',     starsReq: 130, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w5_2', world: 5, name: 'Yıldız Gözlemevi',      kind: 'tower',    starsReq: 138, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w5_3', world: 5, name: 'Efsanevi Taç Kalesi',   kind: 'citadel',  starsReq: 146, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Efsanevi Kral' },
+    { id: 'w5_1',  world: 5,  name: 'Gökkuşağı Takı',          kind: 'arch',     starsReq: 130,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w5_2',  world: 5,  name: 'Yıldız Gözlemevi',        kind: 'tower',    starsReq: 138,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w5_3',  world: 5,  name: 'Efsanevi Taç Kalesi',     kind: 'citadel',  starsReq: 146,  hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Efsanevi Kral' },
 
-    { id: 'w6_1', world: 6, name: 'Mavi Şurup Çeşmesi',    kind: 'fountain', starsReq: 152, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
-    { id: 'w6_2', world: 6, name: 'Ejder Meyvesi Kemeri',  kind: 'arch',     starsReq: 162, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
-    { id: 'w6_3', world: 6, name: 'Dolunay Tuğla Tapınağı', kind: 'citadel', starsReq: 172, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Dolunay Hükümdarı' }
+    { id: 'w6_1',  world: 6,  name: 'Mavi Şurup Çeşmesi',      kind: 'fountain', starsReq: 152,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w6_2',  world: 6,  name: 'Ejder Meyvesi Kemeri',    kind: 'arch',     starsReq: 162,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w6_3',  world: 6,  name: 'Dolunay Tuğla Tapınağı',  kind: 'citadel',  starsReq: 172,  hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Dolunay Hükümdarı' },
+
+    { id: 'w7_1',  world: 7,  name: 'Peri Feneri Çağlayanı',   kind: 'fountain', starsReq: 210,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w7_2',  world: 7,  name: 'Kadim Yosun Kemeri',      kind: 'arch',     starsReq: 260,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w7_3',  world: 7,  name: 'Zümrüt Orman Mabedi',     kind: 'citadel',  starsReq: 310,  hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Orman Koruyucusu' },
+
+    { id: 'w8_1',  world: 8,  name: 'Altın Dişli Çeşmesi',     kind: 'fountain', starsReq: 380,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w8_2',  world: 8,  name: 'Buharlı Saat Kulesi',     kind: 'tower',    starsReq: 450,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w8_3',  world: 8,  name: 'Pirinç Kraliyet Tahtı',   kind: 'throne',   starsReq: 520,  hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Saatçi Efendisi' },
+
+    { id: 'w9_1',  world: 9,  name: 'Turkuaz Mağara Köprüsü',  kind: 'arch',     starsReq: 620,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w9_2',  world: 9,  name: 'Ametist Işık Kulesi',     kind: 'tower',    starsReq: 740,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w9_3',  world: 9,  name: 'Kristal Göl Sarayı',      kind: 'citadel',  starsReq: 860,  hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Kristal Hükümdar' },
+
+    { id: 'w10_1', world: 10, name: 'Yıldız Halkası Kapısı',   kind: 'arch',     starsReq: 1000, hammer: 2, shuffle: 1, rewardText: '+2 Çekiç, +1 Karıştırıcı' },
+    { id: 'w10_2', world: 10, name: 'Astral Gözlem Burcu',     kind: 'tower',    starsReq: 1180, hammer: 1, shuffle: 2, rewardText: '+1 Çekiç, +2 Karıştırıcı' },
+    { id: 'w10_3', world: 10, name: 'Sonsuz Kozmos Tahtı',     kind: 'throne',   starsReq: 1380, hammer: 3, shuffle: 3, rewardText: '+3 Çekiç, +3 Karıştırıcı · Kozmos İmparatoru' }
   ];
 
   let activeAtlasTab = 'map';
@@ -3034,9 +3373,9 @@
 
   function updatePalaceBadges() {
     const ready = getReadyMonumentCount();
-    [menuPalacePipEl, palaceTabPipEl].forEach((el) => {
+    [menuPalacePipEl, palaceTabPipEl, hudBookPipEl].forEach((el) => {
       if (!el) return;
-      el.textContent = `${ready}`;
+      el.textContent = el === palaceTabPipEl ? '!' : `${ready}`;
       el.classList.toggle('hidden', ready <= 0);
     });
   }
@@ -3073,10 +3412,11 @@
 
   function renderPalaceTab() {
     const totalStars = getTotalStars();
-    mapStarsTotalEl.textContent = `${totalStars} / ${LEVELS.length * 3}`;
+    mapStarsTotalEl.textContent = `${totalStars}`;
+    if (bookPowerSubEl) bookPowerSubEl.textContent = getRoyalRankTitle().toUpperCase();
     const builtCount = PALACE_MONUMENTS.filter((m) => progress.builtMonuments[m.id]).length;
     palaceRankTitleEl.textContent = getRoyalRankTitle();
-    palaceCountPillEl.textContent = `${builtCount} / ${PALACE_MONUMENTS.length} Yapı`;
+    palaceCountPillEl.textContent = `${builtCount} / ${PALACE_MONUMENTS.length}`;
 
     palaceContentEl.innerHTML = '';
     WORLDS.forEach((w) => {
@@ -3147,78 +3487,263 @@
   function setAtlasTab(tab) {
     activeAtlasTab = tab === 'palace' ? 'palace' : 'map';
     const isPalace = activeAtlasTab === 'palace';
-    atlasTabMapBtn.classList.toggle('active', !isPalace);
-    atlasTabMapBtn.setAttribute('aria-selected', isPalace ? 'false' : 'true');
-    atlasTabPalaceBtn.classList.toggle('active', isPalace);
-    atlasTabPalaceBtn.setAttribute('aria-selected', isPalace ? 'true' : 'false');
+    if (atlasTabPalaceBtn) {
+      atlasTabPalaceBtn.classList.toggle('active', isPalace);
+      atlasTabPalaceBtn.setAttribute('aria-selected', isPalace ? 'true' : 'false');
+    }
+    if (dockPalaceBtn) dockPalaceBtn.classList.toggle('dock-active', isPalace);
     atlasMapPaneEl.classList.toggle('hidden', isPalace);
     atlasPalacePaneEl.classList.toggle('hidden', !isPalace);
+    if (bookPrevBtn) bookPrevBtn.classList.toggle('hidden', isPalace);
+    if (bookNextBtn) bookNextBtn.classList.toggle('hidden', isPalace);
+    if (bookWorldPickerEl) bookWorldPickerEl.classList.add('hidden');
+    if (dockWorldsBtn) dockWorldsBtn.classList.remove('dock-active');
     if (isPalace) renderPalaceTab();
+    else renderBookPage(bookCurrentPage);
   }
 
-  // ---- 60-Level Royal Parchment Atlas Modal ----
-  function openMapModal(initialTab = 'map') {
-    const totalStars = getTotalStars();
-    mapStarsTotalEl.textContent = `${totalStars} / ${LEVELS.length * 3}`;
-    updatePalaceBadges();
-    exploreToggleBtn.innerHTML = `${ICONS.lock(progress.exploreAll, 15)}<span>${progress.exploreAll ? 'Keşif Modu: Açık' : 'Keşif Modu: Kapalı'}</span>`;
-    exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);
+  // ---- 60-Level Illuminated Royal Spellbook / Krallık Kitabı (10 Pages x 6 Nodes) ----
+  const BOOK_PER_PAGE = 6;
+  const BOOK_TOTAL_PAGES = Math.ceil(LEVELS.length / BOOK_PER_PAGE);
+  let bookCurrentPage = 0;
 
-    // Update Daily Seeded Challenge Hero Card status
-    const today = getDailyDateInfo();
-    const rec = progress.dailyBest[today.dateKey];
-    if (rec) {
-      atlasDailySubEl.textContent = `${today.displayDate} · En iyi: ${rec.moves} hamle (${rec.stars}/3 Yıldız)`;
-      atlasDailyTagEl.textContent = 'TEKRAR';
-    } else {
-      atlasDailySubEl.textContent = `${today.displayDate} · Herkese aynı harita, arkadaşınla kapış!`;
-      atlasDailyTagEl.textContent = 'OYNA';
-    }
+  // Winding S-Curve Coordinates matching the Spellbook Reference (viewBox 360 x 440)
+  const BOOK_NODE_SLOTS = [
+    { x: 84,  y: 118 }, // Node 1: Upper-Left
+    { x: 274, y: 100 }, // Node 2: Upper-Right
+    { x: 178, y: 194 }, // Node 3: Center
+    { x: 84,  y: 298 }, // Node 4: Lower-Left
+    { x: 178, y: 362 }, // Node 5: Bottom-Center
+    { x: 274, y: 266 }  // Node 6: Mid-Lower-Right
+  ];
 
-    mapContentEl.innerHTML = '';
+  const ROMAN_WORLDS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+  function pickBookSketch(lv) {
+    if (lv.rescue) return 'rescue';
+    if (lv.portals) return 'geode';
+    if (lv.objectives && lv.objectives.some((o) => o.type === 'relic')) return 'crown';
+    if (lv.objectives && lv.objectives.some((o) => o.type === 'vine')) return 'leaf';
+    if (lv.objectives && lv.objectives.some((o) => o.type === 'countdown')) return 'gear';
+    if (lv.objectives && lv.objectives.some((o) => o.type === 'chest')) return 'chest';
+    if (lv.objectives && lv.objectives.some((o) => o.type === 'booster')) return 'bomb';
+    const sets = {
+      1:  ['crown', 'pyramid', 'bomb', 'scepter', 'chest', 'crown'],
+      2:  ['glacier', 'crystal', 'bomb', 'scepter', 'glacier', 'crystal'],
+      3:  ['dragon', 'bomb', 'crystal', 'scepter', 'dragon', 'chest'],
+      4:  ['shell', 'crystal', 'bomb', 'scepter', 'shell', 'chest'],
+      5:  ['tower', 'scepter', 'crown', 'bomb', 'tower', 'crystal'],
+      6:  ['moon', 'crystal', 'bomb', 'chest', 'moon', 'crown'],
+      7:  ['leaf', 'crystal', 'bomb', 'scepter', 'leaf', 'chest'],
+      8:  ['gear', 'bomb', 'scepter', 'chest', 'gear', 'crown'],
+      9:  ['geode', 'crystal', 'bomb', 'scepter', 'geode', 'chest'],
+      10: ['cosmos', 'crown', 'scepter', 'bomb', 'cosmos', 'crystal']
+    };
+    const arr = sets[lv.world] || sets[1];
+    return arr[(lv.id - 1) % arr.length];
+  }
+
+  function buildBookStarArcSvg(stars, unlocked) {
+    // Arched celestial wreath matching the spellbook reference:
+    // 3 hero stars (indices 1, 3, 5) reflect real 0..3 level stars; 4 accent mini-stars shimmer on unlocked levels!
+    const pts = [
+      { x: 14, y: 40, s: 0.62, hero: 0 },
+      { x: 21, y: 21, s: 0.96, hero: 1 },
+      { x: 35, y: 12, s: 0.66, hero: 0 },
+      { x: 50, y: 9,  s: 1.06, hero: 2 },
+      { x: 65, y: 12, s: 0.66, hero: 0 },
+      { x: 79, y: 21, s: 0.96, hero: 3 },
+      { x: 86, y: 40, s: 0.62, hero: 0 }
+    ];
+    const starPath = 'M0,-8 L2.2,-2.6 L8,-2.2 L3.5,1.6 L5,7.4 L0,4.2 L-5,7.4 L-3.5,1.6 L-8,-2.2 L-2.2,-2.6 Z';
+    const parts = pts.map((pt) => {
+      const lit = pt.hero > 0 ? (stars >= pt.hero) : (unlocked && stars >= 3);
+      const softGlow = !lit && unlocked && pt.hero === 0 && stars >= 1;
+      const fill = lit ? '#FFFBE0' : (softGlow ? 'rgba(255,248,214,0.68)' : 'none');
+      const stroke = lit ? '#E2A642' : (unlocked ? '#BC8652' : '#CE9A6B');
+      const sw = pt.hero > 0 ? 1.25 : 1.05;
+      return `<g transform="translate(${pt.x} ${pt.y}) scale(${pt.s})"><path d="${starPath}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/></g>`;
+    });
+    return `<svg class="book-node-stars" viewBox="0 0 100 60" fill="none" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  function renderWorldPicker() {
+    if (!bookWorldPickerEl) return;
+    const pageStartLevel = bookCurrentPage * BOOK_PER_PAGE + 1;
+    const activeWorldId = LEVELS[Math.min(LEVELS.length - 1, pageStartLevel - 1)].world;
+    bookWorldPickerEl.innerHTML = '';
+    const WORLD_RANGES = {
+      1: [1, 10],   2: [11, 20],  3: [21, 30],  4: [31, 40],  5: [41, 50],
+      6: [51, 60],  7: [61, 110], 8: [111, 160],9: [161, 210],10: [211, 260]
+    };
     WORLDS.forEach((w) => {
-      const sec = document.createElement('div');
-      sec.className = 'world-card';
-
-      const hdr = document.createElement('div');
-      hdr.className = 'world-banner';
-      hdr.style.backgroundImage = `linear-gradient(90deg, rgba(24,12,5,0.82) 0%, rgba(24,12,5,0.34) 100%), url("${w.bg}")`;
-      hdr.innerHTML = `
-        <div class="world-banner-title txt-outline">${w.id}. ${w.name}</div>
-        <div class="world-banner-range">${(w.id - 1) * 10 + 1}–${w.id * 10}</div>
+      const [firstLv, lastLv] = WORLD_RANGES[w.id] || [1, 10];
+      const targetPage = Math.floor((firstLv - 1) / BOOK_PER_PAGE);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `world-jump-btn ${w.id === activeWorldId && pageStartLevel <= 260 ? 'active-world' : ''}`;
+      btn.style.backgroundImage = `linear-gradient(90deg, rgba(32,12,6,0.86) 0%, rgba(32,12,6,0.36) 100%), url("${w.bg}")`;
+      btn.innerHTML = `
+        <span class="world-jump-name txt-outline">${w.id}. ${w.shortName}</span>
+        <span class="world-jump-range">Bölüm ${firstLv}–${lastLv}</span>
       `;
-      sec.appendChild(hdr);
+      btn.addEventListener('click', () => {
+        bookWorldPickerEl.classList.add('hidden');
+        if (dockWorldsBtn) dockWorldsBtn.classList.remove('dock-active');
+        if (activeAtlasTab !== 'map') setAtlasTab('map');
+        renderBookPage(targetPage);
+      });
+      bookWorldPickerEl.appendChild(btn);
+    });
+    // Quick Master Campaign & 500th Finale shortcuts!
+    [
+      { label: 'Usta Seferi', range: 'Bölüm 261–450', lv: 261, bg: 'assets/world9_crystal.jpg' },
+      { label: '500. Büyük Final', range: 'Bölüm 451–500', lv: 495, bg: 'assets/world10_cosmos.jpg' }
+    ].forEach((m) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `world-jump-btn ${pageStartLevel >= m.lv ? 'active-world' : ''}`;
+      btn.style.backgroundImage = `linear-gradient(90deg, rgba(42,10,36,0.88) 0%, rgba(42,10,36,0.42) 100%), url("${m.bg}")`;
+      btn.innerHTML = `
+        <span class="world-jump-name txt-outline">${m.label}</span>
+        <span class="world-jump-range">${m.range}</span>
+      `;
+      btn.addEventListener('click', () => {
+        bookWorldPickerEl.classList.add('hidden');
+        if (dockWorldsBtn) dockWorldsBtn.classList.remove('dock-active');
+        if (activeAtlasTab !== 'map') setAtlasTab('map');
+        renderBookPage(Math.floor((m.lv - 1) / BOOK_PER_PAGE));
+      });
+      bookWorldPickerEl.appendChild(btn);
+    });
+  }
 
-      const gridEl = document.createElement('div');
-      gridEl.className = 'level-grid';
-      const wLevels = LEVELS.filter((lv) => lv.world === w.id);
-      wLevels.forEach((lv) => {
-        const unlocked = progress.exploreAll || lv.id <= progress.maxUnlocked;
-        const stars = progress.stars[lv.id] || 0;
-        const isCurrent = !isDailyMode && lv.id === levelDef.id;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `level-node ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''} ${lv.rescue ? 'rescue-node' : ''}`;
-        btn.disabled = !unlocked;
-        btn.title = `${lv.id}. ${lv.name}`;
-        const crownHtml = lv.rescue ? ICONS.crown(14) : '';
-        const starsHtml = unlocked
-          ? [1, 2, 3].map((n) => ICONS.star(n <= stars, 12)).join('')
-          : ICONS.lock(false, 13);
-        btn.innerHTML = `
-          <span class="lv-top ${unlocked ? 'txt-outline' : ''}">${crownHtml}<span>${lv.id}</span></span>
-          <span class="lv-stars">${starsHtml}</span>
-        `;
+  function toggleWorldPicker() {
+    if (!bookWorldPickerEl) return;
+    const willShow = bookWorldPickerEl.classList.contains('hidden');
+    if (willShow) renderWorldPicker();
+    bookWorldPickerEl.classList.toggle('hidden', !willShow);
+    if (dockWorldsBtn) dockWorldsBtn.classList.toggle('dock-active', willShow);
+  }
+
+  function renderBookPage(pageIdx) {
+    bookCurrentPage = Math.max(0, Math.min(BOOK_TOTAL_PAGES - 1, pageIdx));
+    const startIdx = bookCurrentPage * BOOK_PER_PAGE;
+    const pageLevels = LEVELS.slice(startIdx, startIdx + BOOK_PER_PAGE);
+    if (!pageLevels.length) return;
+
+    // Chapter header reflects the world(s) on this parchment spread
+    const firstWorld = getWorld(pageLevels[0].world);
+    const lastWorld = getWorld(pageLevels[pageLevels.length - 1].world);
+    if (bookChapterLabelEl) {
+      bookChapterLabelEl.textContent = firstWorld.id === lastWorld.id
+        ? `BÖLÜM ${ROMAN_WORLDS[firstWorld.id]} · ${firstWorld.shortName.toUpperCase()}`
+        : `${firstWorld.shortName.toUpperCase()} — ${lastWorld.shortName.toUpperCase()}`;
+    }
+    if (bookPagePillEl) {
+      bookPagePillEl.textContent = `${bookCurrentPage + 1}/${BOOK_TOTAL_PAGES}`;
+    }
+    if (bookPrevBtn) bookPrevBtn.disabled = bookCurrentPage <= 0;
+    if (bookNextBtn) bookNextBtn.disabled = bookCurrentPage >= BOOK_TOTAL_PAGES - 1;
+
+    // Re-trigger gentle page fade animation
+    mapContentEl.style.animation = 'none';
+    void mapContentEl.offsetWidth;
+    mapContentEl.style.animation = '';
+    mapContentEl.innerHTML = '';
+
+    // Winding Hand-Inked Parchment S-Curve Road SVG connecting the 6 Pearl Nodes
+    const roadPath = 'M 84 118 C 142 74, 226 56, 274 100 C 314 134, 250 184, 178 194 C 94 206, 30 248, 84 298 C 118 332, 146 364, 178 362 C 244 358, 314 316, 274 266 C 252 240, 218 242, 206 258';
+    const roadSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    roadSvg.setAttribute('class', 'book-road-svg');
+    roadSvg.setAttribute('viewBox', '0 0 360 440');
+    roadSvg.setAttribute('preserveAspectRatio', 'none');
+    roadSvg.setAttribute('aria-hidden', 'true');
+    roadSvg.innerHTML = `
+      <path d="${roadPath}" fill="none" stroke="rgba(164, 96, 44, 0.16)" stroke-width="18" stroke-linecap="round"/>
+      <path d="${roadPath}" fill="none" stroke="#DB9F6E" stroke-width="13" stroke-linecap="round"/>
+    `;
+    mapContentEl.appendChild(roadSvg);
+
+    // Populate the 6 Winding Level Nodes on this page
+    pageLevels.forEach((lv, i) => {
+      const slot = BOOK_NODE_SLOTS[i] || BOOK_NODE_SLOTS[0];
+      const unlocked = progress.exploreAll || lv.id <= progress.maxUnlocked;
+      const stars = progress.stars[lv.id] || 0;
+      const isCurrent = (!isDailyMode && lv.id === levelDef.id) || (lv.id === progress.maxUnlocked && stars === 0);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `book-node ${unlocked ? 'unlocked' : 'locked'} ${isCurrent && unlocked ? 'current' : ''} ${lv.rescue ? 'rescue-node' : ''}`;
+      btn.style.left = `${(slot.x / 360 * 100).toFixed(2)}%`;
+      btn.style.top = `${(slot.y / 440 * 100).toFixed(2)}%`;
+      btn.disabled = !unlocked;
+      btn.title = `${lv.id}. ${lv.name}`;
+
+      const sketchKey = pickBookSketch(lv);
+      const shortTitle = lv.name.replace(/^Kralı Kurtar:\s*/i, '');
+      const diffHtml = lv.difficulty === 'boss'
+        ? '<span class="book-diff-tag diff-boss">BOSS</span>'
+        : lv.difficulty === 'super'
+          ? '<span class="book-diff-tag diff-super">SÜPER</span>'
+          : lv.difficulty === 'hard'
+            ? '<span class="book-diff-tag diff-hard">ZOR</span>'
+            : '';
+
+      btn.innerHTML = `
+        <span class="book-node-art">
+          ${buildBookStarArcSvg(stars, unlocked)}
+          <span class="book-node-sketch">${ICONS.bookSketch(sketchKey, unlocked, 54)}</span>
+        </span>
+        <span class="book-node-orb">${lv.id}${diffHtml}</span>
+        <span class="book-node-title">${shortTitle}</span>
+      `;
+
+      if (unlocked) {
         btn.addEventListener('click', () => {
           mapModalEl.classList.add('hidden');
           loadLevel(lv.id);
         });
-        gridEl.appendChild(btn);
-      });
-      sec.appendChild(gridEl);
-      mapContentEl.appendChild(sec);
+      }
+      mapContentEl.appendChild(btn);
     });
+  }
 
+  function syncBookHeaderStats() {
+    const totalStars = getTotalStars();
+    mapStarsTotalEl.textContent = `${totalStars}`;
+    if (bookPowerSubEl) {
+      bookPowerSubEl.textContent = totalStars > 0 ? getRoyalRankTitle().toUpperCase() : 'KRALİYET GÜCÜ';
+    }
+    if (bookExploreIconEl) {
+      bookExploreIconEl.innerHTML = ICONS.bookDiamond(progress.exploreAll, 23);
+    }
+    if (exploreToggleBtn) {
+      exploreToggleBtn.classList.toggle('active', progress.exploreAll);
+      exploreToggleBtn.title = progress.exploreAll
+        ? 'Keşif Modu: AÇIK (500 bölüm serbest)'
+        : 'Keşif Modu: KAPALI (tüm 500 bölümü açmak için tıkla)';
+    }
+    if (bookExplorePipEl) {
+      bookExplorePipEl.classList.toggle('hidden', progress.exploreAll);
+    }
+    const tools = getActiveTools();
+    if (bookToolsCountEl) {
+      bookToolsCountEl.textContent = `${(tools.hammer || 0) + (tools.shuffle || 0)}`;
+    }
+    if (atlasDailyTagEl) {
+      const today = getDailyDateInfo();
+      const rec = progress.dailyBest[today.dateKey];
+      atlasDailyTagEl.textContent = rec ? 'TEKRAR YARIŞ' : 'GÜNLÜK YARIŞ';
+    }
+    updateSoundButton();
+    updatePalaceBadges();
+  }
+
+  function openMapModal(initialTab = 'map') {
+    syncBookHeaderStats();
+    // Auto-open on the page containing the current level!
+    bookCurrentPage = Math.floor((Math.max(1, levelDef.id) - 1) / BOOK_PER_PAGE);
     setAtlasTab(initialTab);
     mapModalEl.classList.remove('hidden');
   }
@@ -3229,10 +3754,11 @@
   }
 
   function hasLiveAnimatedTile() {
+    if (levelDef && levelDef.portals && levelDef.portals.length) return true;
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const t = grid[r][c];
-        if (t && (isBooster(t) || (t.kind === 'chest' && t.hp === 1))) return true;
+        if (t && (isBooster(t) || (t.kind === 'chest' && t.hp === 1) || t.kind === 'vine' || t.kind === 'relic' || t.chameleon || t.countdown > 0)) return true;
       }
     }
     return false;
@@ -3290,17 +3816,35 @@
   }
 
   function renderNow(now = performance.now()) {
+    const drawQueue = buildDrawQueue();
     renderer.render({
       world: worldDef,
       tiltX, tiltZ, shakeX, shakeY,
       timeSec: now * 0.001,
       cellXZ,
-      drawQueue: buildDrawQueue(),
+      drawQueue,
       shardAnims,
       ringAnims,
       beamAnims
     });
-    vfx.updateAndRender(now);
+
+    const portals = (levelDef && levelDef.portals)
+      ? levelDef.portals.map(([r, c]) => {
+          const p = cellXZ(r, c);
+          return { x: p.x, z: p.z, occupied: Boolean(grid[r] && grid[r][c]) };
+        })
+      : [];
+    const hasRelic = drawQueue.some((it) => it.kind === 'relic') ||
+      (levelDef && levelDef.objectives && levelDef.objectives.some((o, i) => o.type === 'relic' && (objProgress[i] || 0) < o.count));
+    const relicExits = hasRelic ? [0, 1, 2, 3].map((c) => cellXZ(SIZE - 1, c)) : [];
+    const relicBadges = [];
+    const countdowns = [];
+    for (let i = 0; i < drawQueue.length; i++) {
+      const it = drawQueue[i];
+      if (it.kind === 'relic') relicBadges.push({ x: it.x, y: it.y, z: it.z });
+      if (it.countdown > 0) countdowns.push({ x: it.x, y: it.y, z: it.z, num: it.countdown });
+    }
+    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns });
   }
 
   function ensureLoop() {
@@ -3362,7 +3906,9 @@
 
       a.pose = {
         x, y, z, rx, ry: 0, rz, sx: 1, sy: 1, sz: 1,
-        kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || 0, flash: 0
+        kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || 0,
+        chained: Boolean(a.tile.chained), chameleon: Boolean(a.tile.chameleon), countdown: a.tile.countdown || 0,
+        flash: 0
       };
       if (u >= 1) rollAnims.splice(i, 1);
     }
@@ -3432,6 +3978,7 @@
         rx: 0, ry: 0, rz: 0,
         sx: baseSx * pop, sy: baseSy * pop, sz: baseSx * pop,
         kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || a.tile.hp || 0,
+        chained: Boolean(a.tile.chained), chameleon: Boolean(a.tile.chameleon), countdown: a.tile.countdown || 0,
         flash: Math.max(0, (1 - u * 2) * 0.35)
       };
       if (u >= 1) hopAnims.splice(i, 1);
@@ -3538,7 +4085,26 @@
       return;
     }
     if (!mapModalEl.classList.contains('hidden')) {
-      if (e.key === 'Escape') mapModalEl.classList.add('hidden');
+      if (e.key === 'Escape') {
+        if (bookWorldPickerEl && !bookWorldPickerEl.classList.contains('hidden')) {
+          bookWorldPickerEl.classList.add('hidden');
+          if (dockWorldsBtn) dockWorldsBtn.classList.remove('dock-active');
+        } else {
+          mapModalEl.classList.add('hidden');
+        }
+      } else if (activeAtlasTab === 'map' && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        renderBookPage(bookCurrentPage - 1);
+      } else if (activeAtlasTab === 'map' && e.key === 'ArrowRight') {
+        e.preventDefault();
+        renderBookPage(bookCurrentPage + 1);
+      }
+      return;
+    }
+    if (e.key === 'h' || e.key === 'H') {
+      e.preventDefault();
+      closeRoyalMenu();
+      openMapModal('map');
       return;
     }
     if (e.key === 'Escape' && hammerMode) {
@@ -3609,11 +4175,36 @@
   stageWrap.addEventListener('pointerup', (e) => endSwipe(e, false));
   stageWrap.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
-  // Toolbar & Modal Listeners
+  // Toolbar & Illuminated Royal Spellbook Listeners
   mapBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal('map'); });
+  if (hudBookBtn) hudBookBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal('map'); });
   menuPalaceBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal('palace'); });
   atlasTabMapBtn.addEventListener('click', () => setAtlasTab('map'));
-  atlasTabPalaceBtn.addEventListener('click', () => setAtlasTab('palace'));
+  atlasTabPalaceBtn.addEventListener('click', () => setAtlasTab(activeAtlasTab === 'palace' ? 'map' : 'palace'));
+  if (dockPalaceBtn) dockPalaceBtn.addEventListener('click', () => setAtlasTab(activeAtlasTab === 'palace' ? 'map' : 'palace'));
+  if (bookPowerBannerBtn) bookPowerBannerBtn.addEventListener('click', () => toggleWorldPicker());
+  if (dockWorldsBtn) dockWorldsBtn.addEventListener('click', () => toggleWorldPicker());
+  if (bookPrevBtn) bookPrevBtn.addEventListener('click', () => renderBookPage(bookCurrentPage - 1));
+  if (bookNextBtn) bookNextBtn.addEventListener('click', () => renderBookPage(bookCurrentPage + 1));
+  if (dockDuelBtn) {
+    dockDuelBtn.addEventListener('click', () => {
+      shareDuelLink(progress.stars[levelDef.id] || 3);
+      const pill = dockDuelBtn.querySelector('.dock-pill');
+      if (pill) {
+        const orig = pill.textContent;
+        pill.textContent = 'LİNK HAZIR!';
+        setTimeout(() => { pill.textContent = orig; }, 1600);
+      }
+    });
+  }
+  if (bookSoundBtn) {
+    bookSoundBtn.addEventListener('click', () => {
+      progress.sound = !progress.sound;
+      updateSoundButton();
+      if (progress.sound) playClearChord(3, 1);
+      saveProgress();
+    });
+  }
   mapCloseBtn.addEventListener('click', () => mapModalEl.classList.add('hidden'));
   mapModalEl.addEventListener('click', (e) => {
     if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
@@ -3621,8 +4212,27 @@
   exploreToggleBtn.addEventListener('click', () => {
     progress.exploreAll = !progress.exploreAll;
     saveProgress();
-    openMapModal(activeAtlasTab);
+    syncBookHeaderStats();
+    if (activeAtlasTab === 'map') renderBookPage(bookCurrentPage);
+    showToast(progress.exploreAll ? 'KEŞİF MODU: 500 BÖLÜM AÇIK!' : 'KEŞİF MODU KAPALI');
   });
+
+  // Swipe Left/Right to flip Royal Spellbook pages on touch/desktop!
+  let bookSwipeX = null;
+  mapContentEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    bookSwipeX = e.clientX;
+  });
+  mapContentEl.addEventListener('pointerup', (e) => {
+    if (bookSwipeX === null) return;
+    const dx = e.clientX - bookSwipeX;
+    bookSwipeX = null;
+    if (Math.abs(dx) > 42) {
+      if (dx < 0) renderBookPage(bookCurrentPage + 1);
+      else renderBookPage(bookCurrentPage - 1);
+    }
+  });
+  mapContentEl.addEventListener('pointercancel', () => { bookSwipeX = null; });
 
   soundBtn.addEventListener('click', () => {
     progress.sound = !progress.sound;
@@ -3685,6 +4295,7 @@
 
   // ---- Boot Static Handcrafted UI Icons ----
   menuToggleIconEl.innerHTML = ICONS.menu(17);
+  if (hudBookIconEl) hudBookIconEl.innerHTML = ICONS.book(20);
   menuCloseBtn.innerHTML = ICONS.close(15);
   menuDailyIconEl.innerHTML = ICONS.daily(18);
   menuPalaceIconEl.innerHTML = ICONS.castle(18);
@@ -3696,13 +4307,16 @@
   hammerIconEl.innerHTML = ICONS.hammer(18);
   shuffleIconEl.innerHTML = ICONS.shuffle(18);
   comboFlameIconEl.innerHTML = ICONS.flame(15);
-  atlasCrownIconEl.innerHTML = ICONS.crown(24);
-  atlasStarIconEl.innerHTML = ICONS.star(true, 17);
-  atlasDailyIconEl.innerHTML = ICONS.daily(32);
-  atlasTabMapIconEl.innerHTML = ICONS.crown(16);
-  atlasTabPalaceIconEl.innerHTML = ICONS.castle(16);
-  palaceRankCrownEl.innerHTML = ICONS.trophy(30);
-  mapCloseBtn.innerHTML = ICONS.close(16);
+  atlasStarIconEl.innerHTML = ICONS.bookBolt(20);
+  atlasDailyIconEl.innerHTML = ICONS.dockProp('daily', 56);
+  if (dockPalaceIconEl) dockPalaceIconEl.innerHTML = ICONS.dockProp('palace', 56);
+  if (dockDuelIconEl) dockDuelIconEl.innerHTML = ICONS.dockProp('duel', 56);
+  if (dockWorldsIconEl) dockWorldsIconEl.innerHTML = ICONS.dockProp('worlds', 56);
+  atlasTabPalaceIconEl.innerHTML = ICONS.bookCheck(22);
+  if (bookExploreIconEl) bookExploreIconEl.innerHTML = ICONS.bookDiamond(false, 23);
+  if (bookSoundBtn) bookSoundBtn.innerHTML = ICONS.bookGear(true, 23);
+  palaceRankCrownEl.innerHTML = ICONS.trophy(28);
+  mapCloseBtn.innerHTML = ICONS.bookBack(24);
 
   // ---- Boot ----
   loadProgress();

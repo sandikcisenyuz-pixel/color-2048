@@ -367,6 +367,57 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(p.x, p.y, 26, ['#FFFFFF', '#7DD3FC', '#38BDF8', '#FEF08A'], 80, 290, 'star');
   }
 
+  // ---- 8) 500-LEVEL MECHANIC VFX (PORTAL WARP, CHAIN BREAK, VINE BURST, RELIC ESCAPE) ----
+  function spawnPortalWarp(x1, z1, x2, z2) {
+    const now = performance.now();
+    const p1 = projectWorldPoint(x1, 0.25, z1);
+    const p2 = projectWorldPoint(x2, 0.25, z2);
+    if (p1) {
+      rings.push({ x: p1.x, y: p1.y, r0: 8, r1: 56, color: 'rgba(56, 189, 248, 0.95)', core: '#FFFFFF', start: now, duration: 360, star: true });
+      emitSparks(p1.x, p1.y, 12, ['#FFFFFF', '#67E8F9', '#38BDF8', '#C084FC'], 60, 210, 'star');
+    }
+    if (p2) {
+      rings.push({ x: p2.x, y: p2.y, r0: 10, r1: 64, color: 'rgba(232, 121, 249, 0.95)', core: '#FFFDF5', start: now + 45, duration: 380, star: true });
+      emitSparks(p2.x, p2.y, 14, ['#FFFFFF', '#F0ABFC', '#E879F9', '#67E8F9'], 70, 240, 'star');
+    }
+    if (p1 && p2) {
+      comets.push({
+        x0: p1.x, y0: p1.y,
+        cx: (p1.x + p2.x) * 0.5, cy: Math.min(p1.y, p2.y) - 48,
+        x1: p2.x, y1: p2.y,
+        colorOuter: 'rgba(192, 132, 252, 0.88)',
+        colorCore: '#E0F2FE',
+        trail: [],
+        start: now,
+        duration: 210
+      });
+    }
+  }
+
+  function spawnChainBreak(worldX, worldZ) {
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.55, worldZ);
+    if (!p) return;
+    rings.push({ x: p.x, y: p.y, r0: 6, r1: 50, color: 'rgba(203, 213, 225, 0.92)', core: '#FEF08A', start: now, duration: 290, star: true });
+    emitSparks(p.x, p.y, 14, ['#FFFFFF', '#E2E8F0', '#94A3B8', '#FACC15'], 90, 260, 'streak');
+  }
+
+  function spawnVineBurst(worldX, worldZ) {
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.48, worldZ);
+    if (!p) return;
+    rings.push({ x: p.x, y: p.y, r0: 6, r1: 48, color: 'rgba(74, 222, 128, 0.92)', core: '#FEF08A', start: now, duration: 300, star: false });
+    emitSparks(p.x, p.y, 14, ['#BEF264', '#4ADE80', '#22C55E', '#FEF08A'], 70, 220, 'star');
+  }
+
+  function spawnRelicEscape(worldX, worldZ) {
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.45, worldZ);
+    if (!p) return;
+    rings.push({ x: p.x, y: p.y, r0: 10, r1: 78, color: 'rgba(250, 204, 21, 0.96)', core: '#FFFFFF', start: now, duration: 420, star: true });
+    emitSparks(p.x, p.y, 26, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 90, 320, 'star');
+  }
+
   function clear() {
     bolts = []; comets = []; pillars = []; rings = []; sparks = [];
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
@@ -391,11 +442,17 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     ctx.restore();
   }
 
-  function updateAndRender(now) {
+  function updateAndRender(now, overlays) {
     const { cw, ch, dpr } = resize();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    if (!hasActive()) { lastTs = now; return; }
+    const hasBoardOverlays = overlays && (
+      (overlays.portals && overlays.portals.length) ||
+      (overlays.relicExits && overlays.relicExits.length) ||
+      (overlays.relicBadges && overlays.relicBadges.length) ||
+      (overlays.countdowns && overlays.countdowns.length)
+    );
+    if (!hasActive() && !hasBoardOverlays) { lastTs = now; return; }
 
     const dt = Math.min(0.05, Math.max(0.001, (now - (lastTs || now)) / 1000));
     lastTs = now;
@@ -579,6 +636,127 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     }
 
     ctx.restore();
+
+    // 6) LIVE 3D-PROJECTED BOARD MECHANIC OVERLAYS (PORTALS, RELIC EXIT ARROWS, COUNTDOWN CLOCKS!)
+    if (overlays) {
+      if (overlays.portals && overlays.portals.length) {
+        overlays.portals.forEach((pt, idx) => {
+          const p = projectWorldPoint(pt.x, 0.04, pt.z);
+          if (!p) return;
+          const isA = idx === 0;
+          const colOuter = isA ? '#38BDF8' : '#E879F9';
+          const colInner = isA ? '#BAE6FD' : '#F5D0FE';
+          const rx = Math.max(15, cw * 0.078) * (pt.occupied ? 1.12 : 1.0);
+          const ry = rx * 0.72;
+          const pulse = 0.88 + 0.12 * Math.sin(now * 0.005 + idx * 1.8);
+
+          ctx.save();
+          ctx.globalAlpha = pt.occupied ? 0.34 : 0.96;
+          const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rx * 1.2);
+          grad.addColorStop(0, isA ? 'rgba(186,230,253,0.72)' : 'rgba(245,208,254,0.72)');
+          grad.addColorStop(0.55, isA ? 'rgba(14,165,233,0.44)' : 'rgba(192,38,211,0.44)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, rx * 1.2 * pulse, ry * 1.2 * pulse, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = colOuter;
+          ctx.lineWidth = pt.occupied ? 2.4 : 3;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, rx * pulse, ry * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (!pt.occupied) {
+            ctx.strokeStyle = colInner;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 6]);
+            ctx.lineDashOffset = -(now * 0.032) * (isA ? 1 : -1);
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, rx * 0.66, ry * 0.66, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      if (overlays.relicBadges && overlays.relicBadges.length) {
+        overlays.relicBadges.forEach((rb) => {
+          const p = projectWorldPoint(rb.x, rb.y + 0.50, rb.z);
+          if (!p) return;
+          const sc = Math.max(0.75, cw / 420);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = '#FFF5B3';
+          ctx.strokeStyle = '#5C2404';
+          ctx.lineWidth = 2.4;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-11, 7);
+          ctx.lineTo(-13, -6);
+          ctx.lineTo(-5, 0);
+          ctx.lineTo(0, -10);
+          ctx.lineTo(5, 0);
+          ctx.lineTo(13, -6);
+          ctx.lineTo(11, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#E11D38';
+          ctx.beginPath();
+          ctx.moveTo(0, -3); ctx.lineTo(3.4, 1.5); ctx.lineTo(0, 5.2); ctx.lineTo(-3.4, 1.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      if (overlays.relicExits && overlays.relicExits.length) {
+        const bob = Math.sin(now * 0.0065) * 4;
+        overlays.relicExits.forEach((ex) => {
+          const p = projectWorldPoint(ex.x, 0.04, ex.z + 0.56);
+          if (!p) return;
+          ctx.save();
+          ctx.translate(p.x, p.y + bob);
+          ctx.strokeStyle = '#542105';
+          ctx.lineWidth = 5.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(0, 5); ctx.lineTo(9, -4); ctx.stroke();
+          ctx.strokeStyle = '#FFE45E';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(0, 5); ctx.lineTo(9, -4); ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      if (overlays.countdowns && overlays.countdowns.length) {
+        overlays.countdowns.forEach((cd) => {
+          const p = projectWorldPoint(cd.x, cd.y + 0.52, cd.z);
+          if (!p) return;
+          const urgent = cd.num <= 2;
+          const sc = urgent ? (1.0 + 0.12 * Math.sin(now * 0.014)) : 1.0;
+          const r = Math.max(12, cw * 0.038) * sc;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = urgent ? '#DC2626' : '#26120A';
+          ctx.strokeStyle = urgent ? '#FEF08A' : '#F5B82E';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `700 ${Math.round(r * 1.25)}px Fredoka, Nunito, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(cd.num), 0, 1);
+          ctx.restore();
+        });
+      }
+    }
   }
 
   return {
@@ -591,6 +769,10 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnFireworkArc,
     spawnHammerStrike,
     spawnShuffleSwirl,
+    spawnPortalWarp,
+    spawnChainBreak,
+    spawnVineBurst,
+    spawnRelicEscape,
     updateAndRender,
     hasActive,
     clear

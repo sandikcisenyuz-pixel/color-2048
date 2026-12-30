@@ -49,7 +49,7 @@ window.KRAL_WORLDS = [
     bg: 'assets/world2_glacier.jpg',
     accent: '#38BDF8',
     accentSoft: 'rgba(56, 189, 248, 0.28)',
-    pageBg: 'radial-gradient(ellipse at 50% 14%, #1A4266 0%, #0E233A 56%, #071320 100%)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #4B3C6E 0%, #183052 54%, #091326 100%)',
     boardRgb: [0.145, 0.225, 0.315],
     slotRgb: [0.068, 0.118, 0.180],
     borderRgb: [0.460, 0.720, 0.890],
@@ -205,18 +205,155 @@ window.KRAL_WORLDS = [
         { name: 'Kristal Turkuaz',rgb:[0.080, 0.840, 0.700], css: 'linear-gradient(135deg, #72FFE5, #08A689)' }
       ]
     }
+  },
+  {
+    id: 7,
+    key: 'forest',
+    name: 'Zümrüt Orman Tapınağı',
+    shortName: 'Zümrüt Orman',
+    bg: 'assets/world7_forest.jpg',
+    accent: '#4ADE80',
+    accentSoft: 'rgba(74, 222, 128, 0.28)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #1A4E2E 0%, #0D2919 56%, #06140C 100%)',
+    boardRgb: [0.145, 0.245, 0.168],
+    slotRgb: [0.068, 0.128, 0.082],
+    borderRgb: [0.460, 0.740, 0.420],
+    trimRgb: [0.94, 0.82, 0.34],
+    shellType: 'moss',
+    shellRgb: [0.34, 0.78, 0.42],
+    shellDarkRgb: [0.12, 0.40, 0.18],
+    pillarRgb: [0.28, 0.42, 0.30],
+    particleType: 'mote',
+    hazardName: 'Kök Fırtınası',
+    hazardColor: 'linear-gradient(90deg, #15803D, #4ADE80, #FEF08A)',
+    palette: {
+      name: 'Orman',
+      preview: ['#F7C844', '#EC3E4F', '#22C55E'],
+      colors: [
+        null,
+        { name: 'Güneş Balı', rgb: [0.975, 0.785, 0.215], css: 'linear-gradient(135deg, #FFF08C, #DA9612)' },
+        { name: 'Orman Gülü', rgb: [0.915, 0.235, 0.315], css: 'linear-gradient(135deg, #FF7F8E, #BE1B32)' },
+        { name: 'Orkide',     rgb: [0.605, 0.315, 0.940], css: 'linear-gradient(135deg, #D2A8FF, #7328D1)' },
+        { name: 'Şelale',     rgb: [0.145, 0.565, 0.955], css: 'linear-gradient(135deg, #7FD0FF, #1463C9)' },
+        { name: 'Zümrüt Yaprak', rgb: [0.115, 0.785, 0.445], css: 'linear-gradient(135deg, #7DF9B8, #0C944E)' }
+      ]
+    }
+  },
+  {
+    id: 8,
+    key: 'clockwork',
+    name: 'Saatçi Buhar Kalesi',
+    shortName: 'Saatçi Kalesi',
+    bg: 'assets/world8_clockwork.jpg',
+    accent: '#F59E0B',
+    accentSoft: 'rgba(245, 158, 11, 0.30)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #52301C 0%, #261614 56%, #120A0A 100%)',
+    boardRgb: [0.245, 0.175, 0.135],
+    slotRgb: [0.115, 0.080, 0.064],
+    borderRgb: [0.760, 0.540, 0.280],
+    trimRgb: [0.98, 0.74, 0.28],
+    shellType: 'brass',
+    shellRgb: [0.80, 0.56, 0.24],
+    shellDarkRgb: [0.42, 0.24, 0.10],
+    pillarRgb: [0.44, 0.32, 0.22],
+    particleType: 'ember',
+    hazardName: 'Buhar Patlaması',
+    hazardColor: 'linear-gradient(90deg, #B45309, #F59E0B, #FEF08A)',
+    palette: {
+      name: 'Saatçi',
+      preview: ['#F5B82E', '#E63B3B', '#38BDF8'],
+      colors: [
+        null,
+        { name: 'Pirinç Altın', rgb: [0.980, 0.760, 0.180], css: 'linear-gradient(135deg, #FFE87A, #D4880C)' },
+        { name: 'Bakır Yakut',  rgb: [0.910, 0.220, 0.255], css: 'linear-gradient(135deg, #FF7B82, #BC1822)' },
+        { name: 'Buhar Moru',   rgb: [0.585, 0.295, 0.935], css: 'linear-gradient(135deg, #CCA3FF, #6F24CE)' },
+        { name: 'Kobal Mavi',   rgb: [0.155, 0.545, 0.955], css: 'linear-gradient(135deg, #80CCFF, #145CC9)' },
+        { name: 'Patina Yeşil', rgb: [0.105, 0.755, 0.625], css: 'linear-gradient(135deg, #7AF7DE, #0A947A)' }
+      ]
+    }
+  },
+  {
+    id: 9,
+    key: 'crystal',
+    name: 'Kristal Mağara Sarayı',
+    shortName: 'Kristal Mağara',
+    bg: 'assets/world9_crystal.jpg',
+    accent: '#E879F9',
+    accentSoft: 'rgba(232, 121, 249, 0.30)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #2B174D 0%, #102038 56%, #070E1C 100%)',
+    boardRgb: [0.150, 0.175, 0.295],
+    slotRgb: [0.068, 0.088, 0.168],
+    borderRgb: [0.640, 0.440, 0.860],
+    trimRgb: [0.88, 0.68, 1.00],
+    shellType: 'geode',
+    shellRgb: [0.68, 0.42, 0.94],
+    shellDarkRgb: [0.26, 0.12, 0.48],
+    pillarRgb: [0.30, 0.28, 0.46],
+    particleType: 'star',
+    hazardName: 'Kristal Göçüğü',
+    hazardColor: 'linear-gradient(90deg, #9333EA, #E879F9, #5EEAD4)',
+    palette: {
+      name: 'Mağara',
+      preview: ['#FDE047', '#F43F8E', '#2DD4BF'],
+      colors: [
+        null,
+        { name: 'Sitrin Altın', rgb: [0.985, 0.805, 0.225], css: 'linear-gradient(135deg, #FFF28E, #DC9A12)' },
+        { name: 'Kuvars Pembe', rgb: [0.945, 0.235, 0.515], css: 'linear-gradient(135deg, #FF82B8, #C4185E)' },
+        { name: 'Ametist Özü',  rgb: [0.645, 0.305, 0.980], css: 'linear-gradient(135deg, #DDA8FF, #7B22DE)' },
+        { name: 'Safir Kuyu',   rgb: [0.150, 0.555, 0.980], css: 'linear-gradient(135deg, #7ED0FF, #1460D4)' },
+        { name: 'Akuamarin',    rgb: [0.095, 0.825, 0.725], css: 'linear-gradient(135deg, #78FFEC, #0A9C88)' }
+      ]
+    }
+  },
+  {
+    id: 10,
+    key: 'cosmos',
+    name: 'Sonsuz Kozmos Tahtı',
+    shortName: 'Kozmos Tahtı',
+    bg: 'assets/world10_cosmos.jpg',
+    accent: '#FDE047',
+    accentSoft: 'rgba(253, 224, 71, 0.32)',
+    pageBg: 'radial-gradient(ellipse at 50% 14%, #2B1F5C 0%, #121030 56%, #060618 100%)',
+    boardRgb: [0.155, 0.145, 0.310],
+    slotRgb: [0.072, 0.068, 0.175],
+    borderRgb: [0.820, 0.680, 0.340],
+    trimRgb: [1.00, 0.86, 0.36],
+    shellType: 'astral',
+    shellRgb: [0.46, 0.42, 0.88],
+    shellDarkRgb: [0.16, 0.14, 0.42],
+    pillarRgb: [0.34, 0.30, 0.56],
+    particleType: 'nebula',
+    hazardName: 'Kara Delik',
+    hazardColor: 'linear-gradient(90deg, #4F46E5, #EC4899, #FDE047)',
+    palette: {
+      name: 'Kozmos',
+      preview: ['#FDE047', '#F43F5E', '#60A5FA'],
+      colors: [
+        null,
+        { name: 'Süpernova',   rgb: [0.995, 0.825, 0.220], css: 'linear-gradient(135deg, #FFF594, #E09C10)' },
+        { name: 'Kızıl Dev',   rgb: [0.945, 0.225, 0.355], css: 'linear-gradient(135deg, #FF7F96, #C41634)' },
+        { name: 'Galaksi Mor', rgb: [0.625, 0.320, 0.990], css: 'linear-gradient(135deg, #D9AEFF, #7626E4)' },
+        { name: 'Yıldız Mavi', rgb: [0.175, 0.565, 0.990], css: 'linear-gradient(135deg, #86D2FF, #165ED8)' },
+        { name: 'Kuyruklu',    rgb: [0.095, 0.815, 0.645], css: 'linear-gradient(135deg, #7CFFE2, #0A9B78)' }
+      ]
+    }
   }
 ];
 
 (function () {
-  const c  = (r, col, color) => ({ r, c: col, kind: 'gem', color, shell: 0 });
-  const sh = (r, col, color, shell = 1) => ({ r, c: col, kind: 'gem', color, shell });
-  const p  = (r, col) => ({ r, c: col, kind: 'pillar' });
-  const ch = (r, col, hp = 2) => ({ r, c: col, kind: 'chest', hp });
-  const bm = (r, col) => ({ r, c: col, kind: 'bomb' });
-  const bh = (r, col) => ({ r, c: col, kind: 'beam_h' });
-  const bv = (r, col) => ({ r, c: col, kind: 'beam_v' });
-  const jk = (r, col) => ({ r, c: col, kind: 'joker' });
+  const c   = (r, col, color) => ({ r, c: col, kind: 'gem', color, shell: 0 });
+  const sh  = (r, col, color, shell = 1) => ({ r, c: col, kind: 'gem', color, shell });
+  const chn = (r, col, color) => ({ r, c: col, kind: 'gem', color, shell: 0, chained: true });
+  const chm = (r, col, color) => ({ r, c: col, kind: 'gem', color, shell: 0, chameleon: true });
+  const tm  = (r, col, color, cd = 7) => ({ r, c: col, kind: 'gem', color, shell: 0, countdown: cd });
+  const vn  = (r, col) => ({ r, c: col, kind: 'vine' });
+  const rel = (r, col) => ({ r, c: col, kind: 'relic' });
+  const p   = (r, col) => ({ r, c: col, kind: 'pillar' });
+  const ch  = (r, col, hp = 2) => ({ r, c: col, kind: 'chest', hp });
+  const bm  = (r, col) => ({ r, c: col, kind: 'bomb' });
+  const bh  = (r, col) => ({ r, c: col, kind: 'beam_h' });
+  const bv  = (r, col) => ({ r, c: col, kind: 'beam_v' });
+  const jk  = (r, col) => ({ r, c: col, kind: 'joker' });
 
   window.KRAL_LEVELS = [
     // =========================================================================
@@ -669,25 +806,395 @@ window.KRAL_WORLDS = [
     {
       id: 60, world: 6, name: 'DOLUNAY TAPINAK FİNALİ!',
       tip: '60. Bölüm! Ay Tutulmasını yen ve Dolunay Hükümdarı ol!',
-      colorCount: 5, assist: 0.56, parMoves: 16,
+      colorCount: 5, assist: 0.56, parMoves: 16, difficulty: 'boss',
       rescue: { maxDanger: 15, stepUp: 1.56, clearPush: 1.70 },
       objectives: [{ type: 'chest', count: 2 }, { type: 'shell', count: 6 }, { type: 'color', color: 2, count: 10 }],
       layout: [p(0, 0), p(3, 3), bm(1, 2), jk(2, 1), ch(0, 2, 2), ch(3, 1, 2), sh(1, 1, 2, 2), sh(2, 2, 4, 2), sh(1, 3, 2, 2)]
     }
   ];
 
-  // Progressive Late-Level Tactical Rules:
-  // - World 1 (L1-10): Unlimited moves (onboarding), 1 cube per move
-  // - World 2 (L11-20): Move Limit activates! (generous parMoves + 7..8)
-  // - World 3-6 (L21-60): Move Limit tightens (parMoves + 6 -> +4) AND Empty-Move Penalty (+2 cubes) activates!
-  window.KRAL_LEVELS.forEach((lv) => {
-    if (lv.world >= 2) {
-      const bonusByWorld = { 2: 8, 3: 6, 4: 5, 5: 4, 6: 4 };
-      const rescueExtra = lv.rescue ? 2 : 0;
-      lv.maxMoves = lv.parMoves + (bonusByWorld[lv.world] || 5) + rescueExtra;
+  // =========================================================================
+  // 500-LEVEL DETERMINISTIC LEVEL ARCHITECT (LEVELS 61 -> 500)
+  // - Act II (L61-260): Worlds 7..10 (50 levels each), introducing all 6 new
+  //   mechanics progressively:
+  //     L61+  Zincirli Küp (chain)      | L86+  Yayılan Sarmaşık (vine)
+  //     L111+ Bukalemun Küp (chameleon) | L136+ Saatli Küp (countdown)
+  //     L161+ Işınlanma Geçiti (portal) | L211+ Kraliyet Taşı (relic)
+  // - Act III (L261-500): Büyük Usta Seferi cycling Worlds 1..10 (24 each)
+  //   remixing ALL mechanics + Epic Boss Milestones (100,150,200,250,300,350,400,450,500)
+  // - Sawtooth 10-level pacing: x4 Hard, x5 Rescue, x8 Super Hard, x9 Relief, x10 Boss
+  // =========================================================================
+  const WORLD_TITLE_PARTS = {
+    1:  { adj: ['Altın', 'Kızgın', 'Gizli', 'Güneşli', 'Kraliyet', 'Antik'], noun: ['Kumul', 'Vaha', 'Tapınak', 'Piramit', 'Kervan', 'Avlu'] },
+    2:  { adj: ['Kristal', 'Kuzey', 'Donmuş', 'Buzul', 'Parlak', 'Gümüş'],   noun: ['Zirve', 'Köprü', 'Saray', 'Geçit', 'Şelale', 'Kule'] },
+    3:  { adj: ['Kor', 'Ejderha', 'Volkanik', 'Alevli', 'Obsidyen', 'Sıcak'], noun: ['Krater', 'Ocak', 'Kalkan', 'Hazine', 'Kapı', 'Magma'] },
+    4:  { adj: ['Mercan', 'İnci', 'Derin', 'Turkuaz', 'Okyanus', 'Batık'],   noun: ['Resif', 'Saray', 'Girdap', 'Lagün', 'Kemer', 'Kule'] },
+    5:  { adj: ['Gökyüzü', 'Bulut', 'Altın', 'Kanatlı', 'Yıldızlı', 'Yüce'], noun: ['Kale', 'Köprü', 'Gözlemevi', 'Taç', 'Burç', 'Avlu'] },
+    6:  { adj: ['Dolunay', 'Nebula', 'Şeker', 'Kozmik', 'Parlak', 'Sihirli'],noun: ['Tapınak', 'Çeşme', 'Merdiven', 'Vagon', 'Bahçe', 'Sandık'] },
+    7:  { adj: ['Zümrüt', 'Yosunlu', 'Kadim', 'Fenerli', 'Sarmaşık', 'Yeşil'],noun: ['Geçit', 'Orman', 'Kök', 'Tapınak', 'Çağlayan', 'Koruluk'] },
+    8:  { adj: ['Pirinç', 'Buharlı', 'Çarklı', 'Bakır', 'Mekanik', 'Saatçi'], noun: ['Kule', 'Atölye', 'Vana', 'Köprü', 'Saat', 'Teras'] },
+    9:  { adj: ['Ametist', 'Kristal', 'Büyülü', 'Prizma', 'Derin', 'Işıltılı'],noun: ['Mağara', 'Geçit', 'Göl', 'Kemer', 'Dehliz', 'Oda'] },
+    10: { adj: ['Sonsuz', 'Yıldız', 'Kozmos', 'Astral', 'Süpernova', 'Ebedi'],noun: ['Taht', 'Halka', 'Kapı', 'Yörünge', 'Burç', 'Evren'] }
+  };
+
+  function worldForLevel(id) {
+    if (id <= 60) return Math.ceil(id / 10);
+    if (id <= 110) return 7;
+    if (id <= 160) return 8;
+    if (id <= 210) return 9;
+    if (id <= 260) return 10;
+    // Act III (L261-500): 24 master levels per world across Worlds 1..10!
+    return Math.min(10, Math.floor((id - 261) / 24) + 1);
+  }
+
+  function makeSeededRng(seed) {
+    let s = (seed ^ 0x9E3779B9) >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Handcrafted Landmark / Mechanic Intro / Boss Milestone Overrides
+  const MILESTONE_TIPS = {
+    61:  { name: 'Zincirli Orman Kapısı',   tip: 'YENİ! Zincirli küpler hareket etmez; yanına aynı rengi getirip zinciri kır!' },
+    86:  { name: 'Canlı Sarmaşık Kökü',     tip: 'YENİ! Sarmaşık her hamlede yayılır — komşu eşleşmeyle hemen temizle!' },
+    100: { name: '100. BÖLÜM: ORMAN BOSSU!',tip: '100. Bölüm! Kök Fırtınasını yen, Zümrüt Ormanın koruyucusu ol!' },
+    111: { name: 'Bukalemun Çarkı',         tip: 'YENİ! Bukalemun küp her hamlede renk değiştirir — büyük komboyu yakala!' },
+    136: { name: 'Tik-Tak Saatli Küp',      tip: 'YENİ! Saatli küp sıfıra inmeden rengiyle eşle veya bombayla etkisizleştir!' },
+    150: { name: '150. BÖLÜM: SAATÇİ BOSSU!',tip: '150. Bölüm! Buhar Patlaması ve Saatli Küpleri durdur!' },
+    161: { name: 'Büyülü Kristal Geçidi',   tip: 'YENİ! Portala giren küp diğer portaldan çıkar — yeni açılar keşfet!' },
+    200: { name: '200. BÖLÜM: MAĞARA BOSSU!',tip: '200. Bölüm! Kristal portallardan kombo fırtınası başlat!' },
+    211: { name: 'Altın Kraliyet Taşı',     tip: 'YENİ! Altın Kraliyet Taşını en alt sıradaki çıkışa indir!' },
+    250: { name: '250. BÖLÜM: KOZMOS BOSSU!',tip: '250. Bölüm! Yarı yoldasın — Kraliyet Taşlarını indir ve Kara Deliği yen!' },
+    300: { name: '300. BÖLÜM: USTA SINAVI!', tip: '300. Bölüm! Tüm mekanikler bir arada — gerçek kraliyet ustalığı!' },
+    350: { name: '350. BÖLÜM: EFSANE MÜHRÜ!',tip: '350. Bölüm! Portallar, zincirler ve hazine sandıkları seni bekliyor!' },
+    400: { name: '400. BÖLÜM: GÖK TAHTI!',   tip: '400. Bölüm! Zirveye sadece 100 bölüm kaldı!' },
+    450: { name: '450. BÖLÜM: KRİSTAL TAÇ!', tip: '450. Bölüm! Son düzlüğün dev kapısını aç!' },
+    500: { name: '500. BÖLÜM: SONSUZ İMPARATOR!', tip: 'BÜYÜK 500. BÖLÜM FİNALİ! Sonsuz Kozmos Tahtının tek hükümdarı ol!' }
+  };
+
+  const PORTAL_PAIRS = [
+    [[0, 0], [3, 3]],
+    [[0, 3], [3, 0]],
+    [[0, 1], [3, 2]],
+    [[1, 0], [2, 3]],
+    [[0, 2], [2, 0]]
+  ];
+
+  for (let id = 61; id <= 500; id++) {
+    const world = worldForLevel(id);
+    const rng = makeSeededRng(id * 2654435761);
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+    const mod10 = id % 10;
+
+    const isMilestoneBoss = id % 50 === 0;
+    const isIntro = id === 61 || id === 86 || id === 111 || id === 136 || id === 161 || id === 211;
+    const isRelief = mod10 === 9 && !isMilestoneBoss;
+    const isRescue = mod10 === 5 || mod10 === 0;
+    const isHard = mod10 === 4 && !isIntro;
+    const isSuper = (mod10 === 8 && !isIntro) || isMilestoneBoss;
+    const difficulty = isMilestoneBoss || mod10 === 0 ? 'boss' : isSuper ? 'super' : isHard ? 'hard' : null;
+
+    // Pick which new mechanics are featured in this level
+    const feat = {
+      chain: false,
+      vine: false,
+      chameleon: false,
+      countdown: false,
+      portal: false,
+      relic: false,
+      chest: false,
+      shell: false,
+      pillar: false
+    };
+
+    if (id === 61) { feat.chain = true; }
+    else if (id === 86) { feat.vine = true; }
+    else if (id === 111) { feat.chameleon = true; }
+    else if (id === 136) { feat.countdown = true; }
+    else if (id === 161) { feat.portal = true; }
+    else if (id === 211) { feat.relic = true; }
+    else if (isRelief) {
+      // Feel-good Power Combo Relief stage!
+      feat.chest = true;
+      if (id >= 61 && rng() < 0.45) feat.chain = true;
+      if (id >= 161 && rng() < 0.45) feat.portal = true;
     } else {
-      lv.maxMoves = null;
+      // Progressive mechanic unlocks + rich remixes in Act II & Act III!
+      if (id >= 61 && id < 86) {
+        feat.chain = true;
+        feat.shell = rng() < 0.55;
+        feat.chest = mod10 === 6 || mod10 === 0 || rng() < 0.30;
+        feat.pillar = (isHard || isSuper) && rng() < 0.5;
+      } else if (id >= 86 && id < 111) {
+        feat.vine = mod10 !== 2 || id === 86;
+        feat.chain = rng() < 0.55;
+        feat.shell = rng() < 0.40;
+        feat.chest = mod10 === 6 || mod10 === 0;
+      } else if (id >= 111 && id < 136) {
+        feat.chameleon = true;
+        feat.chain = rng() < 0.48;
+        feat.vine = rng() < 0.38;
+        feat.chest = mod10 === 6 || mod10 === 0 || rng() < 0.25;
+      } else if (id >= 136 && id < 161) {
+        feat.countdown = true;
+        feat.chameleon = rng() < 0.45;
+        feat.chain = rng() < 0.45;
+        feat.shell = rng() < 0.40;
+      } else if (id >= 161 && id < 211) {
+        feat.portal = true;
+        feat.chain = rng() < 0.40;
+        feat.vine = rng() < 0.35;
+        feat.chameleon = rng() < 0.42;
+        feat.countdown = rng() < 0.35;
+        feat.chest = mod10 === 6 || mod10 === 0 || rng() < 0.30;
+      } else if (id >= 211 && id < 261) {
+        feat.relic = mod10 !== 3;
+        feat.portal = rng() < 0.48;
+        feat.chain = rng() < 0.38;
+        feat.countdown = rng() < 0.32;
+        feat.chameleon = rng() < 0.38;
+        feat.shell = rng() < 0.35;
+      } else {
+        // Act III (L261-500): Grand Master Remixes across all 10 Worlds!
+        const pool = ['chain', 'vine', 'chameleon', 'countdown', 'portal', 'relic', 'chest', 'shell'];
+        const pickCount = isMilestoneBoss ? 3 : (isSuper || isHard ? 3 : 2);
+        const shuffled = pool.slice().sort(() => rng() - 0.5);
+        for (let k = 0; k < pickCount; k++) feat[shuffled[k]] = true;
+        if (isMilestoneBoss) { feat.relic = true; feat.portal = true; feat.chain = true; }
+      }
     }
-    lv.emptySpawnCount = lv.world >= 3 ? 2 : 1;
+
+    // Never combine pillars with relics so relics always have clean vertical descent lanes!
+    if (feat.relic) feat.pillar = false;
+    // Cap simultaneous heavy board-occupiers to keep 4x4 board fluid and fun!
+    if (feat.relic && feat.vine && feat.chest) feat.chest = false;
+
+    const occupied = new Set();
+    const layout = [];
+    const portals = feat.portal ? PORTAL_PAIRS[Math.floor(rng() * PORTAL_PAIRS.length)] : null;
+    const portalSet = new Set(portals ? portals.map(([r, col]) => `${r},${col}`) : []);
+
+    function takeCell(candidates) {
+      const avail = candidates.filter(([r, col]) => !occupied.has(`${r},${col}`));
+      if (!avail.length) return null;
+      const cell = avail[Math.floor(rng() * avail.length)];
+      occupied.add(`${cell[0]},${cell[1]}`);
+      return cell;
+    }
+
+    const allCells = [];
+    for (let r = 0; r < 4; r++) for (let col = 0; col < 4; col++) allCells.push([r, col]);
+    const innerCells = [[1, 1], [1, 2], [2, 1], [2, 2]];
+    const topCells = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [1, 3]];
+    const nonPortalCells = allCells.filter(([r, col]) => !portalSet.has(`${r},${col}`));
+
+    const colorCount = isRelief ? 4 : (isIntro ? 4 : 5);
+    const colors = colorCount === 4 ? [1, 2, 4, 5] : [1, 2, 3, 4, 5];
+    const mainColor = colors[(id - 1) % colors.length];
+    const secondColor = colors[(id + 1) % colors.length];
+
+    // 1. Starting Boosters on Relief / Boss / Intro stages
+    if (isRelief) {
+      const b1 = takeCell(innerCells); if (b1) layout.push(bm(b1[0], b1[1]));
+      const b2 = takeCell(innerCells); if (b2) layout.push(jk(b2[0], b2[1]));
+      const b3 = takeCell(nonPortalCells); if (b3) layout.push((id % 2 === 0 ? bh : bv)(b3[0], b3[1]));
+    } else if (isMilestoneBoss || mod10 === 0 || isIntro) {
+      const b1 = takeCell(innerCells); if (b1) layout.push(isMilestoneBoss ? jk(b1[0], b1[1]) : bm(b1[0], b1[1]));
+    } else if (rng() < 0.35) {
+      const b1 = takeCell(nonPortalCells);
+      if (b1) layout.push(pick([bm, bh, bv])(b1[0], b1[1]));
+    }
+
+    // 2. Place Relics (always row 0 or 1, never row 3!)
+    let relicCount = 0;
+    if (feat.relic) {
+      const targetRelics = isIntro ? 1 : (isMilestoneBoss || isSuper ? 2 : 1);
+      const relicSpots = topCells.filter(([r, col]) => r === 0 && !portalSet.has(`${r},${col}`));
+      for (let k = 0; k < targetRelics; k++) {
+        const pt = takeCell(relicSpots);
+        if (pt) { layout.push(rel(pt[0], pt[1])); relicCount++; }
+      }
+    }
+
+    // 3. Place Pillars (at most 1-2 on non-relic, non-portal corners)
+    if (feat.pillar && layout.length < 7) {
+      const corners = [[0, 0], [0, 3], [3, 0], [3, 3]].filter(([r, col]) => !portalSet.has(`${r},${col}`));
+      const pt = takeCell(corners);
+      if (pt) layout.push(p(pt[0], pt[1]));
+    }
+
+    // 4. Place Treasure Chests (1-2)
+    let chestCount = 0;
+    if (feat.chest && layout.length < 8) {
+      const targetChests = isRelief || isSuper ? 2 : 1;
+      for (let k = 0; k < targetChests && layout.length < 9; k++) {
+        const pt = takeCell(innerCells.filter(([r, col]) => !portalSet.has(`${r},${col}`))) || takeCell(nonPortalCells);
+        if (pt) { layout.push(ch(pt[0], pt[1], 2)); chestCount++; }
+      }
+    }
+
+    // 5. Place Chained Gems (2-3)
+    let chainCount = 0;
+    if (feat.chain && layout.length < 9) {
+      const targetChains = isIntro ? 2 : (isSuper || isHard ? 3 : 2);
+      for (let k = 0; k < targetChains && layout.length < 9; k++) {
+        const pt = takeCell(nonPortalCells);
+        if (pt) {
+          const colId = k === 0 ? mainColor : (k === 1 ? secondColor : colors[k % colors.length]);
+          layout.push(chn(pt[0], pt[1], colId));
+          chainCount++;
+        }
+      }
+    }
+
+    // 6. Place Spreading Vines (2-3)
+    let vineCount = 0;
+    if (feat.vine && layout.length < 9) {
+      const targetVines = isIntro ? 2 : (isSuper ? 3 : 2);
+      for (let k = 0; k < targetVines && layout.length < 9; k++) {
+        const pt = takeCell(nonPortalCells);
+        if (pt) { layout.push(vn(pt[0], pt[1])); vineCount++; }
+      }
+    }
+
+    // 7. Place Chameleon Gems (2-3)
+    let chameleonCount = 0;
+    if (feat.chameleon && layout.length < 9) {
+      const targetCham = isIntro ? 2 : (isSuper ? 3 : 2);
+      for (let k = 0; k < targetCham && layout.length < 9; k++) {
+        const pt = takeCell(nonPortalCells);
+        if (pt) { layout.push(chm(pt[0], pt[1], colors[(k + id) % colors.length])); chameleonCount++; }
+      }
+    }
+
+    // 8. Place Countdown Clock Gems (1-2, timer 7-9 moves so always fair!)
+    let countdownCount = 0;
+    if (feat.countdown && layout.length < 9) {
+      const targetCd = isIntro ? 1 : (isSuper || isMilestoneBoss ? 2 : 1);
+      for (let k = 0; k < targetCd && layout.length < 9; k++) {
+        const pt = takeCell(nonPortalCells);
+        if (pt) {
+          const timerVal = isIntro ? 8 : (isSuper ? 6 : 7) + (k % 2);
+          layout.push(tm(pt[0], pt[1], k === 0 ? mainColor : secondColor, timerVal));
+          countdownCount++;
+        }
+      }
+    }
+
+    // 9. Place Crusted Shell Gems (2-3)
+    let shellLayers = 0;
+    if (feat.shell && layout.length < 9) {
+      const targetSh = isSuper || isHard ? 3 : 2;
+      for (let k = 0; k < targetSh && layout.length < 9; k++) {
+        const pt = takeCell(nonPortalCells);
+        if (pt) {
+          const layers = (isSuper || k === 0 && id > 120) ? 2 : 1;
+          layout.push(sh(pt[0], pt[1], k === 0 ? mainColor : secondColor, layers));
+          shellLayers += layers;
+        }
+      }
+    }
+
+    // 10. Always seed at least 2 free matching-color gems so turn 1 has an immediate gratifying move!
+    const seedTarget = Math.min(10, Math.max(layout.length + 2, 7));
+    for (let k = 0; layout.length < seedTarget; k++) {
+      const pt = takeCell(nonPortalCells);
+      if (!pt) break;
+      const colId = k < 2 ? mainColor : colors[(k + id) % colors.length];
+      layout.push(c(pt[0], pt[1], colId));
+    }
+
+    // Build 2-3 Crisp, Balanced Objectives matching tiles actually on this board!
+    const objectives = [];
+    if (relicCount > 0) objectives.push({ type: 'relic', count: relicCount });
+    if (countdownCount > 0) objectives.push({ type: 'countdown', count: countdownCount });
+    if (chainCount > 0 && objectives.length < 3) objectives.push({ type: 'chain', count: chainCount });
+    if (vineCount > 0 && objectives.length < 3) objectives.push({ type: 'vine', count: vineCount });
+    if (chameleonCount > 0 && objectives.length < 3) objectives.push({ type: 'chameleon', count: chameleonCount });
+    if (portals && objectives.length < 2) objectives.push({ type: 'portal', count: isIntro ? 2 : 3 });
+    if (chestCount > 0 && objectives.length < 3) objectives.push({ type: 'chest', count: chestCount });
+    if (shellLayers > 0 && objectives.length < 3) objectives.push({ type: 'shell', count: shellLayers });
+    if (isRelief && objectives.length < 3) {
+      objectives.push({ type: 'booster', count: 2 });
+      if (objectives.length < 3) objectives.push({ type: 'any', count: 28 });
+    }
+    if (objectives.length < 2) {
+      const colorQty = isRelief ? 14 : (isIntro ? 8 : (isSuper ? 12 : 10));
+      objectives.push({ type: 'color', color: mainColor, count: colorQty });
+    }
+    if (objectives.length < 2) {
+      objectives.push({ type: 'color', color: secondColor, count: 8 });
+    }
+
+    // Balanced Pacing Parameters (Sawtooth Difficulty Curve)
+    const parMoves = isRelief ? 13 : isIntro ? 14 : isMilestoneBoss ? 19 : isSuper ? 18 : isHard ? 17 : 15;
+    const assist = isRelief ? 0.78 : isIntro ? 0.72 : isSuper ? 0.45 : isHard ? 0.48 : 0.54;
+    const maxMoves = parMoves + (isIntro ? 7 : isRelief ? 6 : isRescue ? 6 : isSuper ? 4 : 5);
+
+    const wParts = WORLD_TITLE_PARTS[world] || WORLD_TITLE_PARTS[1];
+    const autoName = `${wParts.adj[(id * 3 + world) % wParts.adj.length]} ${wParts.noun[(id * 5 + 2) % wParts.noun.length]}`;
+    const milestone = MILESTONE_TIPS[id];
+    const wObj = window.KRAL_WORLDS[world - 1];
+
+    const autoTip = isRescue
+      ? `${wObj.hazardName} yaklaşıyor! Hızlı kombolarla Kralı kurtar!`
+      : feat.relic ? 'Altın Kraliyet Taşını alt sıraya indirerek hazineye ulaştır!'
+      : feat.countdown ? 'Saatli küp sıfıra inmeden rengiyle eşle veya patlat!'
+      : feat.portal ? 'Küpü portal halkasına kaydır, karşı portaldan kombo kur!'
+      : feat.vine ? 'Sarmaşıkları her hamlede temizle ki tahtaya yayılmasınlar!'
+      : feat.chameleon ? 'Bukalemun küpün renk değişimini takip edip 4’lü kombo kur!'
+      : feat.chain ? 'Zincirli küplerin yanına kendi rengini kaydırıp kilitleri kır!'
+      : isRelief ? 'Patlama Şöleni! Güç küplerini zincirleme patlat!'
+      : '3’lü ve 4’lü kombolarla Asanı doldurup tahtayı fethet!';
+
+    const def = {
+      id,
+      world,
+      name: milestone ? milestone.name : (isRescue ? `Kralı Kurtar: ${autoName}!` : autoName),
+      tip: milestone ? milestone.tip : autoTip,
+      colorCount,
+      colors: colorCount === 4 ? colors : undefined,
+      assist,
+      parMoves,
+      maxMoves,
+      emptySpawnCount: isRelief || isIntro ? 1 : 2,
+      difficulty,
+      portals,
+      objectives,
+      layout
+    };
+
+    if (isRescue) {
+      def.rescue = {
+        maxDanger: isMilestoneBoss ? 16 : 14,
+        stepUp: isMilestoneBoss ? 1.58 : 1.48,
+        clearPush: 1.72
+      };
+    }
+
+    window.KRAL_LEVELS.push(def);
+  }
+
+  // Progressive Tactical Rules for Handcrafted Levels 1–60 (61–500 already have maxMoves set!)
+  window.KRAL_LEVELS.forEach((lv) => {
+    if (lv.id <= 60) {
+      if (lv.world >= 2) {
+        const bonusByWorld = { 2: 8, 3: 6, 4: 5, 5: 4, 6: 4 };
+        const rescueExtra = lv.rescue ? 2 : 0;
+        lv.maxMoves = lv.parMoves + (bonusByWorld[lv.world] || 5) + rescueExtra;
+      } else {
+        lv.maxMoves = null;
+      }
+      lv.emptySpawnCount = lv.world >= 3 ? 2 : 1;
+      if (!lv.difficulty && lv.id > 10) {
+        if (lv.id % 10 === 0) lv.difficulty = 'boss';
+        else if (lv.id % 10 === 8) lv.difficulty = 'super';
+        else if (lv.id % 10 === 4) lv.difficulty = 'hard';
+      }
+    }
   });
 })();
