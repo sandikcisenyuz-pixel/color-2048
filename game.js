@@ -45,6 +45,7 @@
   const hudBookPipEl = document.getElementById('hudBookPip');
   const miniObjectivesEl = document.getElementById('miniObjectives');
   const movesCrestEl = document.getElementById('movesCrest');
+  const movesCrestLabelEl = document.getElementById('movesCrestLabel');
   const movesLeftNumEl = document.getElementById('movesLeftNum');
   const royalMenuPanel = document.getElementById('royalMenuPanel');
   const menuCloseBtn = document.getElementById('menuCloseBtn');
@@ -53,6 +54,7 @@
   const menuPalaceBtn = document.getElementById('menuPalaceBtn');
   const menuPalaceIconEl = document.getElementById('menuPalaceIcon');
   const menuPalacePipEl = document.getElementById('menuPalacePip');
+  const menuLobbyBtn = document.getElementById('menuLobbyBtn');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
   const menuStreakTitleEl = document.getElementById('menuStreakTitle');
@@ -78,8 +80,12 @@
   const rescueFillEl = document.getElementById('rescueFill');
 
   const nextQueueEl = document.getElementById('nextQueueEl');
+  const hudUndoBtn = document.getElementById('hudUndoBtn');
   const clearMeterEl = document.getElementById('clearMeterEl');
   const scepterOrbBtn = document.getElementById('scepterOrbBtn');
+  const scepterLiquidFillEl = document.getElementById('scepterLiquidFill');
+  const scepterOrbIconEl = document.getElementById('scepterOrbIcon');
+  const scepterPctLabelEl = document.getElementById('scepterPctLabel');
   const kingReadyRibbonEl = document.getElementById('kingReadyRibbon');
 
   const hammerBtn = document.getElementById('hammerBtn');
@@ -140,7 +146,54 @@
   const bookNextBtn = document.getElementById('bookNextBtn');
   const bookChapterLabelEl = document.getElementById('bookChapterLabel');
   const bookPagePillEl = document.getElementById('bookPagePill');
+  const bookSliderPopEl = document.getElementById('bookSliderPop');
+  const bookSliderLabelEl = document.getElementById('bookSliderLabel');
+  const bookPageRangeEl = document.getElementById('bookPageRange');
   const bookToolsCountEl = document.getElementById('bookToolsCount');
+
+  // Royal Match Home Lobby + Pre-Level Mission Briefing DOM
+  const homeLobbyEl = document.getElementById('homeLobby');
+  const lobbyRankChipBtn = document.getElementById('lobbyRankChip');
+  const lobbyStarIconEl = document.getElementById('lobbyStarIcon');
+  const lobbyStarsNumEl = document.getElementById('lobbyStarsNum');
+  const lobbyRankTextEl = document.getElementById('lobbyRankText');
+  const lobbyStreakChipEl = document.getElementById('lobbyStreakChip');
+  const lobbyFlameIconEl = document.getElementById('lobbyFlameIcon');
+  const lobbyStreakNumEl = document.getElementById('lobbyStreakNum');
+  const lobbyHammerIconEl = document.getElementById('lobbyHammerIcon');
+  const lobbyToolsNumEl = document.getElementById('lobbyToolsNum');
+  const lobbySoundBtn = document.getElementById('lobbySoundBtn');
+  const lobbyCrownEmblemEl = document.getElementById('lobbyCrownEmblem');
+  const lobbyWorldBannerEl = document.getElementById('lobbyWorldBanner');
+  const lobbyPalaceCardBtn = document.getElementById('lobbyPalaceCard');
+  const lobbyPalaceMonIconEl = document.getElementById('lobbyPalaceMonIcon');
+  const lobbyPalaceNameEl = document.getElementById('lobbyPalaceName');
+  const lobbyPalaceBarEl = document.getElementById('lobbyPalaceBar');
+  const lobbyPalaceStatEl = document.getElementById('lobbyPalaceStat');
+  const lobbyPlayDiffTagEl = document.getElementById('lobbyPlayDiffTag');
+  const lobbyPlayBtn = document.getElementById('lobbyPlayBtn');
+  const lobbyPlayLabelEl = document.getElementById('lobbyPlayLabel');
+  const lobbyStreakGiftHintEl = document.getElementById('lobbyStreakGiftHint');
+  const lobbyNavBookBtn = document.getElementById('lobbyNavBook');
+  const lobbyNavBookIconEl = document.getElementById('lobbyNavBookIcon');
+  const lobbyNavPalaceBtn = document.getElementById('lobbyNavPalace');
+  const lobbyNavPalaceIconEl = document.getElementById('lobbyNavPalaceIcon');
+  const lobbyNavPalacePipEl = document.getElementById('lobbyNavPalacePip');
+  const lobbyNavDailyBtn = document.getElementById('lobbyNavDaily');
+  const lobbyNavDailyIconEl = document.getElementById('lobbyNavDailyIcon');
+  const lobbyNavDuelBtn = document.getElementById('lobbyNavDuel');
+  const lobbyNavDuelIconEl = document.getElementById('lobbyNavDuelIcon');
+
+  const preLevelOverlayEl = document.getElementById('preLevelOverlay');
+  const preLevelCloseBtn = document.getElementById('preLevelCloseBtn');
+  const preLevelRibbonEl = document.getElementById('preLevelRibbon');
+  const preLevelTitleEl = document.getElementById('preLevelTitle');
+  const preLevelWorldSubEl = document.getElementById('preLevelWorldSub');
+  const preLevelStarsEl = document.getElementById('preLevelStars');
+  const preLevelGoalsEl = document.getElementById('preLevelGoals');
+  const preLevelStreakGiftEl = document.getElementById('preLevelStreakGift');
+  const preLevelTipEl = document.getElementById('preLevelTip');
+  const preLevelStartBtn = document.getElementById('preLevelStartBtn');
   const atlasDailyBtn = document.getElementById('atlasDailyBtn');
   const atlasDailyIconEl = document.getElementById('atlasDailyIcon');
   const atlasDailyTagEl = document.getElementById('atlasDailyTag');
@@ -616,6 +669,7 @@
 
   let kingReactionTimer = null;
   let kingResetLeanTimer = null;
+  let kingBubbleHideTimer = null;
   let currentKingMood = 'idle';
 
   function pickLine(key) {
@@ -623,12 +677,20 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  function setKingBubble(text) {
+  function setKingBubble(text, sticky = false) {
     if (!text) return;
+    clearTimeout(kingBubbleHideTimer);
     kingBubbleEl.textContent = text;
-    kingBubbleEl.classList.remove('pop');
+    kingBubbleEl.classList.remove('bubble-hidden', 'pop');
     void kingBubbleEl.offsetWidth;
     kingBubbleEl.classList.add('pop');
+    if (!sticky) {
+      kingBubbleHideTimer = setTimeout(() => {
+        if (levelStatus === 'playing') {
+          kingBubbleEl.classList.add('bubble-hidden');
+        }
+      }, 3400);
+    }
   }
 
   function setKingSpritePose(pose) {
@@ -863,23 +925,13 @@
 
   function renderKingMeter(flash = false) {
     clearMeterEl.innerHTML = '';
-    for (let i = 0; i < KING_CHARGE_MAX; i++) {
-      const pip = document.createElement('span');
-      pip.className = `meter-pip ${flash ? 'meter-flash' : ''}`;
-      if (kingReady || i < kingCharge) {
-        const cId = kingChargeColors[i] || ((i % 5) + 1);
-        pip.style.background = kingReady
-          ? 'linear-gradient(180deg, #FFF59D, #F59E0B)'
-          : getColorDef(cId).css;
-        pip.style.boxShadow = kingReady
-          ? '0 0 8px rgba(250,204,21,0.9)'
-          : 'inset 0 1px 1px rgba(255,255,255,0.45)';
-        pip.style.opacity = '1';
-      } else {
-        pip.style.background = 'rgba(255, 226, 170, 0.14)';
-        pip.style.opacity = '0.7';
-      }
-      clearMeterEl.appendChild(pip);
+    const pct = kingReady ? 100 : Math.round((kingCharge / KING_CHARGE_MAX) * 100);
+    if (scepterLiquidFillEl) scepterLiquidFillEl.style.height = `${pct}%`;
+    if (scepterPctLabelEl) scepterPctLabelEl.textContent = kingReady ? 'HAZIR!' : `${kingCharge}/${KING_CHARGE_MAX}`;
+    if (flash && scepterOrbBtn) {
+      scepterOrbBtn.style.animation = 'none';
+      void scepterOrbBtn.offsetWidth;
+      scepterOrbBtn.style.animation = '';
     }
     scepterOrbBtn.classList.toggle('ready', kingReady);
     kingReadyRibbonEl.classList.toggle('hidden', !kingReady);
@@ -893,6 +945,10 @@
       bookSoundBtn.innerHTML = ICONS.bookGear(progress.sound, 23);
       bookSoundBtn.title = progress.sound ? 'Ses: Açık (kapatmak için tıkla)' : 'Ses: Kapalı (açmak için tıkla)';
     }
+    if (lobbySoundBtn) {
+      lobbySoundBtn.innerHTML = ICONS.sound(progress.sound, 16);
+      lobbySoundBtn.style.opacity = progress.sound ? '1' : '0.74';
+    }
   }
 
   function getEffectiveMaxMoves() {
@@ -901,13 +957,18 @@
 
   function renderMovesCrest() {
     const maxM = getEffectiveMaxMoves();
+    movesCrestEl.classList.remove('hidden');
     if (!maxM) {
-      movesCrestEl.classList.add('hidden');
+      if (movesCrestLabelEl) movesCrestLabelEl.textContent = 'BÖLÜM';
+      movesLeftNumEl.textContent = `${levelDef.id}`;
+      movesCrestEl.classList.add('moves-unlimited');
+      movesCrestEl.classList.remove('moves-low');
       return;
     }
     const left = Math.max(0, maxM - movesUsed);
-    movesCrestEl.classList.remove('hidden');
+    if (movesCrestLabelEl) movesCrestLabelEl.textContent = 'HAMLE';
     movesLeftNumEl.textContent = `${left}`;
+    movesCrestEl.classList.remove('moves-unlimited');
     movesCrestEl.classList.toggle('moves-low', left <= 4);
   }
 
@@ -954,7 +1015,9 @@
   }
 
   function updateUndoButton() {
-    undoBtn.disabled = history.length === 0 || levelStatus !== 'playing';
+    const isDisabled = history.length === 0 || levelStatus !== 'playing';
+    undoBtn.disabled = isDisabled;
+    if (hudUndoBtn) hudUndoBtn.disabled = isDisabled;
     renderToolbelt();
   }
 
@@ -2782,6 +2845,7 @@
   }
 
   function startDuel(target) {
+    hideHomeLobby();
     mapModalEl.classList.add('hidden');
     closeRoyalMenu();
     duelTarget = target;
@@ -3256,11 +3320,157 @@
       showToast(streakGiftToast);
     }
 
-    if (!isSeededRun()) showTutorialIfNeeded(levelDef.id);
+    if (typeof loadLevel === 'function') {
+      // keep clean sync
+    }
+    if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) {
+      if (!isSeededRun()) showTutorialIfNeeded(levelDef.id);
+    }
     ensureLoop();
   }
 
-  function loadLevel(levelId) {
+  function hideHomeLobby() {
+    sceneEl.classList.remove('in-lobby');
+    if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
+    if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
+  }
+
+  function renderHomeLobby() {
+    if (!homeLobbyEl) return;
+    const curLv = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (progress.currentLevel || 1) - 1))];
+    const curW = getWorld(curLv.world);
+    applyWorldTheme(curW);
+
+    const totalStars = getTotalStars();
+    if (lobbyStarsNumEl) lobbyStarsNumEl.textContent = `${totalStars}`;
+    if (lobbyRankTextEl) lobbyRankTextEl.textContent = getRoyalRankTitle();
+    const s = progress.winStreak || 0;
+    if (lobbyStreakNumEl) lobbyStreakNumEl.textContent = `${s}`;
+    if (lobbyStreakChipEl) lobbyStreakChipEl.classList.toggle('streak-hot', s >= 1);
+    const tools = progress.tools || { hammer: 2, shuffle: 2 };
+    if (lobbyToolsNumEl) lobbyToolsNumEl.textContent = `${(tools.hammer || 0) + (tools.shuffle || 0)}`;
+    if (lobbyWorldBannerEl) lobbyWorldBannerEl.textContent = `DÜNYA ${curW.id} · ${curW.shortName.toUpperCase()}`;
+
+    // Next Palace Monument progress bar
+    const nextMon = PALACE_MONUMENTS.find((m) => !progress.builtMonuments[m.id]) || PALACE_MONUMENTS[PALACE_MONUMENTS.length - 1];
+    const allBuilt = PALACE_MONUMENTS.every((m) => progress.builtMonuments[m.id]);
+    const monW = getWorld(nextMon.world);
+    const canBuild = !allBuilt && totalStars >= nextMon.starsReq;
+    if (lobbyPalaceMonIconEl) lobbyPalaceMonIconEl.innerHTML = ICONS.monument(nextMon.kind, allBuilt || canBuild, monW.accent, 26);
+    if (lobbyPalaceNameEl) lobbyPalaceNameEl.textContent = allBuilt ? 'Tüm 30 Saray Tamamlandı!' : nextMon.name;
+    const pct = allBuilt ? 100 : Math.min(100, Math.round((totalStars / Math.max(1, nextMon.starsReq)) * 100));
+    if (lobbyPalaceBarEl) lobbyPalaceBarEl.style.width = `${pct}%`;
+    if (lobbyPalaceStatEl) lobbyPalaceStatEl.textContent = canBuild ? 'İNŞA ET!' : `${Math.min(totalStars, nextMon.starsReq)}/${nextMon.starsReq}`;
+    if (lobbyPalaceCardBtn) lobbyPalaceCardBtn.classList.toggle('palace-can-build', canBuild);
+
+    // Play Button + Difficulty Badge + Win Streak Gift Hint
+    if (lobbyPlayLabelEl) lobbyPlayLabelEl.textContent = `BÖLÜM ${curLv.id}`;
+    if (lobbyPlayDiffTagEl) {
+      if (curLv.difficulty === 'boss') {
+        lobbyPlayDiffTagEl.className = 'lobby-play-diff diff-boss';
+        lobbyPlayDiffTagEl.textContent = 'BOSS FİNALİ';
+      } else if (curLv.difficulty === 'super') {
+        lobbyPlayDiffTagEl.className = 'lobby-play-diff diff-super';
+        lobbyPlayDiffTagEl.textContent = 'SÜPER ZOR';
+      } else if (curLv.difficulty === 'hard') {
+        lobbyPlayDiffTagEl.className = 'lobby-play-diff diff-hard';
+        lobbyPlayDiffTagEl.textContent = 'ZOR BÖLÜM';
+      } else {
+        lobbyPlayDiffTagEl.className = 'lobby-play-diff hidden';
+      }
+    }
+    if (lobbyStreakGiftHintEl) {
+      if (s >= 1) {
+        const giftLabel = s >= 3 ? 'Seri x' + s + ': Joker + Asa Hediyeli!' : s === 2 ? 'Seri x2: Güneş Bombası Hediyeli!' : 'Seri x1: Yıldırım Hediyeli!';
+        lobbyStreakGiftHintEl.innerHTML = `${ICONS.flame(13)}<span>${giftLabel}</span>`;
+        lobbyStreakGiftHintEl.classList.remove('hidden');
+      } else {
+        lobbyStreakGiftHintEl.classList.add('hidden');
+      }
+    }
+    updatePalaceBadges();
+    updateSoundButton();
+  }
+
+  function showHomeLobby() {
+    closeRoyalMenu();
+    if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
+    if (overlayEl) overlayEl.classList.add('hidden');
+    renderHomeLobby();
+    sceneEl.classList.add('in-lobby');
+    if (homeLobbyEl) homeLobbyEl.classList.remove('hidden');
+  }
+
+  let pendingBriefingLevelId = 1;
+
+  function openPreLevelBriefing(lvId) {
+    const idx = Math.max(0, Math.min(LEVELS.length - 1, lvId - 1));
+    const lv = LEVELS[idx];
+    const w = getWorld(lv.world);
+    pendingBriefingLevelId = lv.id;
+
+    if (preLevelRibbonEl) {
+      const diffCls = lv.difficulty === 'boss' ? 'ribbon-boss' : lv.difficulty === 'super' ? 'ribbon-super' : lv.difficulty === 'hard' ? 'ribbon-hard' : '';
+      const diffPre = lv.difficulty === 'boss' ? 'BOSS · ' : lv.difficulty === 'super' ? 'SÜPER ZOR · ' : lv.difficulty === 'hard' ? 'ZOR · ' : '';
+      preLevelRibbonEl.className = `dialog-ribbon ${diffCls} txt-outline`;
+      preLevelRibbonEl.textContent = `${diffPre}BÖLÜM ${lv.id}`;
+    }
+    if (preLevelTitleEl) preLevelTitleEl.textContent = lv.name;
+    if (preLevelWorldSubEl) {
+      const mvTxt = lv.maxMoves ? ` · ${lv.maxMoves} Hamle` : ' · Sınırsız Hamle';
+      preLevelWorldSubEl.textContent = `Dünya ${w.id} · ${w.shortName}${mvTxt}`;
+    }
+    if (preLevelStarsEl) {
+      const earned = progress.stars[lv.id] || 0;
+      preLevelStarsEl.innerHTML = [1, 2, 3].map((n) => ICONS.star(n <= earned, 24)).join('');
+    }
+    if (preLevelGoalsEl) {
+      preLevelGoalsEl.innerHTML = '';
+      lv.objectives.forEach((obj) => {
+        const tok = document.createElement('div');
+        tok.className = 'obj-token';
+        const iw = document.createElement('span');
+        iw.className = 'obj-token-icon';
+        if (obj.type === 'color') {
+          const g = document.createElement('span');
+          g.className = 'obj-gem-cube';
+          const cDef = (w.palette.colors && w.palette.colors[obj.color]) || w.palette.colors[1];
+          g.style.background = cDef.css;
+          iw.appendChild(g);
+        } else if (obj.type === 'shell') iw.innerHTML = ICONS.shell(w.shellType, 28);
+        else if (obj.type === 'chest') iw.innerHTML = ICONS.chest(28);
+        else if (obj.type === 'booster') iw.innerHTML = ICONS.booster(28, w.id);
+        else if (obj.type === 'chain') iw.innerHTML = ICONS.chain(28);
+        else if (obj.type === 'vine') iw.innerHTML = ICONS.vine(28);
+        else if (obj.type === 'chameleon') iw.innerHTML = ICONS.chameleon(28);
+        else if (obj.type === 'countdown') iw.innerHTML = ICONS.countdown(28);
+        else if (obj.type === 'portal') iw.innerHTML = ICONS.portal(28);
+        else if (obj.type === 'relic') iw.innerHTML = ICONS.relic(28);
+        else iw.innerHTML = ICONS.anyGem(28);
+        tok.appendChild(iw);
+        const bd = document.createElement('span');
+        bd.className = 'obj-count-badge txt-outline';
+        bd.textContent = `${obj.count}`;
+        tok.appendChild(bd);
+        preLevelGoalsEl.appendChild(tok);
+      });
+    }
+    if (preLevelStreakGiftEl) {
+      const s = progress.winStreak || 0;
+      if (s >= 1) {
+        const gTxt = s >= 3 ? `Seri x${s} Hediyesi: Joker + Asa Şarjı!` : s === 2 ? 'Seri x2 Hediyesi: Güneş Bombası!' : 'Seri x1 Hediyesi: Yıldırım Küpü!';
+        preLevelStreakGiftEl.innerHTML = `${ICONS.flame(15)}<span>${gTxt}</span>`;
+        preLevelStreakGiftEl.classList.remove('hidden');
+      } else {
+        preLevelStreakGiftEl.classList.add('hidden');
+      }
+    }
+    if (preLevelTipEl) preLevelTipEl.textContent = lv.tip;
+    if (preLevelOverlayEl) preLevelOverlayEl.classList.remove('hidden');
+  }
+
+  function loadLevel(levelId, keepLobby = false) {
+    if (!keepLobby) hideHomeLobby();
     duelTarget = null;
     duelBannerEl.classList.add('hidden');
     const idx = Math.max(0, Math.min(LEVELS.length - 1, levelId - 1));
@@ -3272,6 +3482,7 @@
   }
 
   function startDailyChallenge() {
+    hideHomeLobby();
     duelTarget = null;
     duelBannerEl.classList.add('hidden');
     mapModalEl.classList.add('hidden');
@@ -3373,7 +3584,7 @@
 
   function updatePalaceBadges() {
     const ready = getReadyMonumentCount();
-    [menuPalacePipEl, palaceTabPipEl, hudBookPipEl].forEach((el) => {
+    [menuPalacePipEl, palaceTabPipEl, hudBookPipEl, lobbyNavPalacePipEl].forEach((el) => {
       if (!el) return;
       el.textContent = el === palaceTabPipEl ? '!' : `${ready}`;
       el.classList.toggle('hidden', ready <= 0);
@@ -3394,6 +3605,7 @@
     renderToolbelt();
     updatePalaceBadges();
     renderPalaceTab();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
 
     const newPalaces = getCompletedPalaceCount();
     playRoyalTrumpet();
@@ -3643,6 +3855,15 @@
     if (bookPagePillEl) {
       bookPagePillEl.textContent = `${bookCurrentPage + 1}/${BOOK_TOTAL_PAGES}`;
     }
+    if (bookPageRangeEl) {
+      bookPageRangeEl.max = `${BOOK_TOTAL_PAGES}`;
+      bookPageRangeEl.value = `${bookCurrentPage + 1}`;
+    }
+    if (bookSliderLabelEl) {
+      const fromLv = startIdx + 1;
+      const toLv = Math.min(LEVELS.length, startIdx + BOOK_PER_PAGE);
+      bookSliderLabelEl.textContent = `Sayfa ${bookCurrentPage + 1}/${BOOK_TOTAL_PAGES} · Bölüm ${fromLv}–${toLv} · ${firstWorld.shortName}`;
+    }
     if (bookPrevBtn) bookPrevBtn.disabled = bookCurrentPage <= 0;
     if (bookNextBtn) bookNextBtn.disabled = bookCurrentPage >= BOOK_TOTAL_PAGES - 1;
 
@@ -3702,7 +3923,8 @@
       if (unlocked) {
         btn.addEventListener('click', () => {
           mapModalEl.classList.add('hidden');
-          loadLevel(lv.id);
+          if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
+          openPreLevelBriefing(lv.id);
         });
       }
       mapContentEl.appendChild(btn);
@@ -4186,6 +4408,73 @@
   if (dockWorldsBtn) dockWorldsBtn.addEventListener('click', () => toggleWorldPicker());
   if (bookPrevBtn) bookPrevBtn.addEventListener('click', () => renderBookPage(bookCurrentPage - 1));
   if (bookNextBtn) bookNextBtn.addEventListener('click', () => renderBookPage(bookCurrentPage + 1));
+  if (bookPagePillEl && bookSliderPopEl) {
+    bookPagePillEl.addEventListener('click', () => {
+      bookSliderPopEl.classList.toggle('hidden');
+    });
+  }
+  if (bookPageRangeEl) {
+    bookPageRangeEl.addEventListener('input', () => {
+      const targetPg = Math.max(0, Math.min(BOOK_TOTAL_PAGES - 1, (parseInt(bookPageRangeEl.value, 10) || 1) - 1));
+      renderBookPage(targetPg);
+    });
+  }
+  if (hudUndoBtn) {
+    hudUndoBtn.addEventListener('click', () => {
+      undoMove();
+      stageWrap.focus({ preventScroll: true });
+    });
+  }
+  if (menuLobbyBtn) {
+    menuLobbyBtn.addEventListener('click', () => showHomeLobby());
+  }
+  if (lobbyPlayBtn) {
+    lobbyPlayBtn.addEventListener('click', () => openPreLevelBriefing(progress.currentLevel || 1));
+  }
+  if (lobbyRankChipBtn) {
+    lobbyRankChipBtn.addEventListener('click', () => openMapModal('palace'));
+  }
+  if (lobbyPalaceCardBtn) {
+    lobbyPalaceCardBtn.addEventListener('click', () => openMapModal('palace'));
+  }
+  if (lobbyNavBookBtn) {
+    lobbyNavBookBtn.addEventListener('click', () => openMapModal('map'));
+  }
+  if (lobbyNavPalaceBtn) {
+    lobbyNavPalaceBtn.addEventListener('click', () => openMapModal('palace'));
+  }
+  if (lobbyNavDailyBtn) {
+    lobbyNavDailyBtn.addEventListener('click', () => startDailyChallenge());
+  }
+  if (lobbyNavDuelBtn) {
+    lobbyNavDuelBtn.addEventListener('click', () => {
+      shareDuelLink(progress.stars[progress.currentLevel] || 3);
+      const lbl = lobbyNavDuelBtn.querySelector('.lobby-nav-lbl');
+      if (lbl) { const o = lbl.textContent; lbl.textContent = 'HAZIR!'; setTimeout(() => { lbl.textContent = o; }, 1600); }
+    });
+  }
+  if (lobbySoundBtn) {
+    lobbySoundBtn.addEventListener('click', () => {
+      progress.sound = !progress.sound;
+      updateSoundButton();
+      if (progress.sound) playClearChord(3, 1);
+      saveProgress();
+    });
+  }
+  if (preLevelCloseBtn) {
+    preLevelCloseBtn.addEventListener('click', () => preLevelOverlayEl.classList.add('hidden'));
+  }
+  if (preLevelOverlayEl) {
+    preLevelOverlayEl.addEventListener('click', (e) => {
+      if (e.target === preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
+    });
+  }
+  if (preLevelStartBtn) {
+    preLevelStartBtn.addEventListener('click', () => {
+      preLevelOverlayEl.classList.add('hidden');
+      loadLevel(pendingBriefingLevelId);
+    });
+  }
   if (dockDuelBtn) {
     dockDuelBtn.addEventListener('click', () => {
       shareDuelLink(progress.stars[levelDef.id] || 3);
@@ -4205,7 +4494,11 @@
       saveProgress();
     });
   }
-  mapCloseBtn.addEventListener('click', () => mapModalEl.classList.add('hidden'));
+  mapCloseBtn.addEventListener('click', () => {
+    mapModalEl.classList.add('hidden');
+    if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+  });
   mapModalEl.addEventListener('click', (e) => {
     if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
   });
@@ -4303,7 +4596,17 @@
   duelBannerIconEl.innerHTML = ICONS.swords(17);
   duelExitBtn.innerHTML = ICONS.close(12);
   crestCrownSlot.innerHTML = ICONS.crown(24);
-  scepterOrbBtn.innerHTML = ICONS.scepter(22);
+  if (scepterOrbIconEl) scepterOrbIconEl.innerHTML = ICONS.scepter(26);
+  else scepterOrbBtn.innerHTML = ICONS.scepter(22);
+  if (lobbyStarIconEl) lobbyStarIconEl.innerHTML = ICONS.star(true, 17);
+  if (lobbyFlameIconEl) lobbyFlameIconEl.innerHTML = ICONS.flame(16);
+  if (lobbyHammerIconEl) lobbyHammerIconEl.innerHTML = ICONS.hammer(16);
+  if (lobbyCrownEmblemEl) lobbyCrownEmblemEl.innerHTML = ICONS.crown(46);
+  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(28);
+  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(28);
+  if (lobbyNavDailyIconEl) lobbyNavDailyIconEl.innerHTML = ICONS.daily(28);
+  if (lobbyNavDuelIconEl) lobbyNavDuelIconEl.innerHTML = ICONS.swords(26);
+  if (preLevelCloseBtn) preLevelCloseBtn.innerHTML = ICONS.close(14);
   hammerIconEl.innerHTML = ICONS.hammer(18);
   shuffleIconEl.innerHTML = ICONS.shuffle(18);
   comboFlameIconEl.innerHTML = ICONS.flame(15);
@@ -4326,9 +4629,11 @@
   updatePalaceBadges();
   const initialDuel = parseDuelFromUrl();
   if (initialDuel) {
+    hideHomeLobby();
     startDuel(initialDuel);
   } else {
-    loadLevel(progress.currentLevel);
+    loadLevel(progress.currentLevel, true);
+    showHomeLobby();
   }
   setTimeout(() => renderNow(), 120);
   setTimeout(() => renderNow(), 400);

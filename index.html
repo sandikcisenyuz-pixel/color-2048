@@ -20,12 +20,11 @@
       <!-- Dynamic World Ambient Particles -->
       <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
 
-      <!-- Compact Corner Menu + 1-Tap Spellbook Trigger + Minimal Floating Goal Tokens + Moves Crest -->
-      <div class="scene-layer menu-anchor">
+      <!-- Dynamic World-Themed Sculpted Royal Top Arch HUD -->
+      <div class="scene-layer menu-anchor top-royal-arch">
         <div class="menu-left-cluster">
-          <button id="menuToggleBtn" type="button" class="royal-btn btn-gold menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)">
+          <button id="menuToggleBtn" type="button" class="royal-btn btn-gold btn-circle menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)" aria-label="Oyun Menüsü">
             <span id="menuToggleIcon" class="menu-trigger-icon"></span>
-            <span class="txt-outline">Menü</span>
             <span id="menuLevelPill" class="menu-level-pill txt-outline">1</span>
             <span id="menuRescuePip" class="menu-rescue-pip hidden" aria-hidden="true"></span>
           </button>
@@ -35,12 +34,12 @@
           </button>
         </div>
 
-        <!-- Frameless Minimal Floating Objective Tokens (Zero Card Box — Lets 3D Sky Shine!) -->
+        <!-- Recessed Carved Objective Well inside Top Arch -->
         <div id="miniObjectives" class="mini-objectives" aria-label="Anlık bölüm hedefleri"></div>
 
-        <!-- Compact Royal Match Moves Shield (Appears cleanly in top-right corner on Levels 11–50 & Daily!) -->
-        <div id="movesCrest" class="moves-crest hidden" aria-label="Kalan hamle hakkı">
-          <span class="moves-crest-label">HAMLE</span>
+        <!-- Iconic Royal Match Circular Moves Medallion (or Level Crest on L1-10) -->
+        <div id="movesCrest" class="moves-crest" aria-label="Kalan hamle hakkı">
+          <span id="movesCrestLabel" class="moves-crest-label">HAMLE</span>
           <span id="movesLeftNum" class="moves-crest-num txt-outline">20</span>
         </div>
 
@@ -95,16 +94,19 @@
             </button>
           </div>
 
-          <!-- 1-Tap Daily Seeded Challenge + Palace Restoration Launchers inside Menu -->
+          <!-- 1-Tap Daily Seeded Challenge + Palace Restoration + Home Lobby inside Menu -->
           <div class="menu-modes-row">
             <button id="menuDailyBtn" type="button" class="royal-btn btn-gold menu-daily-btn">
               <span id="menuDailyIcon"></span>
-              <span class="txt-outline">Günlük Yarış</span>
+              <span class="txt-outline">Günlük</span>
             </button>
             <button id="menuPalaceBtn" type="button" class="royal-btn btn-green menu-palace-btn">
               <span id="menuPalaceIcon"></span>
               <span class="txt-outline">Saraylar</span>
               <span id="menuPalacePip" class="palace-ready-pip hidden">1</span>
+            </button>
+            <button id="menuLobbyBtn" type="button" class="royal-btn btn-blue menu-lobby-btn" title="Ana Lobiye Dön">
+              <span class="txt-outline">Lobi</span>
             </button>
           </div>
 
@@ -153,16 +155,30 @@
 
         <!-- 3D Game Board Column -->
         <div class="board-col">
-          <!-- Carved Next-Cube Pedestal + Ornate Golden Scepter Charge Tube -->
-          <div class="scepter-tray">
-            <div class="next-pedestal">
-              <span class="next-caption">Sıradaki</span>
-              <div id="nextQueueEl" class="next-socket"></div>
+          <!-- Sculpted Bottom Thumb Dock: Next Cube + 1-Tap Undo | Liquid-Gold Scepter Super Orb | Hammer & Shuffle -->
+          <div class="scepter-tray bottom-thumb-dock">
+            <div class="dock-left-group">
+              <div class="next-pedestal" title="Sıradaki düşecek küp">
+                <span class="next-caption">SIRADAKİ</span>
+                <div id="nextQueueEl" class="next-socket"></div>
+              </div>
+              <button id="hudUndoBtn" type="button" class="tool-btn tool-btn-undo" title="Son hamleyi geri al (Z)" aria-label="Geri al">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFDF5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7v6h6" />
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+                </svg>
+              </button>
             </div>
 
-            <div class="scepter-gauge-wrap">
-              <div id="clearMeterEl" class="scepter-tube" aria-label="Kralın Altın Asası doluluk çubuğu"></div>
-              <button id="scepterOrbBtn" type="button" class="scepter-orb" title="Kralın Altın Asası" aria-label="Kralın Altın Asası"></button>
+            <!-- Brawl Stars / Royal Match Rising Liquid-Gold Crystal Scepter Super Orb! -->
+            <div class="scepter-orb-center">
+              <button id="scepterOrbBtn" type="button" class="scepter-orb scepter-super-orb" title="Kralın Altın Asası" aria-label="Kralın Altın Asası">
+                <span id="scepterLiquidFill" class="scepter-liquid-fill" aria-hidden="true"></span>
+                <span class="scepter-orb-glass" aria-hidden="true"></span>
+                <span id="scepterOrbIcon" class="scepter-orb-icon"></span>
+                <span id="scepterPctLabel" class="scepter-pct-badge txt-outline">0/10</span>
+              </button>
+              <div id="clearMeterEl" class="scepter-tube scepter-mini-pips" aria-label="Kralın Altın Asası doluluk çubuğu"></div>
             </div>
 
             <!-- Royal Skill-Earned Toolbelt: Golden Hammer & Board Shuffle -->
@@ -218,6 +234,108 @@
           <div class="overlay-actions">
             <button id="tutorialOkBtn" type="button" class="royal-btn btn-green txt-outline">ANLADIM</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Royal Match Full-Screen Live Home Lobby Screen -->
+      <div id="homeLobby" class="home-lobby hidden" role="region" aria-label="Kral Küp 3D Ana Lobi">
+        <div class="lobby-inner">
+          <!-- Top Resource Header (Stars/Rank | Streak Flame | Tools | Sound) -->
+          <div class="lobby-topbar">
+            <button id="lobbyRankChip" type="button" class="lobby-pill lobby-star-pill" title="Saraylar ve Rütbe">
+              <span id="lobbyStarIcon" class="lobby-pill-icon"></span>
+              <span id="lobbyStarsNum" class="lobby-pill-val txt-outline">0</span>
+              <span id="lobbyRankText" class="lobby-rank-sub">Gezgin</span>
+            </button>
+            <div class="lobby-top-right">
+              <span id="lobbyStreakChip" class="lobby-pill lobby-streak-pill" title="Galibiyet Serisi">
+                <span id="lobbyFlameIcon" class="lobby-pill-icon"></span>
+                <span id="lobbyStreakNum" class="lobby-pill-val txt-outline">0</span>
+              </span>
+              <span class="lobby-pill lobby-tools-pill" title="Kraliyet Araçları (Çekiç + Karıştırıcı)">
+                <span id="lobbyHammerIcon" class="lobby-pill-icon"></span>
+                <span id="lobbyToolsNum" class="lobby-pill-val txt-outline">4</span>
+              </span>
+              <button id="lobbySoundBtn" type="button" class="royal-btn btn-blue btn-circle lobby-sound-btn" title="Ses Aç/Kapat" aria-label="Ses"></button>
+            </div>
+          </div>
+
+          <!-- Hero Crown Emblem & World Banner -->
+          <div class="lobby-hero-head">
+            <div id="lobbyCrownEmblem" class="lobby-crown-emblem"></div>
+            <h1 class="lobby-logo txt-outline">KRAL KÜP 3D</h1>
+            <div id="lobbyWorldBanner" class="lobby-world-ribbon txt-outline">DÜNYA 1 · ÇÖL VAHASI</div>
+          </div>
+
+          <!-- Interactive 3D King Centerpiece + Next Palace Restoration Chip -->
+          <div class="lobby-center-stage">
+            <div class="lobby-king-wrap">
+              <span class="lobby-king-halo" aria-hidden="true"></span>
+              <img id="lobbyKingImg" class="lobby-king-img" src="assets/king_cheer.png" alt="3D Kral" />
+            </div>
+
+            <button id="lobbyPalaceCard" type="button" class="lobby-palace-progress" title="Saraylar ekranını aç">
+              <span id="lobbyPalaceMonIcon" class="lobby-palace-icon"></span>
+              <span class="lobby-palace-meta">
+                <span id="lobbyPalaceName" class="lobby-palace-name">Altın Vaha Çeşmesi</span>
+                <span class="lobby-palace-track"><span id="lobbyPalaceBar" class="lobby-palace-fill"></span></span>
+              </span>
+              <span id="lobbyPalaceStat" class="lobby-palace-stat txt-outline">0/3</span>
+            </button>
+          </div>
+
+          <!-- Giant Royal Match Green PLAY Button + Bottom 4-Tab Nav Shelf -->
+          <div class="lobby-bottom-zone">
+            <div class="lobby-play-wrap">
+              <span id="lobbyPlayDiffTag" class="lobby-play-diff hidden">ZOR BÖLÜM</span>
+              <button id="lobbyPlayBtn" type="button" class="royal-btn btn-green lobby-play-btn">
+                <span id="lobbyPlayLabel" class="lobby-play-main txt-outline">BÖLÜM 1</span>
+                <span id="lobbyPlaySub" class="lobby-play-sub">OYNA</span>
+              </button>
+              <div id="lobbyStreakGiftHint" class="lobby-gift-hint hidden"></div>
+            </div>
+
+            <div class="lobby-nav-bar">
+              <button id="lobbyNavBook" type="button" class="lobby-nav-btn">
+                <span id="lobbyNavBookIcon" class="lobby-nav-icon"></span>
+                <span class="lobby-nav-lbl">KİTAP</span>
+              </button>
+              <button id="lobbyNavPalace" type="button" class="lobby-nav-btn">
+                <span id="lobbyNavPalaceIcon" class="lobby-nav-icon"></span>
+                <span id="lobbyNavPalacePip" class="palace-ready-pip hidden">1</span>
+                <span class="lobby-nav-lbl">SARAYLAR</span>
+              </button>
+              <button id="lobbyNavDaily" type="button" class="lobby-nav-btn">
+                <span id="lobbyNavDailyIcon" class="lobby-nav-icon"></span>
+                <span class="lobby-nav-lbl">GÜNLÜK</span>
+              </button>
+              <button id="lobbyNavDuel" type="button" class="lobby-nav-btn">
+                <span id="lobbyNavDuelIcon" class="lobby-nav-icon"></span>
+                <span class="lobby-nav-lbl">DÜELLO</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pre-Level Royal Parchment Mission Briefing Card (Candy Crush / Royal Match Style!) -->
+      <div id="preLevelOverlay" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-label="Bölüm Görev Kartı">
+        <div class="royal-dialog prelevel-dialog">
+          <button id="preLevelCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+          <div id="preLevelRibbon" class="dialog-ribbon txt-outline">BÖLÜM 11</div>
+          <div id="preLevelTitle" class="prelevel-title">Buzul Kapıları</div>
+          <div id="preLevelWorldSub" class="prelevel-world-sub">Dünya 2 · Buzul Sarayı</div>
+          <div id="preLevelStars" class="prelevel-stars"></div>
+
+          <div class="prelevel-goals-box">
+            <span class="prelevel-goals-kicker">BÖLÜM HEDEFLERİ</span>
+            <div id="preLevelGoals" class="prelevel-goals-row"></div>
+          </div>
+
+          <div id="preLevelStreakGift" class="prelevel-gift-banner hidden"></div>
+          <div id="preLevelTip" class="prelevel-tip"></div>
+
+          <button id="preLevelStartBtn" type="button" class="royal-btn btn-green prelevel-start-btn txt-outline">BAŞLA!</button>
         </div>
       </div>
     </div>
@@ -306,7 +424,11 @@
             <div id="bookChapterLabel" class="book-chapter-label">BÖLÜM I · ÇÖL VAHASI</div>
             <div id="mapContent" class="book-map-stage"></div>
             <div class="book-page-footer">
-              <span id="bookPagePill" class="book-page-pill">1/10</span>
+              <div id="bookSliderPop" class="book-slider-pop hidden">
+                <span id="bookSliderLabel" class="book-slider-label">Sayfa 1 · Bölüm 1–6</span>
+                <input id="bookPageRange" class="book-page-range" type="range" min="1" max="84" value="1" aria-label="Sayfa seçici" />
+              </div>
+              <button id="bookPagePill" type="button" class="book-page-pill" title="Hızlı sayfa kaydırıcıyı aç">1/84</button>
             </div>
           </div>
 
