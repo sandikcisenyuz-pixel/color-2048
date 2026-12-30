@@ -1,0 +1,1487 @@
+// ============================================================================
+// KRAL KÜP 3D — MOBILE-SAFE WEBGL + SEAMLESS CANVAS 2D 3D FALLBACK RENDERER
+// Renders 5 World Trays, Rounded-Bevel Jewel Cubes, World Crust Shells,
+// Sun Bombs, Lightning Beams, Rainbow Jokers, Palace Pillars & Treasure Chests
+// ============================================================================
+
+window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, setCanvas, config) {
+  const { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET } = config;
+
+  // ---- Minimal Column-Major 3D Matrix Math ----
+  function mat4Multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+      out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  }
+
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy / 2);
+    const nf = 1 / (near - far);
+    const out = new Float32Array(16);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+    const cx = Math.cos(rx), sxr = Math.sin(rx);
+    const cy = Math.cos(ry), syr = Math.sin(ry);
+    const cz = Math.cos(rz), szr = Math.sin(rz);
+
+    const r00 = cz * cy,  r01 = -szr, r02 = cz * syr;
+    const r10 = szr * cy, r11 = cz,   r12 = szr * syr;
+    const r20 = -syr,     r21 = 0,    r22 = cy;
+
+    const m00 = r00, m01 = r01, m02 = r02;
+    const m10 = cx * r10 - sxr * r20;
+    const m11 = cx * r11 - sxr * r21;
+    const m12 = cx * r12 - sxr * r22;
+    const m20 = sxr * r10 + cx * r20;
+    const m21 = sxr * r11 + cx * r21;
+    const m22 = sxr * r12 + cx * r22;
+
+    return new Float32Array([
+      m00 * sx, m10 * sx, m20 * sx, 0,
+      m01 * sy, m11 * sy, m21 * sy, 0,
+      m02 * sz, m12 * sz, m22 * sz, 0,
+      tx,       ty,       tz,       1
+    ]);
+  }
+
+  function mat3NormalFromMat4(m) {
+    const a00 = m[0], a01 = m[1], a02 = m[2];
+    const a10 = m[4], a11 = m[5], a12 = m[6];
+    const a20 = m[8], a21 = m[9], a22 = m[10];
+
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+
+    let det = a00 * b01 + a01 * b11 + a02 * b21;
+    if (Math.abs(det) < 1e-8) return new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+    det = 1.0 / det;
+
+    return new Float32Array([
+      b01 * det,
+      b11 * det,
+      b21 * det,
+      (-a22 * a01 + a02 * a21) * det,
+      (a22 * a00 - a02 * a20) * det,
+      (-a21 * a00 + a01 * a20) * det,
+      (a12 * a01 - a02 * a11) * det,
+      (-a12 * a00 + a02 * a10) * det,
+      (a11 * a00 - a01 * a10) * det
+    ]);
+  }
+
+  function projectPt(m, x, y, z, w, h) {
+    const cx = m[0] * x + m[4] * y + m[8]  * z + m[12];
+    const cy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+    const cz = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const cw = m[3] * x + m[7] * y + m[11] * z + m[15] || 1;
+    return {
+      x: (cx / cw * 0.5 + 0.5) * w,
+      y: (0.5 - cy / cw * 0.5) * h,
+      z: cz / cw,
+      w: cw
+    };
+  }
+
+  function createRoundedBoxMesh(hx, hy, hz, radius, bevelSegs = 6) {
+    const r = Math.min(radius, hx * 0.95, hy * 0.95, hz * 0.95);
+    const cx = hx - r, cy = hy - r, cz = hz - r;
+
+    function buildStops(halfExtent, core) {
+      const k = core / halfExtent;
+      const stops = [];
+      for (let i = 0; i <= bevelSegs; i++) stops.push(-1 + (1 - k) * (i / bevelSegs));
+      stops.push(0);
+      for (let i = 0; i <= bevelSegs; i++) stops.push(k + (1 - k) * (i / bevelSegs));
+      return stops;
+    }
+
+    const stopsX = buildStops(hx, cx);
+    const stopsY = buildStops(hy, cy);
+    const stopsZ = buildStops(hz, cz);
+
+    const faces = [
+      { n: [0, 1, 0],  u: [1, 0, 0],  v: [0, 0, -1], su: stopsX, sv: stopsZ },
+      { n: [0, -1, 0], u: [1, 0, 0],  v: [0, 0, 1],  su: stopsX, sv: stopsZ },
+      { n: [0, 0, 1],  u: [1, 0, 0],  v: [0, 1, 0],  su: stopsX, sv: stopsY },
+      { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0],  su: stopsX, sv: stopsY },
+      { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0],  su: stopsZ, sv: stopsY },
+      { n: [-1, 0, 0], u: [0, 0, 1],  v: [0, 1, 0],  su: stopsZ, sv: stopsY }
+    ];
+
+    const positions = [];
+    const normals = [];
+    const indices = [];
+    let vertOffset = 0;
+
+    for (let fi = 0; fi < faces.length; fi++) {
+      const f = faces[fi];
+      const su = f.su, sv = f.sv;
+      const nu = su.length, nv = sv.length;
+
+      for (let j = 0; j < nv; j++) {
+        const tv = sv[j];
+        for (let i = 0; i < nu; i++) {
+          const tu = su[i];
+          const qx = (f.n[0] + f.u[0] * tu + f.v[0] * tv) * hx;
+          const qy = (f.n[1] + f.u[1] * tu + f.v[1] * tv) * hy;
+          const qz = (f.n[2] + f.u[2] * tu + f.v[2] * tv) * hz;
+
+          const px = Math.max(-cx, Math.min(cx, qx));
+          const py = Math.max(-cy, Math.min(cy, qy));
+          const pz = Math.max(-cz, Math.min(cz, qz));
+
+          const dx = qx - px, dy = qy - py, dz = qz - pz;
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const nx = dx / len, ny = dy / len, nz = dz / len;
+
+          positions.push(px + nx * r, py + ny * r, pz + nz * r);
+          normals.push(nx, ny, nz);
+        }
+      }
+
+      for (let j = 0; j < nv - 1; j++) {
+        for (let i = 0; i < nu - 1; i++) {
+          const a = vertOffset + j * nu + i;
+          const b = a + 1;
+          const c = a + nu + 1;
+          const d = a + nu;
+          indices.push(a, b, c, a, c, d);
+        }
+      }
+      vertOffset += nu * nv;
+    }
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
+  // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
+  const cubeVS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uProjView;
+    uniform mat4 uModel;
+    uniform mat3 uNormalMat;
+    varying vec3 vWorldPos;
+    varying vec3 vLocalPos;
+    varying vec3 vLocalNorm;
+    varying vec3 vBasisX;
+    varying vec3 vBasisY;
+    varying vec3 vBasisZ;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vLocalPos = aPos;
+      vLocalNorm = aNorm;
+      vBasisX = uNormalMat * vec3(1.0, 0.0, 0.0);
+      vBasisY = uNormalMat * vec3(0.0, 1.0, 0.0);
+      vBasisZ = uNormalMat * vec3(0.0, 0.0, 1.0);
+      gl_Position = uProjView * wp;
+    }
+  `;
+
+  // uTileType:
+  //  -1.0 = World Board Slab
+  //   0.0 = Royal Jewel Block (optional uShell = 1.0 or 2.0 crust overlay)
+  //   1.0 = Sun Bomb (3x3 explosive power cube)
+  //   2.0 = Horizontal Lightning Beam Cube
+  //   3.0 = Vertical Lightning Beam Cube
+  //   4.0 = Rainbow Joker Prism Cube
+  //   5.0 = Immovable Palace Pillar
+  //   6.0 = Royal Treasure Chest (uShell = remaining hp 1..2)
+  const cubeFS = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 vWorldPos;
+    varying vec3 vLocalPos;
+    varying vec3 vLocalNorm;
+    varying vec3 vBasisX;
+    varying vec3 vBasisY;
+    varying vec3 vBasisZ;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uColor;
+    uniform vec3 uTrimColor;
+    uniform vec3 uShellColor;
+    uniform vec3 uShellDark;
+    uniform float uTileType;
+    uniform float uShell;
+    uniform float uFlash;
+    uniform float uTime;
+
+    float sdRoundBox(vec2 p, vec2 b, float r) {
+      vec2 q = abs(p) - b + vec2(r);
+      return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    vec3 rainbowHue(float t) {
+      return 0.54 + 0.44 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+    }
+
+    void main() {
+      vec3 ln = normalize(vLocalNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L1 = normalize(vec3(-0.58, 0.76, 0.34));
+      vec3 L2 = normalize(vec3(0.62, 0.48, -0.44));
+      vec3 Ltop = normalize(vec3(-0.18, 0.94, 0.28));
+
+      vec3 col = uColor;
+
+      // -------------------------------------------------------------
+      // BOARD TRAY (uTileType < -0.5)
+      // -------------------------------------------------------------
+      if (uTileType < -0.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float grain = sin(vLocalPos.x * 4.8 + sin(vLocalPos.z * 3.4) * 1.1) * 0.022
+                    + sin(vLocalPos.z * 7.2 - vLocalPos.x * 2.9) * 0.014;
+        vec3 stoneCol = uColor * (1.0 + grain);
+
+        float topMask = smoothstep(0.78, 0.96, ln.y);
+        float dRim = sdRoundBox(vLocalPos.xz, vec2(${(BOARD_SPAN / 2 - 0.165).toFixed(4)}), 0.12);
+        float rimTrim = (1.0 - smoothstep(0.014, 0.028, abs(dRim))) * topMask;
+        float rimGroove = (1.0 - smoothstep(0.022, 0.052, abs(dRim))) * (1.0 - rimTrim) * topMask;
+
+        float sideMask = 1.0 - smoothstep(0.25, 0.55, abs(ln.y));
+        float sideTrim = (1.0 - smoothstep(0.018, 0.036, abs(vLocalPos.y))) * sideMask * 0.78;
+        float trayTrim = clamp(rimTrim + sideTrim, 0.0, 1.0);
+
+        float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.16;
+        float trayLit = clamp(d1 * 0.62 + d2 * 0.32 + 0.34, 0.0, 1.02);
+
+        vec3 litStone = mix(stoneCol * 0.60, stoneCol * 1.03, trayLit) * (1.0 - rimGroove * 0.36);
+        float rimEdge = pow(max(1.0 - abs(N.y), 0.0001), 2.0) * max(N.y, 0.0) * 0.13;
+        litStone += uTrimColor * rimEdge * 0.9;
+
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        vec3 trimCol = mix(uTrimColor * 0.44, uTrimColor, clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.96, 0.82) * pow(ndh1, 44.0) * 0.52;
+
+        col = mix(litStone, trimCol, trayTrim);
+
+      // -------------------------------------------------------------
+      // PALACE PILLAR OBSTACLE (uTileType > 4.5 && uTileType < 5.5)
+      // -------------------------------------------------------------
+      } else if (uTileType > 4.5 && uTileType < 5.5) {
+        float sideMask = 1.0 - smoothstep(0.55, 0.85, abs(ln.y));
+        float angleCoord = abs(ln.x) > abs(ln.z) ? vLocalPos.z : vLocalPos.x;
+        float flutes = sin(angleCoord * 24.0) * sideMask;
+        vec3 tFlute = abs(ln.x) > abs(ln.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+        vec3 nLoc = normalize(ln - tFlute * (cos(angleCoord * 24.0) * 0.12 * sideMask));
+        vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
+
+        float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.18;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+
+        // Capital & base royal metal bands + carved top emblem
+        float band = (1.0 - smoothstep(0.035, 0.055, abs(abs(vLocalPos.y) - 0.34))) * sideMask;
+        float topRing = (1.0 - smoothstep(0.018, 0.032, abs(length(vLocalPos.xz) - 0.23))) * smoothstep(0.85, 0.98, ln.y);
+        float trimMask = clamp(band + topRing, 0.0, 1.0);
+
+        vec3 stone = uColor * (0.94 + 0.08 * flutes);
+        vec3 litStone = mix(stone * 0.44, stone * 1.05, clamp(d1 * 0.82 + d2 + 0.10, 0.0, 1.0))
+                      + vec3(1.0, 0.97, 0.90) * pow(ndh1, 32.0) * 0.14;
+        vec3 trimLit = mix(uTrimColor * 0.45, uTrimColor * 1.05, clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.96, 0.80) * pow(ndh1, 46.0) * 0.56;
+        col = mix(litStone, trimLit, trimMask);
+
+      // -------------------------------------------------------------
+      // ROYAL TREASURE CHEST (uTileType > 5.5)
+      // -------------------------------------------------------------
+      } else if (uTileType > 5.5) {
+        vec3 an = abs(ln);
+        vec2 fuv = (an.y >= an.x && an.y >= an.z) ? vLocalPos.xz
+                 : (an.x >= an.z ? vLocalPos.zy : vLocalPos.xy);
+        float maxAxis = max(an.x, max(an.y, an.z));
+        float flatMask = smoothstep(0.82, 0.96, maxAxis);
+
+        // Wood planks + gold frame straps + glowing ruby center lock clasp
+        float woodGrain = sin(fuv.y * 28.0) * 0.045;
+        vec3 woodBase = vec3(0.45, 0.24, 0.11) * (1.0 + woodGrain);
+
+        float dFrame = sdRoundBox(fuv, vec2(0.285, 0.285), 0.06);
+        float outerGold = (1.0 - smoothstep(0.022, 0.040, abs(dFrame))) * flatMask;
+        float strapV = (1.0 - smoothstep(0.036, 0.052, abs(fuv.x))) * flatMask;
+        float seamH = (1.0 - smoothstep(0.014, 0.026, abs(fuv.y))) * flatMask;
+        float claspBox = (1.0 - smoothstep(0.085, 0.105, max(abs(fuv.x), abs(fuv.y)))) * flatMask;
+        float rubyGem = (1.0 - smoothstep(0.044, 0.060, abs(fuv.x) + abs(fuv.y))) * flatMask;
+
+        // Cracked glowing golden treasure light peeking out when hp == 1 (uShell < 1.5)!
+        float crackedGlow = 0.0;
+        if (uShell < 1.5) {
+          float pulse = 0.65 + 0.35 * sin(uTime * 6.0);
+          float crack = (1.0 - smoothstep(0.018, 0.042, abs(fuv.y + sin(fuv.x * 16.0) * 0.025))) * flatMask;
+          crackedGlow = crack * pulse;
+        }
+
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.16;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+
+        vec3 litWood = mix(woodBase * 0.42, woodBase * 1.06, clamp(d1 * 0.82 + d2 + 0.10, 0.0, 1.0));
+        litWood *= (1.0 - seamH * 0.55);
+
+        vec3 goldLit = mix(vec3(0.46, 0.27, 0.06), vec3(1.0, 0.82, 0.28), clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.96, 0.78) * pow(ndh1, 36.0) * 0.68;
+        vec3 rubyLit = mix(vec3(0.48, 0.05, 0.10), vec3(1.0, 0.22, 0.30), clamp(d1 * 0.85 + 0.20, 0.0, 1.0))
+                     + vec3(1.0, 0.92, 0.92) * pow(ndh1, 48.0) * 0.72;
+
+        float goldMask = clamp(outerGold + strapV + claspBox, 0.0, 1.0);
+        col = mix(litWood, goldLit, goldMask);
+        col = mix(col, rubyLit, rubyGem);
+        col += vec3(1.0, 0.86, 0.32) * crackedGlow * 0.95;
+
+      // -------------------------------------------------------------
+      // GEM CUBES + SPECIAL POWER CUBES (uTileType 0..4)
+      // -------------------------------------------------------------
+      } else {
+        vec3 an = abs(ln);
+        vec2 fuv;
+        vec3 tAxis;
+        vec3 bAxis;
+        float maxAxis;
+        if (an.y >= an.x && an.y >= an.z) {
+          fuv = vLocalPos.xz;
+          tAxis = vec3(1.0, 0.0, 0.0);
+          bAxis = vec3(0.0, 0.0, 1.0);
+          maxAxis = an.y;
+        } else if (an.x >= an.z) {
+          fuv = vLocalPos.zy;
+          tAxis = vec3(0.0, 0.0, 1.0);
+          bAxis = vec3(0.0, 1.0, 0.0);
+          maxAxis = an.x;
+        } else {
+          fuv = vLocalPos.xy;
+          tAxis = vec3(1.0, 0.0, 0.0);
+          bAxis = vec3(0.0, 1.0, 0.0);
+          maxAxis = an.z;
+        }
+
+        float flatMask = smoothstep(0.92, 0.992, maxAxis);
+
+        // ---- SPECIAL POWER CUBE 1: SUN BOMB (3x3 BLAST) ----
+        if (uTileType > 0.5 && uTileType < 1.5) {
+          float pulse = 0.55 + 0.45 * sin(uTime * 5.2);
+          float rDist = length(fuv);
+          float ang = atan(fuv.y, fuv.x + 0.0001);
+          float rays = 0.145 + 0.055 * cos(ang * 8.0 + uTime * 1.4);
+          float sunCore = (1.0 - smoothstep(rays - 0.025, rays + 0.020, rDist)) * flatMask;
+          float hotCenter = (1.0 - smoothstep(0.065, 0.115, rDist)) * flatMask;
+          float dFrame = sdRoundBox(fuv, vec2(0.270, 0.270), 0.072);
+          float goldRing = (1.0 - smoothstep(0.016, 0.030, abs(dFrame))) * flatMask;
+
+          vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          vec3 H1 = normalize(L1 + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+          vec3 obsidian = mix(vec3(0.11, 0.07, 0.06), vec3(0.32, 0.17, 0.10), clamp(d1 * 0.85 + 0.10, 0.0, 1.0))
+                        + vec3(1.0, 0.72, 0.30) * pow(ndh1, 56.0) * 0.48
+                        + vec3(1.0, 0.65, 0.18) * pow(nv, 3.0) * (0.25 + 0.25 * pulse);
+          vec3 goldLit = mix(vec3(0.55, 0.30, 0.05), vec3(1.0, 0.82, 0.26), d1)
+                       + vec3(1.0, 0.96, 0.75) * pow(ndh1, 32.0) * 0.70;
+          vec3 molten = mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.96, 0.62), clamp(hotCenter + pulse * 0.35, 0.0, 1.0));
+
+          col = mix(obsidian, goldLit, goldRing);
+          col = mix(col, molten, sunCore);
+          col += vec3(1.0, 0.58, 0.12) * (1.0 - smoothstep(0.08, 0.30, rDist)) * 0.32 * pulse * flatMask;
+
+        // ---- SPECIAL POWER CUBE 2 & 3: HORIZONTAL / VERTICAL LIGHTNING BEAM ----
+        } else if (uTileType > 1.5 && uTileType < 3.5) {
+          float pulse = 0.55 + 0.45 * sin(uTime * 6.4);
+          // For beam_h (2.0): stripe runs along X on top/front/back; for beam_v (3.0): runs along Z on top, Y on sides
+          float axisDist = (uTileType < 2.5)
+            ? (an.y > 0.7 ? abs(vLocalPos.z) : abs(vLocalPos.y))
+            : (an.y > 0.7 ? abs(vLocalPos.x) : abs(vLocalPos.y));
+          float alongCoord = (uTileType < 2.5) ? fuv.x : fuv.y;
+          float perpCoord = (uTileType < 2.5) ? fuv.y : fuv.x;
+
+          float band = 1.0 - smoothstep(0.075, 0.115, axisDist);
+          float chevron = 1.0 - smoothstep(0.025, 0.048, abs(abs(alongCoord) - 0.19 + abs(perpCoord) * 0.72));
+          float arrowMask = chevron * step(abs(perpCoord), 0.16) * flatMask;
+
+          vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          vec3 H1 = normalize(L1 + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+          vec3 body = mix(vec3(0.06, 0.22, 0.48), vec3(0.14, 0.62, 0.98), clamp(d1 * 0.85 + 0.12, 0.0, 1.0))
+                    + vec3(0.82, 0.96, 1.0) * pow(ndh1, 64.0) * 0.65
+                    + vec3(0.45, 0.90, 1.0) * pow(nv, 3.2) * 0.35;
+          vec3 bolt = mix(vec3(0.40, 0.92, 1.0), vec3(1.0, 0.98, 0.78), clamp(0.45 + 0.45 * pulse, 0.0, 1.0));
+          col = mix(body, bolt, clamp(band * 0.82 + arrowMask, 0.0, 1.0));
+
+        // ---- SPECIAL POWER CUBE 4: RAINBOW JOKER PRISM GEM ----
+        } else if (uTileType > 3.5 && uTileType < 4.5) {
+          vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          vec3 H1 = normalize(L1 + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+          float phase = uTime * 0.38 + (vLocalPos.x + vLocalPos.y + vLocalPos.z) * 0.65;
+          vec3 prism = rainbowHue(phase);
+          vec3 litPrism = mix(prism * 0.45, prism * 1.06, clamp(d1 * 0.82 + 0.18, 0.0, 1.0));
+
+          // Gleaming 8-point white-gold star medallion on all 6 faces
+          float dStar1 = abs(fuv.x) + abs(fuv.y);
+          float dStar2 = max(abs(fuv.x), abs(fuv.y)) * 1.28;
+          float star = (1.0 - smoothstep(0.145, 0.175, min(dStar1, dStar2))) * flatMask;
+          float dFrame = sdRoundBox(fuv, vec2(0.268, 0.268), 0.072);
+          float goldRing = (1.0 - smoothstep(0.014, 0.026, abs(dFrame))) * flatMask;
+
+          vec3 starCol = vec3(1.0, 0.98, 0.88) + vec3(0.25, 0.20, 0.05) * sin(uTime * 5.0);
+          col = mix(litPrism, vec3(1.0, 0.88, 0.42), goldRing);
+          col = mix(col, starCol, star * 0.92);
+          col += vec3(1.0, 0.98, 0.95) * (pow(ndh1, 56.0) * 0.72 + pow(nv, 3.0) * 0.28);
+
+        // ---- NORMAL ROYAL JEWEL BLOCK (uTileType == 0.0) + OPTIONAL CRUST SHELL ----
+        } else {
+          float dFrame = sdRoundBox(fuv, vec2(0.266, 0.266), 0.072);
+          float goldBand = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
+          float frameGroove = (1.0 - smoothstep(0.018, 0.042, abs(dFrame))) * (1.0 - goldBand) * flatMask;
+
+          vec2 qf = abs(fuv) - vec2(0.266 - 0.072);
+          vec2 gfAbs = (max(qf.x, qf.y) > 0.0)
+            ? normalize(max(qf, 0.0) + vec2(0.0001))
+            : (qf.x > qf.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+          vec2 frameGrad = gfAbs * vec2(fuv.x < 0.0 ? -1.0 : 1.0, fuv.y < 0.0 ? -1.0 : 1.0);
+
+          float dDia = abs(fuv.x) + abs(fuv.y);
+          float diaGold = (1.0 - smoothstep(0.008, 0.017, abs(dDia - 0.148))) * flatMask;
+          float diaGroove = (1.0 - smoothstep(0.012, 0.028, abs(dDia - 0.148))) * (1.0 - diaGold) * flatMask;
+
+          vec2 qSign = vec2(
+            smoothstep(-0.014, 0.014, fuv.x) * 2.0 - 1.0,
+            smoothstep(-0.014, 0.014, fuv.y) * 2.0 - 1.0
+          );
+          float diaBevelZone = smoothstep(0.052, 0.072, dDia) * (1.0 - smoothstep(0.132, 0.146, dDia)) * flatMask;
+          float diaTable = (1.0 - smoothstep(0.052, 0.068, dDia)) * flatMask;
+
+          float frameDhDd = clamp(-dFrame / 0.020, -1.0, 1.0) * goldBand * 0.28;
+          vec2 diaDh = -qSign * diaBevelZone * 0.30;
+          float diaRingDhDd = clamp(-(dDia - 0.148) / 0.014, -1.0, 1.0) * diaGold * 0.22;
+          vec2 totalDh = frameGrad * frameDhDd + diaDh + qSign * diaRingDhDd;
+
+          vec3 nLoc = normalize(ln - totalDh.x * tAxis - totalDh.y * bAxis);
+          vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
+
+          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.15;
+          float sandBounce = max(-N.y, 0.0) * 0.14;
+
+          vec3 H1 = normalize(L1 + V);
+          vec3 Htop = normalize(Ltop + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float ndht = max(dot(N, Htop), 0.0001);
+          float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+          float isGoldBlock = smoothstep(0.68, 0.86, uColor.r)
+                            * smoothstep(0.56, 0.72, uColor.g)
+                            * (1.0 - smoothstep(0.42, 0.66, uColor.b));
+
+          float grooveAO = clamp(frameGroove * 0.44 + diaGroove * 0.38, 0.0, 0.56);
+          grooveAO *= mix(1.0, 1.24, isGoldBlock);
+
+          vec3 deepTone = (uColor * uColor * 0.58 + uColor * 0.42) * 0.42;
+          vec3 sunTint = mix(vec3(1.0), vec3(1.0, 0.96, 0.86), 0.55);
+          vec3 jewelBase = mix(
+            deepTone,
+            uColor * 0.98 * sunTint,
+            clamp(d1 * 0.84 + d2 + 0.06, 0.0, 1.0)
+          );
+          jewelBase += uColor * vec3(0.76, 0.88, 1.0) * d2 * 0.24;
+          jewelBase += mix(uColor, vec3(1.0, 0.78, 0.42), 0.42) * sandBounce;
+          jewelBase += (uColor * 0.35 + vec3(0.14, 0.12, 0.08)) * diaTable * (0.28 + 0.42 * d1);
+          jewelBase *= (1.0 - grooveAO);
+
+          float specBroad = pow(ndht, 24.0) * 0.13;
+          float specCrisp = pow(ndh1, 78.0) * 0.48 + pow(ndht, 52.0) * 0.24;
+          float gemSparkle = pow(ndh1, 46.0) * (diaTable * 0.34 + diaBevelZone * 0.22);
+          float fresnel = pow(nv, 3.8) * 0.12;
+
+          vec3 jewelCol = jewelBase
+            + vec3(1.0, 0.965, 0.875) * (specBroad + specCrisp + gemSparkle)
+            + vec3(0.84, 0.93, 1.0) * fresnel * (0.22 + 0.78 * max(N.y, 0.0));
+
+          vec3 goldLight = mix(uTrimColor, vec3(1.0, 0.95, 0.74), isGoldBlock);
+          vec3 goldDark  = mix(uTrimColor * 0.44, vec3(0.54, 0.34, 0.08), isGoldBlock);
+          float goldSpec = pow(ndh1, 34.0) * 0.68 + pow(ndht, 22.0) * 0.28;
+          vec3 goldCol = mix(goldDark, goldLight, clamp(d1 * 0.86 + d2 + 0.14, 0.0, 1.0))
+                       + vec3(1.0, 0.96, 0.78) * goldSpec;
+
+          float goldMask = clamp(goldBand + diaGold * 0.92, 0.0, 1.0);
+          col = mix(jewelCol, goldCol, goldMask);
+
+          // WORLD CRUST SHELL OVERLAY (uShell == 1.0 cracked, uShell == 2.0 thick!)
+          if (uShell > 0.5) {
+            float thick = step(1.5, uShell);
+            // Leave center diamond peeking cleanly so player ALWAYS sees the hidden color!
+            float windowRadius = mix(0.20, 0.13, thick);
+            float crustMask = smoothstep(windowRadius - 0.025, windowRadius + 0.035, dDia);
+            // Add tactile stone/ice facets & visible fracture cracks when shell == 1
+            float rocky = sin(vLocalPos.x * 18.0 + vLocalPos.y * 13.0) * cos(vLocalPos.z * 16.0 - vLocalPos.x * 11.0);
+            vec3 crustCol = mix(uShellDark, uShellColor, clamp(d1 * 0.78 + 0.24 + rocky * 0.14, 0.0, 1.0));
+            crustCol += vec3(1.0, 0.98, 0.95) * pow(ndh1, 24.0) * 0.24;
+
+            // Crack lines across the shell (stronger when shell == 1, glowing subtly in magma world)
+            float crackLine = 1.0 - smoothstep(0.012, 0.026, abs(fuv.x - fuv.y * 0.85 + sin(fuv.y * 18.0) * 0.03));
+            float crackLine2 = 1.0 - smoothstep(0.012, 0.026, abs(fuv.x * 0.7 + fuv.y + cos(fuv.x * 16.0) * 0.03));
+            float cracks = clamp((crackLine + crackLine2 * (1.0 - thick)) * flatMask, 0.0, 1.0);
+            crustCol = mix(crustCol, uShellDark * 0.65, cracks * 0.75);
+
+            // Outer crust opacity: thick covers bevels heavily, cracked shell is lighter
+            float shellOpacity = mix(0.76, 0.93, thick) * clamp(crustMask + (1.0 - flatMask) * 0.85, 0.0, 1.0);
+            col = mix(col, crustCol, shellOpacity);
+          }
+        }
+      }
+
+      col = mix(col, vec3(1.0, 0.985, 0.92), uFlash);
+
+      vec3 hi = 0.82 + (col - 0.82) / (1.0 + max(col - 0.82, 0.0) * 3.6);
+      col = mix(col, hi, step(0.82, col));
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  const quadVS = `
+    attribute vec2 aQuad;
+    uniform mat4 uProjView;
+    uniform mat4 uModel;
+    varying vec2 vUV;
+    void main() {
+      vUV = aQuad;
+      gl_Position = uProjView * uModel * vec4(aQuad.x * 0.5, 0.0, aQuad.y * 0.5, 1.0);
+    }
+  `;
+
+  // uMode: 0.0 = soft shadow, 1.0 = recessed grid slot, 2.0 = shockwave ring, 3.0 = glowing laser beam bar
+  const quadFS = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 vUV;
+    uniform float uMode;
+    uniform vec3 uColor;
+    uniform vec3 uBorderColor;
+    uniform float uAlpha;
+    uniform float uBlur;
+
+    float sdRoundBox(vec2 p, vec2 b, float r) {
+      vec2 q = abs(p) - b + vec2(r);
+      return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    void main() {
+      if (uMode < 0.5) {
+        float d = sdRoundBox(vUV, vec2(0.56, 0.56), 0.22);
+        float a = (1.0 - smoothstep(-0.18, 0.34 + uBlur, d)) * uAlpha;
+        gl_FragColor = vec4(uColor * a, a);
+      } else if (uMode < 1.5) {
+        float d = sdRoundBox(vUV, vec2(0.94, 0.94), 0.26);
+        float mask = 1.0 - smoothstep(-0.018, 0.018, d);
+        if (mask < 0.01) discard;
+        float borderBand = smoothstep(-0.075, -0.02, d);
+        float topInsetShadow = smoothstep(-0.48, -0.94, vUV.y) * 0.22;
+        float innerDepth = smoothstep(-0.24, -0.01, d) * 0.10;
+        vec3 col = mix(uColor * (1.0 - topInsetShadow - innerDepth), uBorderColor, borderBand * 0.85);
+        float a = mask * uAlpha;
+        gl_FragColor = vec4(col * a, a);
+      } else if (uMode < 2.5) {
+        float d = abs(sdRoundBox(vUV, vec2(0.76, 0.76), 0.26));
+        float ring = (1.0 - smoothstep(0.0, 0.12, d)) * uAlpha;
+        float goldCore = 1.0 - smoothstep(0.0, 0.045, d);
+        vec3 ringCol = mix(uColor, vec3(1.0, 0.90, 0.52), goldCore * 0.58);
+        gl_FragColor = vec4(ringCol * ring, ring);
+      } else {
+        // Blazing energy beam bar (horizontal or vertical depending on model scale)
+        float core = 1.0 - smoothstep(0.0, 0.45, abs(vUV.y));
+        float glow = 1.0 - smoothstep(0.0, 0.98, abs(vUV.y));
+        float endFade = 1.0 - smoothstep(0.82, 1.0, abs(vUV.x));
+        vec3 col = mix(uColor, vec3(1.0, 0.99, 0.92), core * 0.82);
+        float a = glow * endFade * uAlpha;
+        gl_FragColor = vec4(col * a, a);
+      }
+    }
+  `;
+
+  let gl = null, ctx2d = null, renderMode = 'none';
+  let cubeProg = null, quadProg = null;
+  let cubeMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let uCube = {}, uQuad = {};
+  let lastCamState = null;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    if (!sh) return null;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('Shader compile error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  function linkProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.warn('Program link error:', gl.getProgramInfoLog(prog));
+      gl.deleteProgram(prog);
+      return null;
+    }
+    return prog;
+  }
+
+  function uploadMesh(mesh) {
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW);
+
+    const normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+
+    return { posBuf, normBuf, idxBuf, count: mesh.indices.length };
+  }
+
+  function switchToCanvas2DFallback() {
+    gl = null;
+    const oldCanvas = getCanvas();
+    const fresh = document.createElement('canvas');
+    fresh.id = 'glCanvas';
+    fresh.className = 'stage-canvas';
+    oldCanvas.replaceWith(fresh);
+    setCanvas(fresh);
+    ctx2d = fresh.getContext('2d');
+    renderMode = ctx2d ? '2d' : 'none';
+  }
+
+  function init() {
+    const canvas = getCanvas();
+    try {
+      const opts = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+      gl = canvas.getContext('webgl', opts)
+        || canvas.getContext('experimental-webgl', opts)
+        || canvas.getContext('webgl', { alpha: true, preserveDrawingBuffer: true });
+    } catch (_) {
+      gl = null;
+    }
+
+    if (!gl) {
+      switchToCanvas2DFallback();
+      return renderMode;
+    }
+
+    cubeProg = linkProgram(cubeVS, cubeFS);
+    quadProg = linkProgram(quadVS, quadFS);
+    if (!cubeProg || !quadProg) {
+      switchToCanvas2DFallback();
+      return renderMode;
+    }
+
+    uCube = {
+      aPos: gl.getAttribLocation(cubeProg, 'aPos'),
+      aNorm: gl.getAttribLocation(cubeProg, 'aNorm'),
+      uProjView: gl.getUniformLocation(cubeProg, 'uProjView'),
+      uModel: gl.getUniformLocation(cubeProg, 'uModel'),
+      uNormalMat: gl.getUniformLocation(cubeProg, 'uNormalMat'),
+      uCamPos: gl.getUniformLocation(cubeProg, 'uCamPos'),
+      uColor: gl.getUniformLocation(cubeProg, 'uColor'),
+      uTrimColor: gl.getUniformLocation(cubeProg, 'uTrimColor'),
+      uShellColor: gl.getUniformLocation(cubeProg, 'uShellColor'),
+      uShellDark: gl.getUniformLocation(cubeProg, 'uShellDark'),
+      uTileType: gl.getUniformLocation(cubeProg, 'uTileType'),
+      uShell: gl.getUniformLocation(cubeProg, 'uShell'),
+      uFlash: gl.getUniformLocation(cubeProg, 'uFlash'),
+      uTime: gl.getUniformLocation(cubeProg, 'uTime')
+    };
+
+    uQuad = {
+      aQuad: gl.getAttribLocation(quadProg, 'aQuad'),
+      uProjView: gl.getUniformLocation(quadProg, 'uProjView'),
+      uModel: gl.getUniformLocation(quadProg, 'uModel'),
+      uMode: gl.getUniformLocation(quadProg, 'uMode'),
+      uColor: gl.getUniformLocation(quadProg, 'uColor'),
+      uBorderColor: gl.getUniformLocation(quadProg, 'uBorderColor'),
+      uAlpha: gl.getUniformLocation(quadProg, 'uAlpha'),
+      uBlur: gl.getUniformLocation(quadProg, 'uBlur')
+    };
+
+    cubeMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL, 7));
+    boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
+
+    quadVBO = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1,-1,  -1,1,  1,1,   -1,-1,  1,1,  1,-1]),
+      gl.STATIC_DRAW
+    );
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      switchToCanvas2DFallback();
+    });
+
+    renderMode = 'webgl';
+    return renderMode;
+  }
+
+  function resizeCanvas() {
+    const canvas = getCanvas();
+    const cw = stageWrap.clientWidth || 320;
+    const ch = stageWrap.clientHeight || 280;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(cw * dpr));
+    const h = Math.max(1, Math.round(ch * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      if (gl) gl.viewport(0, 0, w, h);
+    }
+    return { w, h, dpr, cw, ch };
+  }
+
+  function computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY) {
+    const aspect = w / Math.max(1, h);
+    const distScale = aspect < 1.15 ? 1.15 / Math.max(0.76, aspect) : 1.0;
+    const camPos = [
+      BASE_CAM[0] + (shakeX || 0),
+      BASE_CAM[1] * distScale + (shakeY || 0),
+      BASE_CAM[2] * distScale
+    ];
+    const proj = mat4Perspective((34 * Math.PI) / 180, aspect, 0.5, 45.0);
+    const view = mat4LookAt(camPos, [CAM_TARGET[0] + (shakeX || 0) * 0.4, CAM_TARGET[1], CAM_TARGET[2]], [0, 1, 0]);
+    const projView = mat4Multiply(proj, view);
+    const boardRot = mat4TRS(0, 0, 0, tiltX, 0, tiltZ, 1, 1, 1);
+    return { camPos, projView, boardRot };
+  }
+
+  function tileTypeCode(kind) {
+    switch (kind) {
+      case 'bomb':   return 1.0;
+      case 'beam_h': return 2.0;
+      case 'beam_v': return 3.0;
+      case 'joker':  return 4.0;
+      case 'pillar': return 5.0;
+      case 'chest':  return 6.0;
+      default:       return 0.0;
+    }
+  }
+
+  function bindCubeMeshGL(mesh) {
+    if (uQuad.aQuad >= 0 && uQuad.aQuad !== uCube.aPos && uQuad.aQuad !== uCube.aNorm) {
+      gl.disableVertexAttribArray(uQuad.aQuad);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.enableVertexAttribArray(uCube.aPos);
+    gl.vertexAttribPointer(uCube.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+    gl.enableVertexAttribArray(uCube.aNorm);
+    gl.vertexAttribPointer(uCube.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idxBuf);
+  }
+
+  function bindQuadGL() {
+    if (uCube.aNorm >= 0 && uCube.aNorm !== uQuad.aQuad) gl.disableVertexAttribArray(uCube.aNorm);
+    if (uCube.aPos >= 0 && uCube.aPos !== uQuad.aQuad) gl.disableVertexAttribArray(uCube.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
+    gl.enableVertexAttribArray(uQuad.aQuad);
+    gl.vertexAttribPointer(uQuad.aQuad, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  function drawMeshGL(mesh, modelMat, rgb, tileType, shell, flash) {
+    gl.uniformMatrix4fv(uCube.uModel, false, modelMat);
+    gl.uniformMatrix3fv(uCube.uNormalMat, false, mat3NormalFromMat4(modelMat));
+    gl.uniform3fv(uCube.uColor, rgb);
+    gl.uniform1f(uCube.uTileType, tileType);
+    gl.uniform1f(uCube.uShell, shell || 0);
+    gl.uniform1f(uCube.uFlash, flash || 0);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  // ---- CANVAS 2D 3D FALLBACK HELPERS ----
+  function rgbToCss(c, alpha = 1) {
+    const r = Math.round(Math.max(0, Math.min(1, c[0])) * 255);
+    const g = Math.round(Math.max(0, Math.min(1, c[1])) * 255);
+    const b = Math.round(Math.max(0, Math.min(1, c[2])) * 255);
+    return alpha < 1 ? `rgba(${r},${g},${b},${alpha.toFixed(3)})` : `rgb(${r},${g},${b})`;
+  }
+
+  function convexHull2D(pts) {
+    const sorted = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lower = [];
+    for (let i = 0; i < sorted.length; i++) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], sorted[i]) <= 0) lower.pop();
+      lower.push(sorted[i]);
+    }
+    const upper = [];
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], sorted[i]) <= 0) upper.pop();
+      upper.push(sorted[i]);
+    }
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+
+  function tracePoly(ctx, pts) {
+    if (pts.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+  }
+
+  function shadeStudio2D(rgb, nx, ny, nz, flash = 0) {
+    const l1x = -0.571, l1y = 0.749, l1z = 0.335;
+    const d1 = Math.max(0, Math.min(1, (nx * l1x + ny * l1y + nz * l1z + 0.18) / 1.18));
+    const d2 = Math.max(0, nx * 0.69 + ny * 0.53 - nz * 0.49) * 0.15;
+    const sandBounce = Math.max(0, -ny) * 0.12;
+    const lit = Math.min(1, d1 * 0.84 + d2 + 0.07);
+    const sunTint = [1.0, 0.975, 0.92];
+    const sandTint = [1.0, 0.78, 0.42];
+    const out = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      const deep = (rgb[k] * rgb[k] * 0.58 + rgb[k] * 0.42) * 0.43;
+      let v = deep + (rgb[k] * 0.98 * sunTint[k] - deep) * lit + (rgb[k] * 0.58 + sandTint[k] * 0.42) * sandBounce;
+      v = v + (1 - v) * flash;
+      out[k] = Math.max(0, Math.min(1, v));
+    }
+    return out;
+  }
+
+  const CUBE_FACES_2D = [
+    { n: [0, 1, 0],  c: [[-1, 1,-1], [ 1, 1,-1], [ 1, 1, 1], [-1, 1, 1]] },
+    { n: [0,-1, 0],  c: [[-1,-1, 1], [ 1,-1, 1], [ 1,-1,-1], [-1,-1,-1]] },
+    { n: [0, 0, 1],  c: [[-1, 1, 1], [ 1, 1, 1], [ 1,-1, 1], [-1,-1, 1]] },
+    { n: [0, 0,-1],  c: [[ 1, 1,-1], [-1, 1,-1], [-1,-1,-1], [ 1,-1,-1]] },
+    { n: [1, 0, 0],  c: [[ 1, 1, 1], [ 1, 1,-1], [ 1,-1,-1], [ 1,-1, 1]] },
+    { n: [-1, 0, 0], c: [[-1, 1,-1], [-1, 1, 1], [-1,-1, 1], [-1,-1,-1]] }
+  ];
+
+  const TAN_HALF_FOV = Math.tan((17 * Math.PI) / 180);
+
+  function projectFaceLocalPt(mvp, f, u, v, w, h) {
+    const n = f.n;
+    let x, y, z;
+    if (n[1] !== 0) { x = u; y = n[1] * HALF_S; z = v; }
+    else if (n[0] !== 0) { x = n[0] * HALF_S; y = v; z = u; }
+    else { x = u; y = v; z = n[2] * HALF_S; }
+    return projectPt(mvp, x, y, z, w, h);
+  }
+
+  function drawRoundedCube2D(ctx, mvp, model, camPos, item, world, timeSec, w, h) {
+    const kind = item.kind || 'gem';
+    const shell = item.shell || 0;
+    const flash = item.flash || 0;
+    let rgb = item.rgb;
+
+    if (kind === 'bomb') rgb = [0.22, 0.13, 0.09];
+    else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.12, 0.56, 0.94];
+    else if (kind === 'joker') {
+      const t = timeSec * 0.45;
+      rgb = [
+        0.54 + 0.42 * Math.cos(6.283 * t),
+        0.54 + 0.42 * Math.cos(6.283 * (t + 0.33)),
+        0.54 + 0.42 * Math.cos(6.283 * (t + 0.67))
+      ];
+    } else if (kind === 'pillar') rgb = world.pillarRgb;
+    else if (kind === 'chest') rgb = [0.46, 0.25, 0.11];
+
+    const core = HALF_S - CUBE_BEVEL;
+    const pCenter = projectPt(mvp, 0, 0, 0, w, h);
+    const worldScale = Math.hypot(model[0], model[1], model[2]) || 1;
+    const rPx = Math.max(1.8, (CUBE_BEVEL * worldScale / Math.max(0.5, pCenter.w)) * (h / (2 * TAN_HALF_FOV)));
+
+    const corePts = [];
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sy = -1; sy <= 1; sy += 2) {
+        for (let sz = -1; sz <= 1; sz += 2) {
+          corePts.push(projectPt(mvp, sx * core, sy * core, sz * core, w, h));
+        }
+      }
+    }
+    const hull = convexHull2D(corePts);
+    if (hull.length < 3) return;
+
+    const baseShade = shadeStudio2D(rgb, 0.2, 0.1, 0.6, flash);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    tracePoly(ctx, hull);
+    ctx.fillStyle = rgbToCss(baseShade);
+    ctx.strokeStyle = rgbToCss(baseShade);
+    ctx.lineWidth = rPx * 2.02;
+    ctx.fill();
+    ctx.stroke();
+
+    const nMat = mat3NormalFromMat4(model);
+    const wx = model[12], wy = model[13], wz = model[14];
+    const vx = camPos[0] - wx, vy = camPos[1] - wy, vz = camPos[2] - wz;
+    const isGoldBlock = kind === 'gem' && rgb[0] > 0.78 && rgb[1] > 0.64 && rgb[2] < 0.56;
+
+    const visible = [];
+    for (let i = 0; i < CUBE_FACES_2D.length; i++) {
+      const f = CUBE_FACES_2D[i];
+      const nx = nMat[0] * f.n[0] + nMat[3] * f.n[1] + nMat[6] * f.n[2];
+      const ny = nMat[1] * f.n[0] + nMat[4] * f.n[1] + nMat[7] * f.n[2];
+      const nz = nMat[2] * f.n[0] + nMat[5] * f.n[1] + nMat[8] * f.n[2];
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      const nnx = nx / nLen, nny = ny / nLen, nnz = nz / nLen;
+      const viewDot = nnx * vx + nny * vy + nnz * vz;
+      if (viewDot > -0.15) visible.push({ f, nx: nnx, ny: nny, nz: nnz, viewDot });
+    }
+    visible.sort((a, b) => a.viewDot - b.viewDot);
+
+    const faceScale = HALF_S - CUBE_BEVEL * 0.55;
+    for (let i = 0; i < visible.length; i++) {
+      const vf = visible[i];
+      const fPts = vf.f.c.map((pt) => projectPt(mvp, pt[0] * faceScale, pt[1] * faceScale, pt[2] * faceScale, w, h));
+      const col = shadeStudio2D(rgb, vf.nx, vf.ny, vf.nz, flash);
+      tracePoly(ctx, fPts);
+      ctx.fillStyle = rgbToCss(col);
+      ctx.strokeStyle = rgbToCss(col);
+      ctx.lineWidth = rPx * 0.92;
+      ctx.fill();
+      ctx.stroke();
+
+      if (rPx >= 4.0 && vf.viewDot > 0.25) {
+        const litFace = Math.max(0.35, Math.min(1, 0.52 + vf.ny * 0.45 - vf.nx * 0.22));
+        const trimCss = rgbToCss(world.trimRgb, 0.92 * litFace);
+
+        if (kind === 'gem') {
+          const k = 0.266;
+          const framePts = [
+            projectFaceLocalPt(mvp, vf.f, -k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k,  k, w, h),
+            projectFaceLocalPt(mvp, vf.f, -k,  k, w, h)
+          ];
+          tracePoly(ctx, framePts);
+          ctx.strokeStyle = isGoldBlock ? `rgba(110,62,10,${(0.55 * litFace).toFixed(3)})` : `rgba(45,22,6,${(0.36 * litFace).toFixed(3)})`;
+          ctx.lineWidth = Math.max(2.0, rPx * 0.34);
+          ctx.stroke();
+          ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.92 * litFace).toFixed(3)})` : trimCss;
+          ctx.lineWidth = Math.max(1.2, rPx * 0.18);
+          ctx.stroke();
+
+          if (shell > 0) {
+            tracePoly(ctx, fPts);
+            ctx.strokeStyle = rgbToCss(world.shellRgb, shell > 1 ? 0.94 : 0.78);
+            ctx.lineWidth = Math.max(3, rPx * (shell > 1 ? 1.1 : 0.72));
+            ctx.stroke();
+          }
+
+          const dr = 0.148;
+          let dTop = projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h);
+          let dRight = projectFaceLocalPt(mvp, vf.f, dr, 0, w, h);
+          let dBot = projectFaceLocalPt(mvp, vf.f, 0, dr, w, h);
+          let dLeft = projectFaceLocalPt(mvp, vf.f, -dr, 0, w, h);
+          const dMid = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+          if (dTop.y > dBot.y) { const t = dTop; dTop = dBot; dBot = t; }
+          if (dLeft.x > dRight.x) { const t = dLeft; dLeft = dRight; dRight = t; }
+          tracePoly(ctx, [dLeft, dTop, dRight, dMid]);
+          ctx.fillStyle = `rgba(255,250,224,${(0.24 * litFace).toFixed(3)})`;
+          ctx.fill();
+          tracePoly(ctx, [dTop, dRight, dBot, dLeft]);
+          ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.9 * litFace).toFixed(3)})` : trimCss;
+          ctx.lineWidth = Math.max(1.0, rPx * 0.13);
+          ctx.stroke();
+        } else if (kind === 'bomb') {
+          const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+          const pr = projectFaceLocalPt(mvp, vf.f, 0.21, 0, w, h);
+          const rad = Math.max(3, Math.hypot(pr.x - pc.x, pr.y - pc.y));
+          const grad = ctx.createRadialGradient(pc.x, pc.y, rad * 0.1, pc.x, pc.y, rad);
+          grad.addColorStop(0, '#FFF7B8');
+          grad.addColorStop(0.55, '#F59E0B');
+          grad.addColorStop(1, 'rgba(234,88,12,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(pc.x, pc.y, rad * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (kind === 'beam_h' || kind === 'beam_v') {
+          const a1 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f, -0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0, -0.32, w, h);
+          const a2 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f,  0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0,  0.32, w, h);
+          ctx.strokeStyle = '#FEF9C3';
+          ctx.lineWidth = Math.max(2.6, rPx * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(a1.x, a1.y);
+          ctx.lineTo(a2.x, a2.y);
+          ctx.stroke();
+        } else if (kind === 'joker') {
+          const dr = 0.19;
+          const pts = [
+            projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h),
+            projectFaceLocalPt(mvp, vf.f, dr, 0, w, h),
+            projectFaceLocalPt(mvp, vf.f, 0, dr, w, h),
+            projectFaceLocalPt(mvp, vf.f, -dr, 0, w, h)
+          ];
+          tracePoly(ctx, pts);
+          ctx.fillStyle = 'rgba(255,252,235,0.92)';
+          ctx.fill();
+        } else if (kind === 'chest') {
+          const k = 0.27;
+          const fBox = [
+            projectFaceLocalPt(mvp, vf.f, -k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k,  k, w, h),
+            projectFaceLocalPt(mvp, vf.f, -k,  k, w, h)
+          ];
+          tracePoly(ctx, fBox);
+          ctx.strokeStyle = 'rgba(250,204,21,0.92)';
+          ctx.lineWidth = Math.max(2, rPx * 0.28);
+          ctx.stroke();
+          const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+          ctx.fillStyle = shell < 1.5 ? '#FEF08A' : '#EF4444';
+          ctx.beginPath();
+          ctx.arc(pc.x, pc.y, Math.max(3, rPx * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (kind === 'pillar') {
+          const k = 0.24;
+          const fBox = [
+            projectFaceLocalPt(mvp, vf.f, -k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k, -k, w, h),
+            projectFaceLocalPt(mvp, vf.f,  k,  k, w, h),
+            projectFaceLocalPt(mvp, vf.f, -k,  k, w, h)
+          ];
+          tracePoly(ctx, fBox);
+          ctx.strokeStyle = trimCss;
+          ctx.lineWidth = Math.max(1.4, rPx * 0.20);
+          ctx.stroke();
+        }
+      }
+
+      if (vf.ny > 0.35 && kind !== 'pillar') {
+        const g = ctx.createLinearGradient(fPts[0].x, fPts[0].y, fPts[2].x, fPts[2].y);
+        g.addColorStop(0, `rgba(255,248,224,${(0.30 * vf.ny).toFixed(3)})`);
+        g.addColorStop(0.45, `rgba(255,246,220,${(0.08 * vf.ny).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---- MAIN RENDER ENTRY POINT ----
+  function render(scene) {
+    const { w, h, dpr } = resizeCanvas();
+    const { world, tiltX, tiltZ, shakeX, shakeY, timeSec, cellXZ, drawQueue, shardAnims, ringAnims, beamAnims } = scene;
+    const { camPos, projView, boardRot } = computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY);
+    lastCamState = { projView, boardRot, w, h, dpr };
+
+    if (renderMode === 'webgl') {
+      if (!gl || gl.isContextLost()) {
+        switchToCanvas2DFallback();
+      } else {
+        gl.viewport(0, 0, w, h);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // PASS 0: Grounded drop shadow under 3D tray
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.useProgram(quadProg);
+        gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
+        bindQuadGL();
+        gl.uniform1f(uQuad.uMode, 0.0);
+        gl.uniform3fv(uQuad.uColor, [0.02, 0.02, 0.04]);
+        gl.uniform3fv(uQuad.uBorderColor, world.borderRgb);
+        gl.uniform1f(uQuad.uAlpha, 0.44);
+        gl.uniform1f(uQuad.uBlur, 0.22);
+        const trayShadowMat = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS - 0.04, 0.16, 0, 0, 0, BOARD_SPAN * 1.38, 1, BOARD_SPAN * 1.38));
+        gl.uniformMatrix4fv(uQuad.uModel, false, trayShadowMat);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        // PASS 1: Carved World 3D Board Slab
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        gl.useProgram(cubeProg);
+        gl.uniformMatrix4fv(uCube.uProjView, false, projView);
+        gl.uniform3fv(uCube.uCamPos, camPos);
+        gl.uniform3fv(uCube.uTrimColor, world.trimRgb);
+        gl.uniform3fv(uCube.uShellColor, world.shellRgb);
+        gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
+        gl.uniform1f(uCube.uTime, timeSec);
+        bindCubeMeshGL(boardMeshGL);
+        const slabModel = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1));
+        drawMeshGL(boardMeshGL, slabModel, world.boardRgb, -1.0, 0, 0);
+
+        // PASS 2: Recessed 4x4 Slots + Contact Shadows + Shockwave Rings
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.useProgram(quadProg);
+        gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
+        bindQuadGL();
+
+        gl.uniform1f(uQuad.uMode, 1.0);
+        gl.uniform3fv(uQuad.uColor, world.slotRgb);
+        gl.uniform3fv(uQuad.uBorderColor, world.borderRgb);
+        gl.uniform1f(uQuad.uAlpha, 0.98);
+        gl.uniform1f(uQuad.uBlur, 0.0);
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const p = cellXZ(r, c);
+            const m = mat4Multiply(boardRot, mat4TRS(p.x, 0.004, p.z, 0, 0, 0, CUBE_SIDE * 1.02, 1, CUBE_SIDE * 1.02));
+            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+        }
+
+        gl.uniform1f(uQuad.uMode, 0.0);
+        gl.uniform3fv(uQuad.uColor, [0.02, 0.02, 0.04]);
+        for (let i = 0; i < drawQueue.length; i++) {
+          const item = drawQueue[i];
+          const lift = Math.max(0, item.y - HALF_S);
+          const liftRatio = Math.min(1, lift / 1.1);
+          const sc = (1.30 + liftRatio * 0.34) * Math.min(item.sx, item.sz);
+          const alpha = Math.max(0, 0.56 * (1 - liftRatio * 0.58) * Math.min(1, item.sx));
+          if (alpha < 0.01) continue;
+          gl.uniform1f(uQuad.uAlpha, alpha);
+          gl.uniform1f(uQuad.uBlur, liftRatio * 0.28);
+          const m = mat4Multiply(boardRot, mat4TRS(item.x + 0.04, 0.010, item.z + 0.06, 0, 0, 0, sc, 1, sc));
+          gl.uniformMatrix4fv(uQuad.uModel, false, m);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        if (ringAnims.length > 0) {
+          gl.uniform1f(uQuad.uMode, 2.0);
+          gl.uniform1f(uQuad.uBlur, 0.0);
+          for (let i = 0; i < ringAnims.length; i++) {
+            const rg = ringAnims[i];
+            gl.uniform3fv(uQuad.uColor, rg.rgb);
+            gl.uniform1f(uQuad.uAlpha, rg.alpha);
+            const m = mat4Multiply(boardRot, mat4TRS(rg.x, 0.022, rg.z, 0, 0, 0, rg.scale, 1, rg.scale));
+            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+        }
+
+        // PASS 3: 3D Rounded-Bevel Cubes, Boosters, Obstacles & Shards
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        gl.useProgram(cubeProg);
+        gl.uniformMatrix4fv(uCube.uProjView, false, projView);
+        gl.uniform3fv(uCube.uCamPos, camPos);
+        gl.uniform3fv(uCube.uTrimColor, world.trimRgb);
+        gl.uniform3fv(uCube.uShellColor, world.shellRgb);
+        gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
+        gl.uniform1f(uCube.uTime, timeSec);
+        bindCubeMeshGL(cubeMeshGL);
+
+        for (let i = 0; i < drawQueue.length; i++) {
+          const item = drawQueue[i];
+          const m = mat4Multiply(
+            boardRot,
+            mat4TRS(item.x, item.y, item.z, item.rx, item.ry, item.rz, item.sx, item.sy, item.sz)
+          );
+          const tCode = tileTypeCode(item.kind);
+          const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;
+          drawMeshGL(cubeMeshGL, m, colRgb, tCode, item.shell || 0, item.flash || 0);
+        }
+
+        for (let i = 0; i < shardAnims.length; i++) {
+          const sp = shardAnims[i];
+          const m = mat4Multiply(
+            boardRot,
+            mat4TRS(sp.x, sp.y, sp.z, sp.rx, sp.ry, sp.rz, sp.sc, sp.sc, sp.sc)
+          );
+          drawMeshGL(cubeMeshGL, m, sp.rgb, 0.0, 0, sp.flash != null ? sp.flash : 0.14);
+        }
+
+        // PASS 4: Blazing 3D Lightning Beam Bars (above cubes!)
+        if (beamAnims && beamAnims.length > 0) {
+          gl.enable(gl.BLEND);
+          gl.depthMask(false);
+          gl.useProgram(quadProg);
+          gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
+          bindQuadGL();
+          gl.uniform1f(uQuad.uMode, 3.0);
+          gl.uniform1f(uQuad.uBlur, 0.0);
+          for (let i = 0; i < beamAnims.length; i++) {
+            const bm = beamAnims[i];
+            gl.uniform3fv(uQuad.uColor, bm.rgb);
+            gl.uniform1f(uQuad.uAlpha, bm.alpha);
+            const rotY = bm.axis === 'v' ? Math.PI / 2 : 0;
+            const m = mat4Multiply(boardRot, mat4TRS(bm.x, 0.56, bm.z, 0, rotY, 0, BOARD_SPAN * 1.05, 1, bm.thickness));
+            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+        }
+        return;
+      }
+    }
+
+    // ---- CANVAS 2D 3D FALLBACK ----
+    if (renderMode === '2d' && ctx2d) {
+      ctx2d.clearRect(0, 0, w, h);
+      const boardMVP = mat4Multiply(projView, boardRot);
+      const hb = BOARD_SPAN / 2;
+
+      const shPts = [
+        projectPt(boardMVP, -hb, -BOARD_THICKNESS - 0.03, -hb + 0.16, w, h),
+        projectPt(boardMVP,  hb, -BOARD_THICKNESS - 0.03, -hb + 0.16, w, h),
+        projectPt(boardMVP,  hb, -BOARD_THICKNESS - 0.03,  hb + 0.16, w, h),
+        projectPt(boardMVP, -hb, -BOARD_THICKNESS - 0.03,  hb + 0.16, w, h)
+      ];
+      ctx2d.save();
+      ctx2d.shadowColor = 'rgba(0,0,0,0.48)';
+      ctx2d.shadowBlur = w * 0.045;
+      ctx2d.shadowOffsetY = h * 0.02;
+      ctx2d.lineJoin = 'round';
+      tracePoly(ctx2d, shPts);
+      ctx2d.fillStyle = rgbToCss(world.boardRgb, 0.9);
+      ctx2d.strokeStyle = rgbToCss(world.boardRgb, 0.9);
+      ctx2d.lineWidth = w * 0.035;
+      ctx2d.fill();
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      const topPts = [
+        projectPt(boardMVP, -hb, 0, -hb, w, h),
+        projectPt(boardMVP,  hb, 0, -hb, w, h),
+        projectPt(boardMVP,  hb, 0,  hb, w, h),
+        projectPt(boardMVP, -hb, 0,  hb, w, h)
+      ];
+      const botPts = [
+        projectPt(boardMVP, -hb, -BOARD_THICKNESS, -hb, w, h),
+        projectPt(boardMVP,  hb, -BOARD_THICKNESS, -hb, w, h),
+        projectPt(boardMVP,  hb, -BOARD_THICKNESS,  hb, w, h),
+        projectPt(boardMVP, -hb, -BOARD_THICKNESS,  hb, w, h)
+      ];
+      ctx2d.save();
+      ctx2d.lineJoin = 'round';
+      const trayRadius = w * 0.032;
+      const sideRgb = world.boardRgb.map((v) => v * 0.72);
+      tracePoly(ctx2d, botPts);
+      ctx2d.fillStyle = rgbToCss(sideRgb);
+      ctx2d.strokeStyle = rgbToCss(sideRgb);
+      ctx2d.lineWidth = trayRadius;
+      ctx2d.fill();
+      ctx2d.stroke();
+      tracePoly(ctx2d, [topPts[3], topPts[2], botPts[2], botPts[3]]);
+      ctx2d.fill();
+      ctx2d.stroke();
+      tracePoly(ctx2d, topPts);
+      ctx2d.fillStyle = rgbToCss(world.boardRgb);
+      ctx2d.strokeStyle = rgbToCss(world.boardRgb);
+      ctx2d.lineWidth = trayRadius;
+      ctx2d.fill();
+      ctx2d.stroke();
+
+      const rimHb = hb - 0.165;
+      const goldRimPts = [
+        projectPt(boardMVP, -rimHb, 0.002, -rimHb, w, h),
+        projectPt(boardMVP,  rimHb, 0.002, -rimHb, w, h),
+        projectPt(boardMVP,  rimHb, 0.002,  rimHb, w, h),
+        projectPt(boardMVP, -rimHb, 0.002,  rimHb, w, h)
+      ];
+      tracePoly(ctx2d, goldRimPts);
+      ctx2d.strokeStyle = rgbToCss(world.trimRgb, 0.85);
+      ctx2d.lineWidth = Math.max(2, w * 0.0075);
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      const hs = CUBE_SIDE * 0.45;
+      ctx2d.save();
+      ctx2d.lineJoin = 'round';
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const p = cellXZ(r, c);
+          const sp = [
+            projectPt(boardMVP, p.x - hs, 0.005, p.z - hs, w, h),
+            projectPt(boardMVP, p.x + hs, 0.005, p.z - hs, w, h),
+            projectPt(boardMVP, p.x + hs, 0.005, p.z + hs, w, h),
+            projectPt(boardMVP, p.x - hs, 0.005, p.z + hs, w, h)
+          ];
+          tracePoly(ctx2d, sp);
+          ctx2d.fillStyle = rgbToCss(world.slotRgb);
+          ctx2d.strokeStyle = rgbToCss(world.borderRgb, 0.85);
+          ctx2d.lineWidth = Math.max(2, w * 0.008);
+          ctx2d.fill();
+          ctx2d.stroke();
+        }
+      }
+      ctx2d.restore();
+
+      for (let i = 0; i < drawQueue.length; i++) {
+        const item = drawQueue[i];
+        const lift = Math.max(0, item.y - HALF_S);
+        const liftRatio = Math.min(1, lift / 1.1);
+        const pc = projectPt(boardMVP, item.x + 0.03, 0.01, item.z + 0.05, w, h);
+        const pr = projectPt(boardMVP, item.x + HALF_S * 1.15, 0.01, item.z + 0.05, w, h);
+        const rad = Math.max(4, Math.hypot(pr.x - pc.x, pr.y - pc.y) * (1 + liftRatio * 0.22) * Math.min(item.sx, item.sz));
+        const alpha = Math.max(0, 0.48 * (1 - liftRatio * 0.55) * Math.min(1, item.sx));
+        if (alpha < 0.01) continue;
+        const g = ctx2d.createRadialGradient(pc.x, pc.y, rad * 0.2, pc.x, pc.y, rad);
+        g.addColorStop(0, `rgba(0,0,0,${alpha.toFixed(3)})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx2d.fillStyle = g;
+        ctx2d.beginPath();
+        ctx2d.ellipse(pc.x, pc.y, rad, rad * 0.72, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      for (let i = 0; i < ringAnims.length; i++) {
+        const rg = ringAnims[i];
+        const pc = projectPt(boardMVP, rg.x, 0.02, rg.z, w, h);
+        const pr = projectPt(boardMVP, rg.x + rg.scale * 0.45, 0.02, rg.z, w, h);
+        const rad = Math.max(4, Math.hypot(pr.x - pc.x, pr.y - pc.y));
+        ctx2d.strokeStyle = rgbToCss(rg.rgb, rg.alpha);
+        ctx2d.lineWidth = Math.max(2, w * 0.01);
+        ctx2d.beginPath();
+        ctx2d.ellipse(pc.x, pc.y, rad, rad * 0.74, 0, 0, Math.PI * 2);
+        ctx2d.stroke();
+      }
+
+      const all3D = [];
+      for (let i = 0; i < drawQueue.length; i++) {
+        const it = drawQueue[i];
+        const model = mat4Multiply(boardRot, mat4TRS(it.x, it.y, it.z, it.rx, it.ry, it.rz, it.sx, it.sy, it.sz));
+        const mvp = mat4Multiply(projView, model);
+        const cp = projectPt(mvp, 0, 0, 0, w, h);
+        all3D.push({ model, mvp, depth: cp.w, item: it });
+      }
+      for (let i = 0; i < shardAnims.length; i++) {
+        const sp = shardAnims[i];
+        const model = mat4Multiply(boardRot, mat4TRS(sp.x, sp.y, sp.z, sp.rx, sp.ry, sp.rz, sp.sc, sp.sc, sp.sc));
+        const mvp = mat4Multiply(projView, model);
+        const cp = projectPt(mvp, 0, 0, 0, w, h);
+        all3D.push({ model, mvp, depth: cp.w, item: { kind: 'gem', rgb: sp.rgb, shell: 0, flash: 0.14 } });
+      }
+      all3D.sort((a, b) => b.depth - a.depth);
+      for (let i = 0; i < all3D.length; i++) {
+        drawRoundedCube2D(ctx2d, all3D[i].mvp, all3D[i].model, camPos, all3D[i].item, world, timeSec, w, h);
+      }
+
+      if (beamAnims && beamAnims.length > 0) {
+        ctx2d.save();
+        ctx2d.lineCap = 'round';
+        for (let i = 0; i < beamAnims.length; i++) {
+          const bm = beamAnims[i];
+          const p1 = bm.axis === 'h'
+            ? projectPt(boardMVP, -hb, 0.56, bm.z, w, h)
+            : projectPt(boardMVP, bm.x, 0.56, -hb, w, h);
+          const p2 = bm.axis === 'h'
+            ? projectPt(boardMVP, hb, 0.56, bm.z, w, h)
+            : projectPt(boardMVP, bm.x, 0.56, hb, w, h);
+          ctx2d.strokeStyle = rgbToCss(bm.rgb, bm.alpha * 0.85);
+          ctx2d.lineWidth = Math.max(8, w * 0.04 * bm.thickness);
+          ctx2d.beginPath();
+          ctx2d.moveTo(p1.x, p1.y);
+          ctx2d.lineTo(p2.x, p2.y);
+          ctx2d.stroke();
+          ctx2d.strokeStyle = `rgba(255,255,245,${(bm.alpha * 0.95).toFixed(3)})`;
+          ctx2d.lineWidth = Math.max(3, w * 0.015 * bm.thickness);
+          ctx2d.stroke();
+        }
+        ctx2d.restore();
+      }
+    }
+  }
+
+  // Exact 3D screen-space cell picker for tapping Power Cubes (Bomb / Beam / Joker)!
+  function pickCellAtClientPos(clientX, clientY, cellXZ) {
+    if (!lastCamState) return null;
+    const rect = stageWrap.getBoundingClientRect();
+    const px = (clientX - rect.left) * lastCamState.dpr;
+    const py = (clientY - rect.top) * lastCamState.dpr;
+    const boardMVP = mat4Multiply(lastCamState.projView, lastCamState.boardRot);
+    let best = null;
+    let bestDist = Infinity;
+    const maxHit = Math.min(lastCamState.w, lastCamState.h) * 0.14;
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const pos = cellXZ(r, c);
+        const pt = projectPt(boardMVP, pos.x, HALF_S, pos.z, lastCamState.w, lastCamState.h);
+        const dist = Math.hypot(pt.x - px, pt.y - py);
+        if (dist < bestDist && dist <= maxHit) {
+          bestDist = dist;
+          best = { r, c };
+        }
+      }
+    }
+    return best;
+  }
+
+  return { init, render, pickCellAtClientPos };
+};

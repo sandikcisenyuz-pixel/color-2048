@@ -1,0 +1,2146 @@
+// ============================================================================
+// KRAL KÜP 3D — 50-LEVEL KINGDOM CAMPAIGN GAME ENGINE
+// Boosters (Bomb, H/V Beam, Rainbow Joker), World Obstacles (Shells, Pillars,
+// Chests), King's Active Golden Scepter, Save-the-King Crisis Rounds & 50-Map
+// ============================================================================
+
+(() => {
+  const WORLDS = window.KRAL_WORLDS;
+  const LEVELS = window.KRAL_LEVELS;
+
+  const SIZE = 4;
+  const MIN_CLEAR = 2;
+  const MAX_CLEAR = 4;
+  const SPAWN_PER_MOVE = 1;
+  const KING_CHARGE_MAX = 10;
+  const PROGRESS_KEY = 'kral_kup_50_progress_v1';
+
+  const CUBE_SIDE = 1.0;
+  const HALF_S = 0.5;
+  const CUBE_BEVEL = 0.178;
+  const CELL_GAP = 0.17;
+  const PITCH = CUBE_SIDE + CELL_GAP;
+  const BOARD_SPAN = SIZE * CUBE_SIDE + (SIZE - 1) * CELL_GAP + 0.52;
+  const BOARD_THICKNESS = 0.34;
+  const BASE_CAM = [0, 8.15, 6.20];
+  const CAM_TARGET = [0, 0.24, 0.12];
+
+  const CLEAR_NOTES = [329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+
+  // ---- DOM References ----
+  const sceneEl = document.getElementById('worldScene');
+  const particlesEl = document.getElementById('ambientParticles');
+  const stageWrap = document.getElementById('stageWrap');
+  let canvas = document.getElementById('glCanvas');
+
+  const mapBtn = document.getElementById('mapBtn');
+  const levelBadgeEl = document.getElementById('levelBadge');
+  const worldNameEl = document.getElementById('worldNameEl');
+  const soundBtn = document.getElementById('soundBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const objectivesBarEl = document.getElementById('objectivesBar');
+  const rescueBarWrap = document.getElementById('rescueBarWrap');
+  const rescueLabelEl = document.getElementById('rescueLabel');
+  const rescueFillEl = document.getElementById('rescueFill');
+
+  const nextQueueEl = document.getElementById('nextQueueEl');
+  const clearMeterEl = document.getElementById('clearMeterEl');
+  const kingPowerTagEl = document.getElementById('kingPowerTag');
+
+  const overlayEl = document.getElementById('overlay');
+  const overlayBadgeEl = document.getElementById('overlayBadge');
+  const overlayStarsEl = document.getElementById('overlayStars');
+  const overlayTitleEl = document.getElementById('overlayTitle');
+  const overlaySubtitleEl = document.getElementById('overlaySubtitle');
+  const overlayPrimaryBtn = document.getElementById('overlayPrimaryBtn');
+  const overlaySecondaryBtn = document.getElementById('overlaySecondaryBtn');
+
+  const kingPanelEl = document.getElementById('kingPanel');
+  const kingBtn = document.getElementById('kingBtn');
+  const kingLeanEl = document.getElementById('kingLean');
+  const kingRigEl = document.getElementById('kingRig');
+  const kingBubbleEl = document.getElementById('kingBubble');
+  const kingFxLayerEl = document.getElementById('kingFxLayer');
+  const kingSpriteEls = {
+    idle: document.getElementById('kingImgIdle'),
+    cheer: document.getElementById('kingImgCheer'),
+    panic: document.getElementById('kingImgPanic'),
+    gameover: document.getElementById('kingImgOver')
+  };
+
+  // Map Modal DOM
+  const mapModalEl = document.getElementById('mapModal');
+  const mapCloseBtn = document.getElementById('mapCloseBtn');
+  const mapContentEl = document.getElementById('mapContent');
+  const mapStarsTotalEl = document.getElementById('mapStarsTotal');
+  const exploreToggleBtn = document.getElementById('exploreToggleBtn');
+
+  // ---- Persistent Campaign Progress ----
+  let progress = {
+    currentLevel: 1,
+    maxUnlocked: 1,
+    stars: {},       // { "1": 3, "2": 2, ... }
+    sound: true,
+    exploreAll: false
+  };
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d && typeof d === 'object') {
+        if (d.currentLevel >= 1 && d.currentLevel <= LEVELS.length) progress.currentLevel = d.currentLevel;
+        if (d.maxUnlocked >= 1 && d.maxUnlocked <= LEVELS.length) progress.maxUnlocked = d.maxUnlocked;
+        if (d.stars && typeof d.stars === 'object') progress.stars = d.stars;
+        if (typeof d.sound === 'boolean') progress.sound = d.sound;
+        if (typeof d.exploreAll === 'boolean') progress.exploreAll = d.exploreAll;
+      }
+    } catch (_) {}
+  }
+
+  function saveProgress() {
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (_) {}
+  }
+
+  // ---- Active Level State ----
+  let levelDef = LEVELS[0];
+  let worldDef = WORLDS[0];
+  let grid = [];
+  let nextQueue = [];
+  let objProgress = [];    // parallel array to levelDef.objectives
+  let movesUsed = 0;
+  let kingCharge = 0;
+  let kingChargeColors = [];
+  let kingReady = false;
+  let rescueDanger = 0;
+  let levelStatus = 'playing'; // 'playing' | 'won' | 'lost'
+  let history = [];
+  let nextTileId = 1;
+
+  // Animation Queues
+  let rollAnims = [];
+  let pendingClears = [];
+  let vanishAnims = [];
+  let spawnAnims = [];
+  let hopAnims = [];
+  let shardAnims = [];
+  let ringAnims = [];
+  let beamAnims = [];
+  let delayedActions = [];
+  let pendingPostMoveCheck = false;
+
+  // Camera Tilt & Shake
+  let tiltX = 0, tiltZ = 0, targetTiltX = 0, targetTiltZ = 0;
+  let shakeAmp = 0, shakeX = 0, shakeY = 0;
+  let rafId = null;
+  let lastFrameTs = 0;
+
+  // Renderer Instance
+  const renderer = window.createKralRenderer(
+    stageWrap,
+    () => canvas,
+    (nextCanvas) => { canvas = nextCanvas; },
+    { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
+  );
+
+  // ---- Helpers ----
+  function getWorld(worldId) {
+    return WORLDS.find((w) => w.id === worldId) || WORLDS[0];
+  }
+
+  function getColorDef(colorId) {
+    const pal = worldDef.palette;
+    return pal.colors[colorId] || pal.colors[1];
+  }
+
+  function getAllowedColors() {
+    if (levelDef.colors && levelDef.colors.length) return levelDef.colors;
+    const arr = [];
+    for (let i = 1; i <= (levelDef.colorCount || 5); i++) arr.push(i);
+    return arr;
+  }
+
+  function cellXZ(r, c) {
+    return {
+      x: (c - (SIZE - 1) / 2) * PITCH,
+      z: (r - (SIZE - 1) / 2) * PITCH
+    };
+  }
+
+  function isTileAnchored(tile) {
+    if (!tile) return false;
+    return tile.kind === 'pillar' || tile.kind === 'chest' || (tile.kind === 'gem' && tile.shell > 0);
+  }
+
+  function isBooster(tile) {
+    return tile && (tile.kind === 'bomb' || tile.kind === 'beam_h' || tile.kind === 'beam_v' || tile.kind === 'joker');
+  }
+
+  function cloneGridState() {
+    return grid.map((row) => row.map((t) => (t ? { ...t } : null)));
+  }
+
+  function triggerShake(strength) {
+    shakeAmp = Math.max(shakeAmp, strength);
+    ensureLoop();
+  }
+
+  // ---- WebAudio Sound Synthesizer ----
+  let audioCtx = null;
+  function getAudio() {
+    if (!progress.sound) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playRollSound(count) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const base = 165 + Math.min(count, 6) * 14;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.56, now + 0.08);
+      gain.gain.setValueAtTime(0.065, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } catch (_) {}
+  }
+
+  function playClearChord(clearedCount, groupCount) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const rootIdx = Math.min(CLEAR_NOTES.length - 1, Math.max(0, clearedCount - 2 + (groupCount - 1)));
+      const notes = [CLEAR_NOTES[rootIdx], CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 2)]];
+      if (clearedCount >= 4 || groupCount >= 2) notes.push(CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 4)]);
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        const t = now + idx * 0.036;
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.03, t + 0.16);
+        gain.gain.setValueAtTime(0.075 / (idx * 0.4 + 1), t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.19);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.21);
+      });
+    } catch (_) {}
+  }
+
+  function playBoomSound(big = false) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(big ? 150 : 120, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + (big ? 0.32 : 0.22));
+      gain.gain.setValueAtTime(big ? 0.14 : 0.10, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (big ? 0.34 : 0.24));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } catch (_) {}
+  }
+
+  function playCrackSound() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.07);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    } catch (_) {}
+  }
+
+  function playFanfare(win = true) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const seq = win ? [523.25, 659.25, 783.99, 1046.5] : [349.23, 311.13, 261.63];
+      seq.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + idx * 0.095;
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.30);
+      });
+    } catch (_) {}
+  }
+
+  function playBumpSound() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.07);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    } catch (_) {}
+  }
+
+  // ---- Royal 3D King Companion Controller ----
+  const KING_LINES = {
+    clear2:   ['Harika hamle!', 'Aynen devam!', 'Tertemiz!', 'Güzel yakaladın!'],
+    clear3:   ['Üçlü patlama! Bravo!', 'Krallara layık!', 'Muhteşem!'],
+    clear4:   ['DÖRTLÜ! Güneş Bombası!', 'Şahane 4’lü!', 'Bomba hazır!'],
+    combo:    ['ZİNCİRLEME KOMBO!', 'Yıldırım gibi!', 'Efsane hamle!'],
+    bomb:     ['BÜYÜK PATLAMA! 💥', 'Güneş Bombası uçurdu!'],
+    beam:     ['Yıldırım Işını temizledi! ⚡', 'Boydan boya tertemiz!'],
+    joker:    ['Gökkuşağı Mucizesi! 🌈', 'Mücevher yağmuru!'],
+    chest:    ['Hazine açıldı! Joker geldi! 🎁', 'Kraliyet ganimeti!'],
+    scepter:  ['Altın Asam konuştu! 👑', 'Kraliyet yardımı tamam!'],
+    ready:    ['Altın Asam hazır! Dokun bana! ✨', 'Gücüm doldu! Bana tıkla! 👑'],
+    panic:    ['Çabuk! Tehlike yaklaşıyor!', 'Eyvah, acele et!', 'Hızlı bir kombo lazım!'],
+    blocked:  ['O yönde yol kapalı!', 'Başka yön dene!'],
+    poke:     ['Ben buradayım, devam!', 'Taç bizde kalacak!', 'Bir bomba daha patlatalım!']
+  };
+
+  let kingReactionTimer = null;
+  let kingResetLeanTimer = null;
+  let currentKingMood = 'idle';
+
+  function pickLine(key) {
+    const arr = KING_LINES[key] || KING_LINES.clear2;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function setKingBubble(text) {
+    if (!text) return;
+    kingBubbleEl.textContent = text;
+    kingBubbleEl.classList.remove('pop');
+    void kingBubbleEl.offsetWidth;
+    kingBubbleEl.classList.add('pop');
+  }
+
+  function setKingSpritePose(pose) {
+    const key = kingSpriteEls[pose] ? pose : 'idle';
+    for (const k in kingSpriteEls) {
+      kingSpriteEls[k].classList.toggle('active', k === key);
+    }
+  }
+
+  function setKingMoodClass(mood) {
+    currentKingMood = mood;
+    kingRigEl.classList.remove('mood-cheer', 'mood-ecstatic', 'mood-nervous', 'mood-panic', 'mood-blocked', 'mood-gameover');
+    if (mood !== 'idle') {
+      void kingRigEl.offsetWidth;
+      kingRigEl.classList.add('mood-' + mood);
+    }
+    if (mood === 'cheer' || mood === 'ecstatic') setKingSpritePose('cheer');
+    else if (mood === 'nervous' || mood === 'panic') setKingSpritePose('panic');
+    else if (mood === 'gameover') setKingSpritePose('gameover');
+    else setKingSpritePose('idle');
+  }
+
+  function setKingLook(dx, dy, rotDeg) {
+    const cx = Math.max(-7, Math.min(7, dx));
+    const cy = Math.max(-5, Math.min(5, dy));
+    const r = Math.max(-8, Math.min(8, rotDeg));
+    kingLeanEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) rotate(${r.toFixed(1)}deg)`;
+  }
+
+  function glanceKingDirection(dir) {
+    if (dir === 'left') setKingLook(-5.5, 0, -5);
+    else if (dir === 'right') setKingLook(5.5, 0, 5);
+    else if (dir === 'up') setKingLook(0, -4.5, -2);
+    else if (dir === 'down') setKingLook(0, 4, 2);
+    clearTimeout(kingResetLeanTimer);
+    kingResetLeanTimer = setTimeout(() => setKingLook(0, 0, 0), 260);
+  }
+
+  function spawnKingFx(count = 6) {
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('span');
+      el.className = i % 2 === 0 ? 'king-coin' : 'king-star';
+      const angle = (-155 + (130 * i) / Math.max(1, count - 1)) * (Math.PI / 180);
+      const dist = 34 + Math.random() * 34;
+      el.style.left = `${34 + Math.random() * 32}%`;
+      el.style.top = `${26 + Math.random() * 22}%`;
+      el.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      el.style.setProperty('--dy', `${(Math.sin(angle) * dist - 14).toFixed(1)}px`);
+      kingFxLayerEl.appendChild(el);
+      setTimeout(() => el.remove(), 820);
+    }
+  }
+
+  function syncKingBoardMood(withLine = false) {
+    if (levelStatus === 'won') {
+      kingPanelEl.classList.remove('danger-glow');
+      setKingMoodClass('ecstatic');
+      return;
+    }
+    if (levelStatus === 'lost') {
+      kingPanelEl.classList.remove('danger-glow');
+      setKingMoodClass('gameover');
+      return;
+    }
+
+    const rescueRatio = levelDef.rescue ? rescueDanger / levelDef.rescue.maxDanger : 0;
+    let filled = 0;
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (grid[r][c]) filled++;
+
+    const inPanic = rescueRatio >= 0.62 || filled >= 14;
+    const inNervous = !inPanic && (rescueRatio >= 0.42 || filled >= 12);
+
+    kingPanelEl.classList.toggle('danger-glow', inPanic);
+    kingPanelEl.classList.toggle('king-power-ready', kingReady);
+
+    if (kingReady && !inPanic) {
+      setKingMoodClass('cheer');
+      if (withLine) setKingBubble(pickLine('ready'));
+      return;
+    }
+    if (inPanic) {
+      if (currentKingMood !== 'panic') setKingMoodClass('panic');
+      if (withLine) setKingBubble(pickLine('panic'));
+    } else if (inNervous) {
+      if (currentKingMood !== 'nervous') setKingMoodClass('nervous');
+    } else {
+      setKingMoodClass('idle');
+    }
+  }
+
+  function triggerKingReaction(mood, lineOrKey, durationMs = 1350, fxCount = 0) {
+    clearTimeout(kingReactionTimer);
+    setKingMoodClass(mood);
+    if (lineOrKey) setKingBubble(KING_LINES[lineOrKey] ? pickLine(lineOrKey) : lineOrKey);
+    if (fxCount > 0) spawnKingFx(fxCount);
+    kingReactionTimer = setTimeout(() => {
+      if (levelStatus === 'playing') syncKingBoardMood(false);
+    }, durationMs);
+  }
+
+  function showToast(text) {
+    const el = document.createElement('div');
+    el.className = 'combo-toast';
+    el.textContent = text;
+    stageWrap.appendChild(el);
+    setTimeout(() => el.remove(), 820);
+  }
+
+  // ---- World Environment & Ambient Particles ----
+  function applyWorldTheme(world) {
+    worldDef = world;
+    document.body.style.background = world.pageBg;
+    document.documentElement.style.setProperty('--world-accent', world.accent);
+    document.documentElement.style.setProperty('--world-accent-soft', world.accentSoft);
+    sceneEl.style.backgroundImage = `linear-gradient(180deg, rgba(16, 12, 10, 0.42) 0%, rgba(16, 12, 10, 0.05) 22%, rgba(16, 12, 10, 0.04) 76%, rgba(16, 12, 10, 0.44) 100%), url("${world.bg}")`;
+    worldNameEl.textContent = world.shortName;
+
+    // Rebuild ambient world particles
+    particlesEl.innerHTML = '';
+    const positions = [
+      [11, 20, 6, 6.2, 0], [32, 15, 5, 7.6, 1.3], [58, 26, 6, 6.8, 2.5],
+      [81, 18, 7, 7.2, 0.8], [22, 62, 5, 8.0, 3.1], [74, 56, 5, 6.6, 4.0],
+      [45, 42, 4, 7.4, 2.0], [90, 44, 6, 6.9, 1.7]
+    ];
+    for (let i = 0; i < positions.length; i++) {
+      const [l, t, sz, dur, del] = positions[i];
+      const sp = document.createElement('span');
+      sp.className = `ambient-dot dot-${world.particleType}`;
+      sp.style.left = `${l}%`;
+      sp.style.top = `${t}%`;
+      sp.style.width = `${sz}px`;
+      sp.style.height = `${sz}px`;
+      sp.style.setProperty('--dur', `${dur}s`);
+      sp.style.setProperty('--delay', `${del}s`);
+      particlesEl.appendChild(sp);
+    }
+  }
+
+  // ---- HUD Rendering (Objectives, Rescue Bar, Next Queue, King Scepter Meter) ----
+  function renderObjectives() {
+    objectivesBarEl.innerHTML = '';
+    levelDef.objectives.forEach((obj, idx) => {
+      const cur = Math.min(obj.count, objProgress[idx] || 0);
+      const rem = Math.max(0, obj.count - cur);
+      const done = rem === 0;
+      const pct = Math.min(100, Math.round((cur / Math.max(1, obj.count)) * 100));
+
+      const card = document.createElement('div');
+      card.className = `obj-chip ${done ? 'obj-done' : ''}`;
+
+      const icon = document.createElement('span');
+      icon.className = 'obj-icon';
+      if (obj.type === 'color') {
+        icon.classList.add('obj-icon-gem');
+        icon.style.background = getColorDef(obj.color).css;
+      } else if (obj.type === 'shell') {
+        icon.classList.add('obj-icon-shell');
+        icon.textContent = worldDef.shellType === 'ice' ? '❄️' : worldDef.shellType === 'magma' ? '🌋' : worldDef.shellType === 'coral' ? '🪸' : worldDef.shellType === 'cloud' ? '☁️' : '🪨';
+      } else if (obj.type === 'chest') {
+        icon.textContent = '🎁';
+      } else if (obj.type === 'booster') {
+        icon.textContent = '💥';
+      } else {
+        icon.textContent = '💎';
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'obj-meta';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'obj-status';
+      topRow.textContent = done ? '✓' : `${rem}`;
+
+      const bar = document.createElement('div');
+      bar.className = 'obj-bar';
+      const fill = document.createElement('span');
+      fill.className = 'obj-bar-fill';
+      fill.style.width = `${pct}%`;
+      if (obj.type === 'color') fill.style.background = getColorDef(obj.color).css;
+      bar.appendChild(fill);
+
+      meta.appendChild(topRow);
+      meta.appendChild(bar);
+      card.appendChild(icon);
+      card.appendChild(meta);
+      objectivesBarEl.appendChild(card);
+    });
+  }
+
+  function renderRescueBar() {
+    if (!levelDef.rescue) {
+      rescueBarWrap.classList.add('hidden');
+      return;
+    }
+    rescueBarWrap.classList.remove('hidden');
+    const ratio = Math.max(0, Math.min(1, rescueDanger / levelDef.rescue.maxDanger));
+    rescueLabelEl.textContent = `🚨 ${worldDef.hazardName}`;
+    rescueFillEl.style.width = `${Math.round(ratio * 100)}%`;
+    rescueFillEl.style.background = worldDef.hazardColor;
+    rescueBarWrap.classList.toggle('rescue-critical', ratio >= 0.62);
+  }
+
+  function renderNextQueue() {
+    nextQueueEl.innerHTML = '';
+    for (let i = 0; i < nextQueue.length; i++) {
+      const def = getColorDef(nextQueue[i]);
+      const swatch = document.createElement('span');
+      swatch.className = 'next-jewel-swatch';
+      swatch.style.background = def.css;
+      nextQueueEl.appendChild(swatch);
+    }
+  }
+
+  function renderKingMeter(flash = false) {
+    clearMeterEl.innerHTML = '';
+    for (let i = 0; i < KING_CHARGE_MAX; i++) {
+      const pip = document.createElement('span');
+      pip.className = `meter-pip flex-1 h-2.5 rounded-full ${flash ? 'meter-flash' : ''}`;
+      if (kingReady || i < kingCharge) {
+        const cId = kingChargeColors[i] || ((i % 5) + 1);
+        pip.style.background = kingReady
+          ? 'linear-gradient(135deg, #FEF08A, #F59E0B)'
+          : getColorDef(cId).css;
+        pip.style.boxShadow = kingReady
+          ? '0 0 8px rgba(250,204,21,0.85), inset 0 1px 1px rgba(255,255,255,0.6)'
+          : 'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 0 0 1px rgba(0,0,0,0.16)';
+        pip.style.opacity = '1';
+      } else {
+        pip.style.background = 'rgba(255, 232, 185, 0.22)';
+        pip.style.opacity = '0.65';
+      }
+      clearMeterEl.appendChild(pip);
+    }
+    kingPowerTagEl.classList.toggle('hidden', !kingReady);
+    kingPanelEl.classList.toggle('king-power-ready', kingReady);
+  }
+
+  function updateSoundButton() {
+    soundBtn.innerHTML = progress.sound
+      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>'
+      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+    soundBtn.style.opacity = progress.sound ? '1' : '0.62';
+  }
+
+  function updateUndoButton() {
+    undoBtn.disabled = history.length === 0 || levelStatus !== 'playing';
+  }
+
+  // ---- Objective & Charge Accounting ----
+  function recordObjective(type, colorId = 0, amount = 1) {
+    let changed = false;
+    for (let i = 0; i < levelDef.objectives.length; i++) {
+      const obj = levelDef.objectives[i];
+      if (objProgress[i] >= obj.count) continue;
+      if (
+        (obj.type === 'any' && type === 'gem') ||
+        (obj.type === 'color' && type === 'gem' && obj.color === colorId) ||
+        (obj.type === type && type !== 'color' && type !== 'any')
+      ) {
+        objProgress[i] = Math.min(obj.count, objProgress[i] + amount);
+        changed = true;
+      }
+    }
+    if (changed) renderObjectives();
+  }
+
+  function addKingCharge(colorId, amount) {
+    if (kingReady) return false;
+    let justReady = false;
+    for (let i = 0; i < amount; i++) {
+      kingCharge = Math.min(KING_CHARGE_MAX, kingCharge + 1);
+      kingChargeColors.push(colorId || 1);
+      if (kingCharge >= KING_CHARGE_MAX && !kingReady) {
+        kingReady = true;
+        justReady = true;
+      }
+    }
+    renderKingMeter(justReady);
+    if (justReady) {
+      playFanfare(true);
+      showToast('👑 Kralın Altın Asası Hazır!');
+      triggerKingReaction('cheer', 'ready', 2200, 8);
+    }
+    return justReady;
+  }
+
+  function allObjectivesMet() {
+    return levelDef.objectives.every((obj, idx) => (objProgress[idx] || 0) >= obj.count);
+  }
+
+  // ---- Smart Anti-Frustration Color Spawner ----
+  function pickSmartColor() {
+    const allowed = getAllowedColors();
+    const neededColors = [];
+    levelDef.objectives.forEach((obj, idx) => {
+      if (obj.type === 'color' && (objProgress[idx] || 0) < obj.count && allowed.includes(obj.color)) {
+        neededColors.push(obj.color);
+      }
+    });
+
+    const boardCounts = new Map();
+    let gemTotal = 0;
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem') {
+          gemTotal++;
+          boardCounts.set(t.color, (boardCounts.get(t.color) || 0) + 1);
+        }
+      }
+    }
+
+    // Build weighted pool favoring objective colors + colors already on board for juicy flow!
+    const weights = allowed.map((cid) => {
+      let w = 1.0;
+      if (neededColors.includes(cid)) w += 1.9;
+      const cnt = boardCounts.get(cid) || 0;
+      if (gemTotal >= 4 && cnt > 0) w += Math.min(2.0, cnt * 0.65);
+      return w;
+    });
+    const sum = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * sum;
+    for (let i = 0; i < allowed.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) return allowed[i];
+    }
+    return allowed[0];
+  }
+
+  function refillNextQueue() {
+    while (nextQueue.length < 1) nextQueue.push(pickSmartColor());
+    renderNextQueue();
+  }
+
+  function getEmptyCells() {
+    const empty = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (!grid[r][c]) empty.push({ r, c });
+      }
+    }
+    return empty;
+  }
+
+  // ---- Visual FX Spawners ----
+  function spawnShatterFX(row, col, rgb, shardCount = 9, ringScale = 1.9) {
+    const now = performance.now();
+    const p = cellXZ(row, col);
+    ringAnims.push({ x: p.x, z: p.z, rgb, start: now, duration: 340, scale: 0.55, maxScale: ringScale, alpha: 0.92 });
+    for (let i = 0; i < shardCount; i++) {
+      const ang = (Math.PI * 2 * i) / shardCount + (Math.random() - 0.5) * 0.55;
+      const spd = 1.55 + Math.random() * 2.25;
+      shardAnims.push({
+        x: p.x + (Math.random() - 0.5) * 0.28,
+        y: HALF_S + (Math.random() - 0.3) * 0.24,
+        z: p.z + (Math.random() - 0.5) * 0.28,
+        vx: Math.cos(ang) * spd,
+        vy: 2.7 + Math.random() * 2.8,
+        vz: Math.sin(ang) * spd,
+        rx: Math.random() * Math.PI, ry: Math.random() * Math.PI, rz: Math.random() * Math.PI,
+        vrx: (Math.random() - 0.5) * 14, vry: (Math.random() - 0.5) * 14, vrz: (Math.random() - 0.5) * 14,
+        sc: 0.16 + Math.random() * 0.12,
+        rgb,
+        flash: 0.14,
+        start: now,
+        duration: 420 + Math.random() * 200
+      });
+    }
+    ensureLoop();
+  }
+
+  function spawnBeamFX(row, col, axis) {
+    const now = performance.now();
+    const p = cellXZ(row, col);
+    beamAnims.push({
+      x: axis === 'v' ? p.x : 0,
+      z: axis === 'h' ? p.z : 0,
+      axis,
+      rgb: [0.35, 0.90, 1.0],
+      start: now,
+      duration: 360,
+      thickness: 0.65,
+      alpha: 1.0
+    });
+    ensureLoop();
+  }
+
+  function spawnHopAnim(tile, row, col, delayMs = 0) {
+    const now = performance.now();
+    const p = cellXZ(row, col);
+    hopAnims.push({
+      tile, row, col,
+      start: now + delayMs,
+      duration: 260,
+      started: delayMs <= 0,
+      pose: {
+        x: p.x, y: HALF_S, z: p.z,
+        rx: 0, ry: 0, rz: 0, sx: 0.25, sy: 0.25, sz: 0.25,
+        kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0, flash: 0.35
+      }
+    });
+    ensureLoop();
+  }
+
+  function spawnFromQueue(count, baseDelayMs) {
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      const empty = getEmptyCells();
+      if (!empty.length) break;
+      refillNextQueue();
+      const color = nextQueue.shift();
+      const pick = empty[Math.floor(Math.random() * empty.length)];
+      const tile = { id: nextTileId++, kind: 'gem', color, shell: 0, row: pick.r, col: pick.c };
+      grid[pick.r][pick.c] = tile;
+
+      const p = cellXZ(pick.r, pick.c);
+      spawnAnims.push({
+        tile,
+        row: pick.r,
+        col: pick.c,
+        start: now + baseDelayMs + i * 70,
+        duration: 270,
+        started: false,
+        pose: {
+          x: p.x, y: HALF_S + 1.5, z: p.z,
+          rx: 0, ry: 0, rz: 0, sx: 0.3, sy: 0.3, sz: 0.3,
+          kind: 'gem', color, shell: 0, flash: 0
+        }
+      });
+    }
+    refillNextQueue();
+    ensureLoop();
+  }
+
+  // ---- Obstacle Damage Helpers (Shells & Treasure Chests!) ----
+  function hitShellAt(r, c) {
+    const t = grid[r][c];
+    if (!t || t.kind !== 'gem' || !t.shell || t.shell <= 0) return false;
+    t.shell -= 1;
+    recordObjective('shell', 0, 1);
+    addKingCharge(t.color, 1);
+    playCrackSound();
+    spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35);
+    spawnHopAnim(t, r, c, 0);
+    return true;
+  }
+
+  function hitChestAt(r, c) {
+    const t = grid[r][c];
+    if (!t || t.kind !== 'chest') return false;
+    t.hp = (t.hp || 2) - 1;
+    playCrackSound();
+    spawnShatterFX(r, c, [0.98, 0.80, 0.25], 9, 1.55);
+    if (t.hp <= 0) {
+      // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
+      recordObjective('chest', 0, 1);
+      addKingCharge(1, 2);
+      playFanfare(true);
+      triggerShake(0.18);
+      showToast('🎁 Hazine Açıldı! 🌈 Joker!');
+      triggerKingReaction('ecstatic', 'chest', 1800, 10);
+      const jokerTile = { id: nextTileId++, kind: 'joker', color: 0, shell: 0, row: r, col: c };
+      grid[r][c] = jokerTile;
+      spawnHopAnim(jokerTile, r, c, 40);
+    } else {
+      showToast('🎁 Sandık Çatladı!');
+      spawnHopAnim(t, r, c, 0);
+    }
+    return true;
+  }
+
+  function splashDamageNeighbors(cells) {
+    const visited = new Set();
+    let hits = 0;
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let i = 0; i < cells.length; i++) {
+      const [r, c] = cells[i];
+      for (let d = 0; d < 4; d++) {
+        const nr = r + dirs[d][0];
+        const nc = c + dirs[d][1];
+        if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+        const key = `${nr},${nc}`;
+        if (visited.has(key)) continue;
+        visited.add(key);
+        const nt = grid[nr][nc];
+        if (!nt) continue;
+        if (nt.kind === 'chest') { if (hitChestAt(nr, nc)) hits++; }
+        else if (nt.kind === 'gem' && nt.shell > 0) { if (hitShellAt(nr, nc)) hits++; }
+      }
+    }
+    return hits;
+  }
+
+  // ---- Power Cube Detonation & Chain Reaction Engine ----
+  function pickTopObjectiveColorOnBoard() {
+    // Prefer an uncompleted color objective that has at least 1 gem on board
+    const counts = new Map();
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem') counts.set(t.color, (counts.get(t.color) || 0) + 1);
+      }
+    }
+    for (let i = 0; i < levelDef.objectives.length; i++) {
+      const obj = levelDef.objectives[i];
+      if (obj.type === 'color' && (objProgress[i] || 0) < obj.count && (counts.get(obj.color) || 0) > 0) {
+        return obj.color;
+      }
+    }
+    // Otherwise pick most abundant color on board
+    let bestC = getAllowedColors()[0], bestN = -1;
+    counts.forEach((n, cid) => { if (n > bestN) { bestN = n; bestC = cid; } });
+    return bestC;
+  }
+
+  function blastCell(r, c, chainQueue, impactCounter) {
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
+    const t = grid[r][c];
+    if (!t || t.kind === 'pillar') return;
+    if (t.kind === 'chest') {
+      if (hitChestAt(r, c)) impactCounter.count += 1;
+      return;
+    }
+    if (t.kind === 'gem' && t.shell > 0) {
+      if (hitShellAt(r, c)) impactCounter.count += 1;
+      return;
+    }
+    if (isBooster(t)) {
+      chainQueue.push({ r, c, tile: t });
+      return;
+    }
+    // Normal gem cleared!
+    grid[r][c] = null;
+    recordObjective('gem', t.color, 1);
+    addKingCharge(t.color, 1);
+    spawnShatterFX(r, c, getColorDef(t.color).rgb, 8, 1.85);
+    impactCounter.count += 1;
+  }
+
+  function executeBoosterChain(initialEntries, isUserAction = true) {
+    const processedIds = new Set();
+    const queue = initialEntries.slice();
+    const impact = { count: 0 };
+    let stepIndex = 0;
+
+    function runStep() {
+      if (!queue.length) {
+        if (isUserAction) finalizeTurn(impact.count, true);
+        return;
+      }
+      const entry = queue.shift();
+      const { r, c, tile, comboKind } = entry;
+      if (!tile || processedIds.has(tile.id)) { runStep(); return; }
+      processedIds.add(tile.id);
+
+      // Remove booster from board if still sitting there
+      if (grid[r] && grid[r][c] && grid[r][c].id === tile.id) {
+        grid[r][c] = null;
+      }
+      recordObjective('booster', 0, 1);
+      impact.count += 2;
+
+      const kind = comboKind || tile.kind;
+      const nextChains = [];
+
+      if (kind === 'mega_5x5') {
+        playBoomSound(true);
+        triggerShake(0.32);
+        spawnShatterFX(r, c, [1.0, 0.80, 0.22], 20, 3.6);
+        showToast('☀️ MEGA GÜNEŞ PATLAMASI!');
+        triggerKingReaction('ecstatic', 'bomb', 1700, 12);
+        for (let rr = r - 2; rr <= r + 2; rr++) {
+          for (let cc = c - 2; cc <= c + 2; cc++) blastCell(rr, cc, nextChains, impact);
+        }
+      } else if (kind === 'mega_cross') {
+        playBoomSound(true);
+        triggerShake(0.28);
+        spawnBeamFX(r, c, 'h');
+        spawnBeamFX(r, c, 'v');
+        spawnShatterFX(r, c, [0.45, 0.92, 1.0], 16, 2.8);
+        showToast('⚡ ÇAPRAZ SÜPER IŞIN!');
+        triggerKingReaction('ecstatic', 'beam', 1600, 10);
+        for (let i = 0; i < SIZE; i++) {
+          blastCell(r, i, nextChains, impact);
+          blastCell(i, c, nextChains, impact);
+        }
+      } else if (kind === 'bomb') {
+        playBoomSound(false);
+        triggerShake(0.24);
+        spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
+        if (stepIndex === 0) {
+          showToast('☀️ Güneş Bombası!');
+          triggerKingReaction('cheer', 'bomb', 1450, 7);
+        }
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) blastCell(r + dr, c + dc, nextChains, impact);
+        }
+      } else if (kind === 'beam_h') {
+        playBoomSound(false);
+        triggerShake(0.18);
+        spawnBeamFX(r, c, 'h');
+        if (stepIndex === 0) {
+          showToast('⚡ Yatay Yıldırım!');
+          triggerKingReaction('cheer', 'beam', 1400, 6);
+        }
+        for (let cc = 0; cc < SIZE; cc++) blastCell(r, cc, nextChains, impact);
+      } else if (kind === 'beam_v') {
+        playBoomSound(false);
+        triggerShake(0.18);
+        spawnBeamFX(r, c, 'v');
+        if (stepIndex === 0) {
+          showToast('⚡ Dikey Yıldırım!');
+          triggerKingReaction('cheer', 'beam', 1400, 6);
+        }
+        for (let rr = 0; rr < SIZE; rr++) blastCell(rr, c, nextChains, impact);
+      } else if (kind === 'joker') {
+        const targetColor = entry.targetColor || pickTopObjectiveColorOnBoard();
+        const targetRgb = getColorDef(targetColor).rgb;
+        playFanfare(true);
+        triggerShake(0.22);
+        spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
+        showToast('🌈 Gökkuşağı Patlaması!');
+        triggerKingReaction('ecstatic', 'joker', 1650, 10);
+        const clearedPos = [];
+        for (let rr = 0; rr < SIZE; rr++) {
+          for (let cc = 0; cc < SIZE; cc++) {
+            const cell = grid[rr][cc];
+            if (cell && cell.kind === 'gem' && cell.color === targetColor) {
+              if (cell.shell > 0) {
+                hitShellAt(rr, cc);
+                impact.count += 1;
+              } else {
+                grid[rr][cc] = null;
+                recordObjective('gem', targetColor, 1);
+                addKingCharge(targetColor, 1);
+                spawnShatterFX(rr, cc, targetRgb, 8, 1.9);
+                clearedPos.push([rr, cc]);
+                impact.count += 1;
+              }
+            }
+          }
+        }
+        splashDamageNeighbors(clearedPos);
+      }
+
+      nextChains.forEach((nc) => {
+        if (!processedIds.has(nc.tile.id)) queue.push(nc);
+      });
+      stepIndex++;
+      if (queue.length > 0) {
+        delayedActions.push({ at: performance.now() + 125, fn: runStep });
+        ensureLoop();
+      } else {
+        if (isUserAction) finalizeTurn(impact.count, true);
+      }
+    }
+
+    runStep();
+  }
+
+  // ---- KRAL'IN AKTİF ALTIN ASASI (Active King Power!) ----
+  function castKingScepter() {
+    if (!kingReady || levelStatus !== 'playing') return;
+    if (rollAnims.length || vanishAnims.length || pendingClears.length) return;
+
+    saveSnapshot();
+    kingReady = false;
+    kingCharge = 0;
+    kingChargeColors = [];
+    renderKingMeter(false);
+
+    playFanfare(true);
+    triggerShake(0.24);
+    triggerKingReaction('ecstatic', 'scepter', 1800, 14);
+    showToast('👑 Kralın Altın Asası!');
+
+    // 1) Crack up to 2 chests or crusted shells
+    let cracked = 0;
+    for (let r = 0; r < SIZE && cracked < 2; r++) {
+      for (let c = 0; c < SIZE && cracked < 2; c++) {
+        const t = grid[r][c];
+        if (!t) continue;
+        if (t.kind === 'chest') { hitChestAt(r, c); cracked++; }
+        else if (t.kind === 'gem' && t.shell > 0) { hitShellAt(r, c); cracked++; }
+      }
+    }
+
+    // 2) Clear up to 3 high-priority objective gems (or normal gems)
+    const targetColor = pickTopObjectiveColorOnBoard();
+    const candidates = [];
+    const fallback = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem' && !t.shell) {
+          if (t.color === targetColor) candidates.push({ r, c, t });
+          else fallback.push({ r, c, t });
+        }
+      }
+    }
+    const targets = candidates.concat(fallback).slice(0, 3);
+    const clearedCells = [];
+    targets.forEach(({ r, c, t }) => {
+      grid[r][c] = null;
+      recordObjective('gem', t.color, 1);
+      spawnShatterFX(r, c, [1.0, 0.85, 0.30], 10, 2.2);
+      clearedCells.push([r, c]);
+    });
+    splashDamageNeighbors(clearedCells);
+
+    // 3) Gift a bonus Sun Bomb in an empty cell!
+    const empty = getEmptyCells();
+    if (empty.length > 0) {
+      const slot = empty[Math.floor(Math.random() * empty.length)];
+      const bombTile = { id: nextTileId++, kind: 'bomb', color: 0, shell: 0, row: slot.r, col: slot.c };
+      grid[slot.r][slot.c] = bombTile;
+      spawnHopAnim(bombTile, slot.r, slot.c, 90);
+    }
+
+    // 4) In Rescue Mode, Golden Scepter pushes hazard far back!
+    if (levelDef.rescue) {
+      rescueDanger = Math.max(0, rescueDanger - 2.8);
+      renderRescueBar();
+    }
+
+    pendingPostMoveCheck = true;
+    updateUndoButton();
+    ensureLoop();
+  }
+
+  // ---- Turn Snapshot (Undo) & Turn Finalization ----
+  function saveSnapshot() {
+    history.push({
+      grid: cloneGridState(),
+      nextQueue: nextQueue.slice(),
+      objProgress: objProgress.slice(),
+      movesUsed,
+      kingCharge,
+      kingChargeColors: kingChargeColors.slice(),
+      kingReady,
+      rescueDanger
+    });
+    if (history.length > 20) history.shift();
+  }
+
+  function undoMove() {
+    if (!history.length) return;
+    const snap = history.pop();
+    clearAllAnims();
+    levelStatus = 'playing';
+    grid = snap.grid;
+    nextQueue = snap.nextQueue;
+    objProgress = snap.objProgress;
+    movesUsed = snap.movesUsed;
+    kingCharge = snap.kingCharge;
+    kingChargeColors = snap.kingChargeColors;
+    kingReady = snap.kingReady;
+    rescueDanger = snap.rescueDanger;
+    overlayEl.classList.add('hidden');
+    renderObjectives();
+    renderRescueBar();
+    renderNextQueue();
+    renderKingMeter(false);
+    updateUndoButton();
+    syncKingBoardMood(false);
+    setKingBubble('Bir hamle geri aldık!');
+    renderNow();
+  }
+
+  function finalizeTurn(impactCount, skipSpawnIfWon = true) {
+    movesUsed++;
+
+    // Update Rescue Crisis Danger Gauge
+    if (levelDef.rescue) {
+      if (impactCount > 0) {
+        const push = levelDef.rescue.clearPush * (1 + Math.min(1.2, Math.max(0, impactCount - 2) * 0.22));
+        rescueDanger = Math.max(0, rescueDanger + levelDef.rescue.stepUp * 0.45 - push);
+      } else {
+        rescueDanger = Math.min(levelDef.rescue.maxDanger, rescueDanger + levelDef.rescue.stepUp);
+      }
+      renderRescueBar();
+    }
+
+    if (allObjectivesMet()) {
+      handleLevelWin();
+      return;
+    }
+
+    if (levelDef.rescue && rescueDanger >= levelDef.rescue.maxDanger) {
+      handleLevelLoss('rescue');
+      return;
+    }
+
+    if (skipSpawnIfWon) {
+      spawnFromQueue(SPAWN_PER_MOVE, 130);
+    }
+
+    pendingPostMoveCheck = true;
+    updateUndoButton();
+    ensureLoop();
+  }
+
+  // ---- Core 4x4 Segment-Aware Swipe + Tumbling + Match Logic ----
+  function canLineMove(line) {
+    // Check if any mobile tile can shift or match or collide with booster/matching shell
+    let segStart = 0;
+    while (segStart < SIZE) {
+      while (segStart < SIZE && isTileAnchored(line[segStart])) segStart++;
+      let segEnd = segStart;
+      while (segEnd < SIZE && !isTileAnchored(line[segEnd])) segEnd++;
+      if (segEnd > segStart) {
+        let seenEmpty = false;
+        let prev = null;
+        for (let i = segStart; i < segEnd; i++) {
+          const t = line[i];
+          if (!t) { seenEmpty = true; continue; }
+          if (seenEmpty) return true;
+          if (prev) {
+            if (isBooster(prev) && isBooster(t)) return true;
+            if (prev.kind === 'joker' && t.kind === 'gem') return true;
+            if (t.kind === 'joker' && prev.kind === 'gem') return true;
+            if (prev.kind === 'gem' && t.kind === 'gem' && prev.color === t.color) return true;
+          }
+          prev = t;
+        }
+        // Check if last mobile tile can crash into an anchored matching shell right ahead (at segStart - 1)
+        if (segStart > 0 && line[segStart - 1] && line[segStart - 1].kind === 'gem' && line[segStart - 1].shell > 0) {
+          const firstMob = line.slice(segStart, segEnd).find(Boolean);
+          if (firstMob && (firstMob.kind === 'joker' || (firstMob.kind === 'gem' && firstMob.color === line[segStart - 1].color))) {
+            return true;
+          }
+        }
+      }
+      segStart = segEnd + 1;
+    }
+    return false;
+  }
+
+  function hasAnyValidAction() {
+    if (kingReady) return true;
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (isBooster(grid[r][c])) return true;
+      }
+    }
+    for (let i = 0; i < SIZE; i++) {
+      const row = [grid[i][0], grid[i][1], grid[i][2], grid[i][3]];
+      const col = [grid[0][i], grid[1][i], grid[2][i], grid[3][i]];
+      if (canLineMove(row) || canLineMove(row.slice().reverse()) || canLineMove(col) || canLineMove(col.slice().reverse())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function clearAllAnims() {
+    rollAnims = [];
+    pendingClears = [];
+    vanishAnims = [];
+    spawnAnims = [];
+    hopAnims = [];
+    shardAnims = [];
+    ringAnims = [];
+    beamAnims = [];
+    delayedActions = [];
+    pendingPostMoveCheck = false;
+  }
+
+  function flushInstantAnims() {
+    if (!rollAnims.length && !pendingClears.length && !vanishAnims.length && !spawnAnims.length && !hopAnims.length) return;
+    for (let i = 0; i < pendingClears.length; i++) {
+      const pc = pendingClears[i];
+      if (pc.onResolve) pc.onResolve();
+    }
+    rollAnims = [];
+    pendingClears = [];
+    vanishAnims = [];
+    spawnAnims = [];
+    hopAnims = [];
+    while (delayedActions.length) {
+      const act = delayedActions.shift();
+      act.fn();
+    }
+  }
+
+  function move(dir) {
+    if (levelStatus !== 'playing') return;
+    flushInstantAnims();
+    if (levelStatus !== 'playing') return;
+
+    const snap = {
+      grid: cloneGridState(),
+      nextQueue: nextQueue.slice(),
+      objProgress: objProgress.slice(),
+      movesUsed,
+      kingCharge,
+      kingChargeColors: kingChargeColors.slice(),
+      kingReady,
+      rescueDanger
+    };
+
+    const nextGrid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    const now = performance.now();
+    let moved = false;
+    let maxRollEnd = now;
+    let movingCount = 0;
+
+    const turnClearedCells = [];
+    const turnBoosterCombos = [];
+    const spawnedRewards = []; // { r, c, kind }
+    const shellCrashHits = []; // [r, c]
+    let totalClearedGems = 0;
+    let groupCount = 0;
+    let largestGroup = 0;
+
+    for (let lineIdx = 0; lineIdx < SIZE; lineIdx++) {
+      const coords = [];
+      for (let i = 0; i < SIZE; i++) {
+        if (dir === 'left')       coords.push([lineIdx, i]);
+        else if (dir === 'right') coords.push([lineIdx, SIZE - 1 - i]);
+        else if (dir === 'up')    coords.push([i, lineIdx]);
+        else                      coords.push([SIZE - 1 - i, lineIdx]);
+      }
+
+      const lineTiles = coords.map(([r, c]) => grid[r][c]);
+
+      // Copy anchored tiles straight to nextGrid
+      for (let i = 0; i < SIZE; i++) {
+        if (isTileAnchored(lineTiles[i])) {
+          const [r, c] = coords[i];
+          nextGrid[r][c] = lineTiles[i];
+        }
+      }
+
+      // Process open segments between anchored obstacles
+      let segStart = 0;
+      while (segStart < SIZE) {
+        while (segStart < SIZE && isTileAnchored(lineTiles[segStart])) segStart++;
+        let segEnd = segStart;
+        while (segEnd < SIZE && !isTileAnchored(lineTiles[segEnd])) segEnd++;
+
+        if (segEnd > segStart) {
+          const items = [];
+          for (let i = segStart; i < segEnd; i++) {
+            if (lineTiles[i]) items.push({ tile: lineTiles[i], fromIdx: i });
+          }
+
+          // Special check: if first mobile item matches an anchored shell cube directly at segStart - 1!
+          if (items.length > 0 && segStart > 0) {
+            const ahead = lineTiles[segStart - 1];
+            const lead = items[0];
+            if (ahead && ahead.kind === 'gem' && ahead.shell > 0 &&
+               (lead.tile.kind === 'joker' || (lead.tile.kind === 'gem' && lead.tile.color === ahead.color))) {
+              shellCrashHits.push(coords[segStart - 1]);
+              moved = true;
+            }
+          }
+
+          let outIdx = segStart;
+          let i = 0;
+          while (i < items.length) {
+            const cur = items[i];
+
+            // 1) Booster + Booster Collision -> MEGA COMBO!
+            if (i + 1 < items.length && isBooster(cur.tile) && isBooster(items[i + 1].tile)) {
+              const b1 = cur, b2 = items[i + 1];
+              const [tr, tc] = coords[outIdx];
+              moved = true;
+              const comboKind =
+                (b1.tile.kind === 'bomb' && b2.tile.kind === 'bomb') ? 'mega_5x5' :
+                (b1.tile.kind === 'joker' || b2.tile.kind === 'joker') ? 'joker' : 'mega_cross';
+
+              [b1, b2].forEach((m) => {
+                const steps = Math.abs(m.fromIdx - outIdx);
+                const [fr, fc] = coords[m.fromIdx];
+                if (steps > 0) {
+                  movingCount++;
+                  const dur = 115 + steps * 58;
+                  maxRollEnd = Math.max(maxRollEnd, now + dur);
+                  rollAnims.push({
+                    tile: m.tile, fromR: fr, fromC: fc, toR: tr, toC: tc,
+                    dir, steps, start: now, duration: dur, isGhost: true,
+                    pose: makeStaticPose(fr, fc, m.tile)
+                  });
+                }
+              });
+
+              turnBoosterCombos.push({ r: tr, c: tc, tile: b1.tile, comboKind });
+              outIdx++;
+              i += 2;
+              continue;
+            }
+
+            // 2) Gem / Joker Group Match (2..4 consecutive matching tiles)
+            if (cur.tile.kind === 'gem' || cur.tile.kind === 'joker') {
+              let groupColor = cur.tile.kind === 'gem' ? cur.tile.color : 0;
+              let runEnd = i + 1;
+              while (runEnd < items.length && (runEnd - i) < MAX_CLEAR) {
+                const nxt = items[runEnd].tile;
+                if (nxt.kind === 'joker') {
+                  runEnd++;
+                } else if (nxt.kind === 'gem') {
+                  if (groupColor === 0) { groupColor = nxt.color; runEnd++; }
+                  else if (nxt.color === groupColor) { runEnd++; }
+                  else break;
+                } else break;
+              }
+              const runLen = runEnd - i;
+
+              if (runLen >= MIN_CLEAR && groupColor > 0) {
+                moved = true;
+                const [tr, tc] = coords[outIdx];
+                let groupMaxEnd = now;
+                let anchorStatic = false;
+                const groupTiles = [];
+
+                for (let k = i; k < runEnd; k++) {
+                  const m = items[k];
+                  groupTiles.push(m.tile);
+                  const steps = Math.abs(m.fromIdx - outIdx);
+                  const [fr, fc] = coords[m.fromIdx];
+                  if (steps > 0) {
+                    movingCount++;
+                    const dur = 115 + steps * 58;
+                    groupMaxEnd = Math.max(groupMaxEnd, now + dur);
+                    maxRollEnd = Math.max(maxRollEnd, now + dur);
+                    rollAnims.push({
+                      tile: m.tile, fromR: fr, fromC: fc, toR: tr, toC: tc,
+                      dir, steps, start: now, duration: dur, isGhost: true,
+                      pose: makeStaticPose(fr, fc, m.tile)
+                    });
+                  } else {
+                    anchorStatic = true;
+                  }
+                }
+
+                // Reward: 4-in-a-row match spawns a Sun Bomb!
+                let rewardKind = null;
+                if (runLen >= 4) rewardKind = 'bomb';
+                if (rewardKind) spawnedRewards.push({ r: tr, c: tc, kind: rewardKind, at: groupMaxEnd + 145 });
+
+                totalClearedGems += runLen;
+                groupCount++;
+                largestGroup = Math.max(largestGroup, runLen);
+                turnClearedCells.push([tr, tc]);
+
+                const cRgb = getColorDef(groupColor).rgb;
+                pendingClears.push({
+                  row: tr, col: tc,
+                  color: groupColor, rgb: cRgb,
+                  count: runLen,
+                  tiles: groupTiles,
+                  anchorStatic,
+                  at: groupMaxEnd,
+                  onResolve: () => {
+                    groupTiles.forEach((gt) => {
+                      if (gt.kind === 'joker') recordObjective('booster', 0, 1);
+                      else recordObjective('gem', gt.color, 1);
+                    });
+                    const bonusCharge = runLen >= 3 ? runLen + 1 : runLen;
+                    addKingCharge(groupColor, bonusCharge);
+                    spawnShatterFX(tr, tc, cRgb, 7 + runLen * 3, 1.7 + runLen * 0.35);
+                    vanishAnims.push({
+                      row: tr, col: tc, rgb: cRgb, color: groupColor,
+                      start: performance.now(), duration: 195,
+                      pose: {
+                        x: cellXZ(tr, tc).x, y: HALF_S, z: cellXZ(tr, tc).z,
+                        rx: 0, ry: 0, rz: 0, sx: 1.12, sy: 1.12, sz: 1.12,
+                        kind: 'gem', color: groupColor, shell: 0, flash: 0.55
+                      }
+                    });
+                  }
+                });
+
+                outIdx++;
+                i = runEnd;
+                continue;
+              }
+            }
+
+            // 3) Single Mobile Tile (Gem or Booster) rolls normally
+            const [fr, fc] = coords[cur.fromIdx];
+            const [tr, tc] = coords[outIdx];
+            const steps = Math.abs(cur.fromIdx - outIdx);
+            const tile = cur.tile;
+            tile.row = tr;
+            tile.col = tc;
+            nextGrid[tr][tc] = tile;
+
+            if (steps > 0) {
+              moved = true;
+              movingCount++;
+              const dur = 115 + steps * 58;
+              maxRollEnd = Math.max(maxRollEnd, now + dur);
+              rollAnims.push({
+                tile, fromR: fr, fromC: fc, toR: tr, toC: tc,
+                dir, steps, start: now, duration: dur, isGhost: false,
+                pose: makeStaticPose(fr, fc, tile)
+              });
+            }
+            outIdx++;
+            i++;
+          }
+        }
+        segStart = segEnd + 1;
+      }
+    }
+
+    if (!moved) {
+      playBumpSound();
+      triggerKingReaction('blocked', 'blocked', 750, 0);
+      if (dir === 'left') targetTiltZ = 0.08;
+      else if (dir === 'right') targetTiltZ = -0.08;
+      else if (dir === 'up') targetTiltX = -0.07;
+      else targetTiltX = 0.07;
+      setTimeout(() => { targetTiltX = 0; targetTiltZ = 0; ensureLoop(); }, 130);
+      ensureLoop();
+      return;
+    }
+
+    // Multi-group combo reward -> Lightning Beam or Rainbow Joker!
+    if ((groupCount >= 2 || totalClearedGems >= 5) && spawnedRewards.length === 0 && turnClearedCells.length > 0) {
+      const [rr, rc] = turnClearedCells[0];
+      const rewardKind = totalClearedGems >= 6 ? 'joker' : (dir === 'left' || dir === 'right' ? 'beam_h' : 'beam_v');
+      spawnedRewards.push({ r: rr, c: rc, kind: rewardKind, at: maxRollEnd + 150 });
+    }
+
+    history.push(snap);
+    if (history.length > 20) history.shift();
+
+    grid = nextGrid;
+    glanceKingDirection(dir);
+    playRollSound(movingCount);
+
+    // Subtle directional impulse tilt
+    if (dir === 'left') targetTiltZ = 0.055;
+    else if (dir === 'right') targetTiltZ = -0.055;
+    else if (dir === 'up') targetTiltX = -0.048;
+    else targetTiltX = 0.048;
+    setTimeout(() => { targetTiltX = 0; targetTiltZ = 0; ensureLoop(); }, 145);
+
+    const resolveDelay = Math.max(90, maxRollEnd - now);
+
+    // Trigger post-roll audio, splash damage on shells/chests, booster rewards & booster combos!
+    delayedActions.push({
+      at: now + resolveDelay + 15,
+      fn: () => {
+        let totalImpact = totalClearedGems;
+
+        if (totalClearedGems > 0) {
+          playClearChord(totalClearedGems, groupCount);
+          if (largestGroup >= 4) {
+            triggerShake(0.16);
+            showToast('☀️ 4’lü! Güneş Bombası!');
+            triggerKingReaction('ecstatic', 'clear4', 1550, 9);
+          } else if (groupCount >= 2 || totalClearedGems >= 5) {
+            triggerShake(0.14);
+            showToast(totalClearedGems >= 6 ? '🌈 MEGA KOMBO! Joker!' : '⚡ Çifte Kombo! Yıldırım!');
+            triggerKingReaction('ecstatic', 'combo', 1500, 8);
+          } else if (largestGroup === 3) {
+            showToast('✨ Üçlü Patlama!');
+            triggerKingReaction('cheer', 'clear3', 1200, 5);
+          } else {
+            triggerKingReaction('cheer', 'clear2', 950, 3);
+          }
+          totalImpact += splashDamageNeighbors(turnClearedCells);
+        }
+
+        // Direct same-color crashes into shell cubes
+        const hitKeys = new Set();
+        shellCrashHits.forEach(([sr, sc]) => {
+          const k = `${sr},${sc}`;
+          if (!hitKeys.has(k)) {
+            hitKeys.add(k);
+            if (hitShellAt(sr, sc)) totalImpact += 1;
+          }
+        });
+
+        // Spawn earned Power Cube rewards on empty landing spots!
+        spawnedRewards.forEach((rw) => {
+          if (!grid[rw.r][rw.c]) {
+            const bTile = { id: nextTileId++, kind: rw.kind, color: 0, shell: 0, row: rw.r, col: rw.c };
+            grid[rw.r][rw.c] = bTile;
+            spawnHopAnim(bTile, rw.r, rw.c, 90);
+          }
+        });
+
+        // Trigger any Booster+Booster collision combos!
+        if (turnBoosterCombos.length > 0) {
+          executeBoosterChain(turnBoosterCombos, true);
+        } else {
+          finalizeTurn(totalImpact, true);
+        }
+      }
+    });
+
+    updateUndoButton();
+    ensureLoop();
+  }
+
+  function makeStaticPose(r, c, tile) {
+    const p = cellXZ(r, c);
+    return {
+      x: p.x, y: tile.kind === 'pillar' ? HALF_S * 1.24 : HALF_S, z: p.z,
+      rx: 0, ry: 0, rz: 0,
+      sx: tile.kind === 'pillar' ? 0.88 : 1,
+      sy: tile.kind === 'pillar' ? 1.24 : 1,
+      sz: tile.kind === 'pillar' ? 0.88 : 1,
+      kind: tile.kind, color: tile.color, shell: tile.shell || tile.hp || 0, flash: 0
+    };
+  }
+
+  // ---- Tap-to-Activate Power Cube on 3D Board ----
+  function handleBoardTap(clientX, clientY) {
+    if (levelStatus !== 'playing') return false;
+    flushInstantAnims();
+    const cell = renderer.pickCellAtClientPos(clientX, clientY, cellXZ);
+    if (!cell) return false;
+    const tile = grid[cell.r][cell.c];
+    if (!isBooster(tile)) return false;
+
+    saveSnapshot();
+    executeBoosterChain([{ r: cell.r, c: cell.c, tile }], true);
+    updateUndoButton();
+    return true;
+  }
+
+  // ---- Level Victory & Loss Overlays ----
+  function handleLevelWin() {
+    if (levelStatus !== 'playing') return;
+    levelStatus = 'won';
+    const stars = movesUsed <= levelDef.parMoves ? 3
+      : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
+
+    const prevStars = progress.stars[levelDef.id] || 0;
+    if (stars > prevStars) progress.stars[levelDef.id] = stars;
+    if (levelDef.id < LEVELS.length && progress.maxUnlocked < levelDef.id + 1) {
+      progress.maxUnlocked = levelDef.id + 1;
+    }
+    saveProgress();
+
+    playFanfare(true);
+    spawnKingFx(14);
+    syncKingBoardMood(false);
+    setKingBubble(levelDef.rescue ? 'Beni kurtardın!! Yaşasın!! 👑' : 'Harika zafer! Sıradaki bölüme geçelim!');
+
+    const isWorldFinale = levelDef.id % 10 === 0 && levelDef.id < LEVELS.length;
+    const isGrandFinale = levelDef.id === LEVELS.length;
+
+    overlayBadgeEl.style.background = `linear-gradient(135deg, #FEF08A, ${worldDef.accent})`;
+    overlayBadgeEl.textContent = isGrandFinale ? '🏆' : levelDef.rescue ? '👑' : '✨';
+    overlayStarsEl.innerHTML = [1, 2, 3].map((n) => `<span class="ov-star ${n <= stars ? 'lit' : ''}">★</span>`).join('');
+    overlayStarsEl.classList.remove('hidden');
+
+    if (isGrandFinale) {
+      overlayTitleEl.textContent = '50/50 KRALLIK ŞAMPİYONU!';
+      overlaySubtitleEl.textContent = 'Tüm 5 krallığı fethettin ve Kralı kurtardın!';
+    } else if (isWorldFinale) {
+      const nextW = getWorld(levelDef.world + 1);
+      overlayTitleEl.textContent = `${worldDef.shortName} Tamamlandı!`;
+      overlaySubtitleEl.textContent = `Yeni 3D Dünya Açıldı: ${nextW.name}`;
+    } else {
+      overlayTitleEl.textContent = levelDef.rescue ? 'Kral Kurtuldu!' : `Bölüm ${levelDef.id} Geçildi!`;
+      overlaySubtitleEl.textContent = `${levelDef.name} · ${movesUsed} hamle`;
+    }
+
+    overlaySecondaryBtn.textContent = 'Tekrar';
+    overlaySecondaryBtn.onclick = () => loadLevel(levelDef.id);
+    if (levelDef.id < LEVELS.length) {
+      overlayPrimaryBtn.textContent = isWorldFinale ? 'Yeni Dünyaya Geç →' : `Bölüm ${levelDef.id + 1} →`;
+      overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id + 1);
+    } else {
+      overlayPrimaryBtn.textContent = '50 Bölüm Haritası';
+      overlayPrimaryBtn.onclick = () => { overlayEl.classList.add('hidden'); openMapModal(); };
+    }
+
+    overlayEl.classList.remove('hidden');
+    updateUndoButton();
+  }
+
+  function handleLevelLoss(reason) {
+    if (levelStatus !== 'playing') return;
+    levelStatus = 'lost';
+    playFanfare(false);
+    syncKingBoardMood(false);
+    setKingBubble(reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` : 'Tahta kilitlendi! Bir hamle geri alabiliriz.');
+
+    overlayBadgeEl.style.background = 'linear-gradient(135deg, #F87171, #B91C1C)';
+    overlayBadgeEl.textContent = reason === 'rescue' ? '🚨' : '🧱';
+    overlayStarsEl.classList.add('hidden');
+    overlayTitleEl.textContent = reason === 'rescue' ? 'Kral Kurtarılamadı!' : 'Hamle Kalmadı';
+    overlaySubtitleEl.textContent = reason === 'rescue'
+      ? `${worldDef.hazardName} doldu — hızlı kombolarla geri it!`
+      : 'Geri alıp farklı bir yön deneyebilirsin.';
+
+    overlaySecondaryBtn.textContent = 'Geri Al';
+    overlaySecondaryBtn.onclick = () => undoMove();
+    overlayPrimaryBtn.textContent = 'Tekrar Dene';
+    overlayPrimaryBtn.onclick = () => loadLevel(levelDef.id);
+    overlayEl.classList.remove('hidden');
+    updateUndoButton();
+  }
+
+  // ---- Load Any of the 50 Handcrafted Levels ----
+  function loadLevel(levelId) {
+    const idx = Math.max(0, Math.min(LEVELS.length - 1, levelId - 1));
+    levelDef = LEVELS[idx];
+    progress.currentLevel = levelDef.id;
+    saveProgress();
+
+    applyWorldTheme(getWorld(levelDef.world));
+    clearAllAnims();
+    overlayEl.classList.add('hidden');
+
+    grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    objProgress = levelDef.objectives.map(() => 0);
+    movesUsed = 0;
+    kingCharge = 0;
+    kingChargeColors = [];
+    kingReady = false;
+    rescueDanger = 0;
+    levelStatus = 'playing';
+    history = [];
+    nextQueue = [];
+
+    // Populate handcrafted starting layout
+    const now = performance.now();
+    levelDef.layout.forEach((item, i) => {
+      const tile = {
+        id: nextTileId++,
+        kind: item.kind || 'gem',
+        color: item.color || 0,
+        shell: item.shell || 0,
+        hp: item.hp || 0,
+        row: item.r,
+        col: item.c
+      };
+      grid[item.r][item.c] = tile;
+      spawnHopAnim(tile, item.r, item.c, i * 28);
+    });
+
+    refillNextQueue();
+    levelBadgeEl.textContent = `Bölüm ${levelDef.id}/50`;
+    renderObjectives();
+    renderRescueBar();
+    renderKingMeter(false);
+    updateUndoButton();
+    syncKingBoardMood(false);
+    setKingBubble(levelDef.tip);
+
+    if (levelDef.rescue) {
+      showToast(`🚨 KRALI KURTAR: ${worldDef.hazardName}!`);
+      triggerKingReaction('panic', levelDef.tip, 1600, 0);
+    }
+
+    ensureLoop();
+  }
+
+  // ---- 50-Level Kingdom Map Modal ----
+  function openMapModal() {
+    let totalStars = 0;
+    Object.values(progress.stars).forEach((s) => { totalStars += s; });
+    mapStarsTotalEl.textContent = `★ ${totalStars} / 150`;
+    exploreToggleBtn.textContent = progress.exploreAll ? '🔓 Keşif Modu: Açık' : '🔒 Keşif Modu: Kapalı';
+    exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);
+
+    mapContentEl.innerHTML = '';
+    WORLDS.forEach((w) => {
+      const sec = document.createElement('div');
+      sec.className = 'world-section';
+
+      const hdr = document.createElement('div');
+      hdr.className = 'world-header';
+      hdr.style.backgroundImage = `linear-gradient(90deg, rgba(16,11,8,0.82) 0%, rgba(16,11,8,0.35) 100%), url("${w.bg}")`;
+      hdr.innerHTML = `
+        <div class="world-hdr-title">${w.id}. ${w.name}</div>
+        <div class="world-hdr-range">Bölüm ${(w.id - 1) * 10 + 1}–${w.id * 10}</div>
+      `;
+      sec.appendChild(hdr);
+
+      const gridEl = document.createElement('div');
+      gridEl.className = 'level-grid';
+      const wLevels = LEVELS.filter((lv) => lv.world === w.id);
+      wLevels.forEach((lv) => {
+        const unlocked = progress.exploreAll || lv.id <= progress.maxUnlocked;
+        const stars = progress.stars[lv.id] || 0;
+        const isCurrent = lv.id === levelDef.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `level-node ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''} ${lv.rescue ? 'rescue-node' : ''}`;
+        btn.disabled = !unlocked;
+        btn.title = `${lv.id}. ${lv.name}`;
+        btn.innerHTML = `
+          <span class="lv-num">${lv.rescue ? '👑' : ''}${lv.id}</span>
+          <span class="lv-stars">${unlocked ? [1, 2, 3].map((n) => (n <= stars ? '★' : '☆')).join('') : '🔒'}</span>
+        `;
+        btn.addEventListener('click', () => {
+          mapModalEl.classList.add('hidden');
+          loadLevel(lv.id);
+        });
+        gridEl.appendChild(btn);
+      });
+      sec.appendChild(gridEl);
+      mapContentEl.appendChild(sec);
+    });
+
+    mapModalEl.classList.remove('hidden');
+  }
+
+  // ---- Animation Loop & Draw Queue Assembly ----
+  function easeRoll(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function hasLiveAnimatedTile() {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && (isBooster(t) || (t.kind === 'chest' && t.hp === 1))) return true;
+      }
+    }
+    return false;
+  }
+
+  function buildDrawQueue() {
+    const animatedIds = new Set();
+    const drawQueue = [];
+
+    for (let i = 0; i < rollAnims.length; i++) {
+      const a = rollAnims[i];
+      if (!a.isGhost) animatedIds.add(a.tile.id);
+      drawQueue.push(a.pose);
+    }
+
+    for (let i = 0; i < pendingClears.length; i++) {
+      const c = pendingClears[i];
+      if (c.anchorStatic) {
+        const p = cellXZ(c.row, c.col);
+        drawQueue.push({
+          x: p.x, y: HALF_S, z: p.z, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1,
+          kind: 'gem', color: c.color, rgb: c.rgb, shell: 0, flash: 0
+        });
+      }
+    }
+
+    for (let i = 0; i < vanishAnims.length; i++) drawQueue.push(vanishAnims[i].pose);
+
+    for (let i = 0; i < spawnAnims.length; i++) {
+      const a = spawnAnims[i];
+      animatedIds.add(a.tile.id);
+      if (a.started) drawQueue.push(a.pose);
+    }
+
+    for (let i = 0; i < hopAnims.length; i++) {
+      const a = hopAnims[i];
+      animatedIds.add(a.tile.id);
+      if (a.started) drawQueue.push(a.pose);
+    }
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const tile = grid[r][c];
+        if (!tile || animatedIds.has(tile.id)) continue;
+        drawQueue.push(makeStaticPose(r, c, tile));
+      }
+    }
+
+    // Attach RGB cleanly to every pose
+    for (let i = 0; i < drawQueue.length; i++) {
+      const item = drawQueue[i];
+      if (!item.rgb) item.rgb = item.color ? getColorDef(item.color).rgb : [0.95, 0.78, 0.30];
+    }
+    return drawQueue;
+  }
+
+  function renderNow(now = performance.now()) {
+    renderer.render({
+      world: worldDef,
+      tiltX, tiltZ, shakeX, shakeY,
+      timeSec: now * 0.001,
+      cellXZ,
+      drawQueue: buildDrawQueue(),
+      shardAnims,
+      ringAnims,
+      beamAnims
+    });
+  }
+
+  function ensureLoop() {
+    if (rafId !== null) return;
+    lastFrameTs = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
+    lastFrameTs = now;
+
+    // 1) Delayed Actions
+    if (delayedActions.length) {
+      const ready = [];
+      for (let i = delayedActions.length - 1; i >= 0; i--) {
+        if (now >= delayedActions[i].at) {
+          ready.unshift(delayedActions[i]);
+          delayedActions.splice(i, 1);
+        }
+      }
+      ready.forEach((a) => a.fn());
+    }
+
+    // 2) Smooth Camera Tilt & Screen Shake
+    tiltX += (targetTiltX - tiltX) * Math.min(1, dt * 13);
+    tiltZ += (targetTiltZ - tiltZ) * Math.min(1, dt * 13);
+    if (shakeAmp > 0.002) {
+      shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
+      shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
+      shakeAmp *= Math.pow(0.002, dt);
+    } else {
+      shakeAmp = 0; shakeX = 0; shakeY = 0;
+    }
+
+    // 3) End-Over-End Tumbling Animations
+    for (let i = rollAnims.length - 1; i >= 0; i--) {
+      const a = rollAnims[i];
+      const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
+      const prog = easeRoll(u) * a.steps;
+      const stepIdx = Math.min(a.steps - 1, Math.floor(prog));
+      const frac = prog - stepIdx;
+      const theta = frac * (Math.PI / 2);
+
+      const dr = a.dir === 'down' ? 1 : a.dir === 'up' ? -1 : 0;
+      const dc = a.dir === 'right' ? 1 : a.dir === 'left' ? -1 : 0;
+      const cellCenter = cellXZ(a.fromR + dr * stepIdx, a.fromC + dc * stepIdx);
+      const halfSpan = PITCH / 2;
+      const sinT = Math.sin(theta), cosT = Math.cos(theta);
+      const horiz = halfSpan - halfSpan * cosT + HALF_S * sinT;
+      const y = halfSpan * sinT + HALF_S * cosT;
+      const totalAngle = stepIdx * (Math.PI / 2) + theta;
+
+      let x = cellCenter.x, z = cellCenter.z, rx = 0, rz = 0;
+      if (a.dir === 'right') { x += horiz; rz = -totalAngle; }
+      else if (a.dir === 'left') { x -= horiz; rz = totalAngle; }
+      else if (a.dir === 'down') { z += horiz; rx = totalAngle; }
+      else { z -= horiz; rx = -totalAngle; }
+
+      a.pose = {
+        x, y, z, rx, ry: 0, rz, sx: 1, sy: 1, sz: 1,
+        kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || 0, flash: 0
+      };
+      if (u >= 1) rollAnims.splice(i, 1);
+    }
+
+    // 4) Pending Clears
+    for (let i = pendingClears.length - 1; i >= 0; i--) {
+      if (now >= pendingClears[i].at) {
+        const pc = pendingClears.splice(i, 1)[0];
+        if (pc.onResolve) pc.onResolve();
+      }
+    }
+
+    // 5) Vanish Anims
+    for (let i = vanishAnims.length - 1; i >= 0; i--) {
+      const a = vanishAnims[i];
+      const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
+      const sc = u < 0.28 ? 1 + (u / 0.28) * 0.22 : 1.22 * (1 - (u - 0.28) / 0.72);
+      const p = cellXZ(a.row, a.col);
+      a.pose = {
+        x: p.x, y: HALF_S * Math.max(0.05, sc) + u * 0.24, z: p.z,
+        rx: u * 0.5, ry: u * 1.1, rz: 0,
+        sx: Math.max(0.01, sc), sy: Math.max(0.01, sc), sz: Math.max(0.01, sc),
+        kind: 'gem', color: a.color, rgb: a.rgb, shell: 0, flash: Math.min(1, 0.35 + u * 0.65)
+      };
+      if (u >= 1) vanishAnims.splice(i, 1);
+    }
+
+    // 6) Spawn Drop Anims
+    for (let i = spawnAnims.length - 1; i >= 0; i--) {
+      const a = spawnAnims[i];
+      if (now < a.start) continue;
+      a.started = true;
+      const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
+      const p = cellXZ(a.row, a.col);
+      let y = HALF_S, sx = 1, sy = 1, sz = 1;
+      if (u < 0.62) {
+        const k = u / 0.62;
+        y = HALF_S + 1.42 * (1 - k * k);
+        const s = 0.35 + 0.65 * Math.min(1, k * 1.3);
+        sx = s; sy = s * 1.07; sz = s;
+      } else {
+        const k = (u - 0.62) / 0.38;
+        const sq = Math.sin(k * Math.PI) * 0.14;
+        sx = 1 + sq; sz = 1 + sq; sy = 1 - sq * 1.15;
+        y = HALF_S * sy;
+      }
+      a.pose = {
+        x: p.x, y, z: p.z, rx: 0, ry: 0, rz: 0, sx, sy, sz,
+        kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || 0, flash: Math.max(0, (1 - u * 2.2) * 0.25)
+      };
+      if (u >= 1) spawnAnims.splice(i, 1);
+    }
+
+    // 7) Hop / Spawn-In Pop Anims
+    for (let i = hopAnims.length - 1; i >= 0; i--) {
+      const a = hopAnims[i];
+      if (now < a.start) continue;
+      a.started = true;
+      const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
+      const p = cellXZ(a.row, a.col);
+      const baseSx = a.tile.kind === 'pillar' ? 0.88 : 1;
+      const baseSy = a.tile.kind === 'pillar' ? 1.24 : 1;
+      const bounce = Math.sin(u * Math.PI) * 0.24;
+      const pop = u < 0.45 ? 0.55 + (u / 0.45) * 0.57 : 1.12 - ((u - 0.45) / 0.55) * 0.12;
+      a.pose = {
+        x: p.x, y: HALF_S * baseSy + bounce, z: p.z,
+        rx: 0, ry: 0, rz: 0,
+        sx: baseSx * pop, sy: baseSy * pop, sz: baseSx * pop,
+        kind: a.tile.kind, color: a.tile.color, shell: a.tile.shell || a.tile.hp || 0,
+        flash: Math.max(0, (1 - u * 2) * 0.35)
+      };
+      if (u >= 1) hopAnims.splice(i, 1);
+    }
+
+    // 8) 3D Shards, Rings & Laser Beams
+    for (let i = shardAnims.length - 1; i >= 0; i--) {
+      const sp = shardAnims[i];
+      const u = (now - sp.start) / sp.duration;
+      if (u >= 1) { shardAnims.splice(i, 1); continue; }
+      sp.vy -= 13.5 * dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.z += sp.vz * dt;
+      if (sp.y < sp.sc * 0.5) { sp.y = sp.sc * 0.5; sp.vy = Math.abs(sp.vy) * 0.35; sp.vx *= 0.72; sp.vz *= 0.72; }
+      sp.rx += sp.vrx * dt; sp.ry += sp.vry * dt; sp.rz += sp.vrz * dt;
+      if (u > 0.58) sp.sc *= Math.max(0, 1 - dt * 5.2);
+    }
+
+    for (let i = ringAnims.length - 1; i >= 0; i--) {
+      const rg = ringAnims[i];
+      const u = (now - rg.start) / rg.duration;
+      if (u >= 1) { ringAnims.splice(i, 1); continue; }
+      rg.scale = 0.55 + (rg.maxScale - 0.55) * (1 - Math.pow(1 - u, 2));
+      rg.alpha = 0.92 * (1 - u);
+    }
+
+    for (let i = beamAnims.length - 1; i >= 0; i--) {
+      const bm = beamAnims[i];
+      const u = (now - bm.start) / bm.duration;
+      if (u >= 1) { beamAnims.splice(i, 1); continue; }
+      bm.thickness = 0.85 * (1 - u * 0.65);
+      bm.alpha = 1 - u * u;
+    }
+
+    // 9) Post-Move Win / Board-Lock Check
+    const settled = !rollAnims.length && !pendingClears.length && !vanishAnims.length && !spawnAnims.length && !delayedActions.length;
+    if (pendingPostMoveCheck && settled) {
+      pendingPostMoveCheck = false;
+      if (levelStatus === 'playing') {
+        if (allObjectivesMet()) {
+          handleLevelWin();
+        } else if (!hasAnyValidAction()) {
+          handleLevelLoss('locked');
+        } else {
+          syncKingBoardMood(false);
+        }
+      }
+    }
+
+    renderNow(now);
+
+    const active = !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
+      || shakeAmp > 0.002
+      || Math.abs(tiltX - targetTiltX) > 0.001
+      || Math.abs(tiltZ - targetTiltZ) > 0.001
+      || (!document.hidden && hasLiveAnimatedTile());
+
+    if (active) rafId = requestAnimationFrame(tick);
+    else rafId = null;
+  }
+
+  // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
+  window.addEventListener('keydown', (e) => {
+    if (!mapModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') mapModalEl.classList.add('hidden');
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoMove(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const keyMap = {
+      ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+      a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down'
+    };
+    if (keyMap[e.key]) { e.preventDefault(); move(keyMap[e.key]); }
+    else if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undoMove(); }
+    else if (e.key === ' ' && kingReady) { e.preventDefault(); castKingScepter(); }
+  });
+
+  let swipeStart = null;
+  stageWrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    stageWrap.focus({ preventScroll: true });
+    swipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  stageWrap.addEventListener('pointermove', (e) => {
+    if (!swipeStart || swipeStart.id !== e.pointerId) return;
+    const dx = e.clientX - swipeStart.x;
+    const dy = e.clientY - swipeStart.y;
+    targetTiltZ = Math.max(-0.085, Math.min(0.085, -dx * 0.0014));
+    targetTiltX = Math.max(-0.070, Math.min(0.070, dy * 0.0012));
+    setKingLook(dx * 0.05, dy * 0.04, Math.max(-6, Math.min(6, dx * 0.08)));
+    ensureLoop();
+  });
+
+  function endSwipe(e, cancelled) {
+    if (!swipeStart || (e && swipeStart.id !== e.pointerId)) return;
+    const dx = e ? e.clientX - swipeStart.x : 0;
+    const dy = e ? e.clientY - swipeStart.y : 0;
+    const endX = e ? e.clientX : swipeStart.x;
+    const endY = e ? e.clientY : swipeStart.y;
+    swipeStart = null;
+    targetTiltX = 0;
+    targetTiltZ = 0;
+    ensureLoop();
+    if (cancelled) { setKingLook(0, 0, 0); return; }
+
+    const absX = Math.abs(dx), absY = Math.abs(dy);
+    if (Math.max(absX, absY) < 18) {
+      setKingLook(0, 0, 0);
+      handleBoardTap(endX, endY);
+      return;
+    }
+    if (absX > absY) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  }
+
+  stageWrap.addEventListener('pointerup', (e) => endSwipe(e, false));
+  stageWrap.addEventListener('pointercancel', (e) => endSwipe(e, true));
+
+  // Toolbar & Modal Listeners
+  mapBtn.addEventListener('click', openMapModal);
+  mapCloseBtn.addEventListener('click', () => mapModalEl.classList.add('hidden'));
+  mapModalEl.addEventListener('click', (e) => {
+    if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
+  });
+  exploreToggleBtn.addEventListener('click', () => {
+    progress.exploreAll = !progress.exploreAll;
+    saveProgress();
+    openMapModal();
+  });
+
+  soundBtn.addEventListener('click', () => {
+    progress.sound = !progress.sound;
+    updateSoundButton();
+    if (progress.sound) playClearChord(3, 1);
+    saveProgress();
+  });
+
+  undoBtn.addEventListener('click', () => undoMove());
+  resetBtn.addEventListener('click', () => loadLevel(levelDef.id));
+
+  kingBtn.addEventListener('click', () => {
+    if (levelStatus !== 'playing') return;
+    if (kingReady) {
+      castKingScepter();
+    } else {
+      playClearChord(2, 1);
+      triggerKingReaction('cheer', 'poke', 1200, 4);
+    }
+    stageWrap.focus({ preventScroll: true });
+  });
+
+  window.addEventListener('resize', () => renderNow());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) ensureLoop();
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => renderNow()).observe(stageWrap);
+  }
+
+  // ---- Boot ----
+  loadProgress();
+  renderer.init();
+  updateSoundButton();
+  loadLevel(progress.currentLevel);
+  setTimeout(() => renderNow(), 120);
+  setTimeout(() => renderNow(), 400);
+})();
