@@ -198,6 +198,105 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
+  // ---- Real 3D Procedural Spiky Bomb / Sea-Mine / Crystal-Spike Mesh Builder ----
+  // Appends outward-facing CCW 4-sided faceted 3D spikes onto a rounded core cube!
+  function createSpikyCubeMesh(coreHalf, coreRadius, coreSegs, spikeSpecs) {
+    const base = createRoundedBoxMesh(coreHalf, coreHalf, coreHalf, coreRadius, coreSegs);
+    const positions = Array.from(base.positions);
+    const normals = Array.from(base.normals);
+    const indices = Array.from(base.indices);
+
+    function addSpike(dir, baseDist, baseR, tipDist) {
+      const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const nx = dir[0] / dl, ny = dir[1] / dl, nz = dir[2] / dl;
+
+      // Right-handed tangent basis (U x V = N)
+      const upx = Math.abs(ny) < 0.9 ? 0 : 1;
+      const upy = Math.abs(ny) < 0.9 ? 1 : 0;
+      const upz = 0;
+
+      let ux = upy * nz - upz * ny;
+      let uy = upz * nx - upx * nz;
+      let uz = upx * ny - upy * nx;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+
+      const vx = ny * uz - nz * uy;
+      const vy = nz * ux - nx * uz;
+      const vz = nx * uy - ny * ux;
+
+      const bx = nx * baseDist, by = ny * baseDist, bz = nz * baseDist;
+      const tx = nx * tipDist,  ty = ny * tipDist,  tz = nz * tipDist;
+
+      const corners = [
+        [bx + ux * baseR, by + uy * baseR, bz + uz * baseR],
+        [bx + vx * baseR, by + vy * baseR, bz + vz * baseR],
+        [bx - ux * baseR, by - uy * baseR, bz - uz * baseR],
+        [bx - vx * baseR, by - vy * baseR, bz - vz * baseR]
+      ];
+      const tip = [tx, ty, tz];
+
+      for (let k = 0; k < 4; k++) {
+        const a = corners[k];
+        const b = corners[(k + 1) % 4];
+        const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+        const e2x = tip[0] - a[0], e2y = tip[1] - a[1], e2z = tip[2] - a[2];
+        let fnx = e1y * e2z - e1z * e2y;
+        let fny = e1z * e2x - e1x * e2z;
+        let fnz = e1x * e2y - e1y * e2x;
+        const fl = Math.hypot(fnx, fny, fnz) || 1;
+        fnx /= fl; fny /= fl; fnz /= fl;
+
+        const baseIdx = positions.length / 3;
+        positions.push(a[0], a[1], a[2], b[0], b[1], b[2], tip[0], tip[1], tip[2]);
+        normals.push(fnx, fny, fnz, fnx, fny, fnz, fnx, fny, fnz);
+        indices.push(baseIdx, baseIdx + 1, baseIdx + 2);
+      }
+    }
+
+    for (let i = 0; i < spikeSpecs.length; i++) {
+      const s = spikeSpecs[i];
+      addSpike(s.dir, s.baseDist, s.baseR, s.tipDist);
+    }
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
+  const AXIAL_DIRS = [
+    [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]
+  ];
+  const DIAG_DIRS = [
+    [ 1,  1,  1], [-1,  1,  1], [ 1, -1,  1], [-1, -1,  1],
+    [ 1,  1, -1], [-1,  1, -1], [ 1, -1, -1], [-1, -1, -1]
+  ];
+
+  function buildWorldBombSpikes(worldId) {
+    if (worldId === 2) {
+      // World 2 Glacier: 14 sharp ice-crystal spikes (6 bold axial + 8 diagonal frost needles!)
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.135, tipDist: 0.565 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.105, tipDist: 0.715 })));
+    }
+    if (worldId === 3) {
+      // World 3 Volcano: 8 thick forged iron-magma corner horns + 6 axial studs
+      return DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.48, baseR: 0.130, tipDist: 0.695 }))
+        .concat(AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.35, baseR: 0.120, tipDist: 0.535 })));
+    }
+    if (worldId === 4) {
+      // World 4 Atlantis: 6 classic brass coral sea-mine detonator horns on all 6 faces
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.130, tipDist: 0.565 }));
+    }
+    if (worldId === 5) {
+      // World 5 Sky Citadel: 14 slender celestial golden starburst rays
+      return AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.34, baseR: 0.118, tipDist: 0.570 }))
+        .concat(DIAG_DIRS.map((d) => ({ dir: d, baseDist: 0.49, baseR: 0.095, tipDist: 0.705 })));
+    }
+    return [];
+  }
+
   // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
   const cubeVS = `
     attribute vec3 aPos;
@@ -254,10 +353,16 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     uniform float uShell;
     uniform float uFlash;
     uniform float uTime;
+    uniform float uWorldId;
 
     float sdRoundBox(vec2 p, vec2 b, float r) {
       vec2 q = abs(p) - b + vec2(r);
       return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    float sdOctagon(vec2 p, float r) {
+      vec2 q = abs(p);
+      return max(max(q.x, q.y), (q.x + q.y) * 0.7071) - r;
     }
 
     vec3 rainbowHue(float t) {
@@ -410,33 +515,95 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
         float flatMask = smoothstep(0.92, 0.992, maxAxis);
 
-        // ---- SPECIAL POWER CUBE 1: SUN BOMB (3x3 BLAST) ----
+        // ---- SPECIAL POWER CUBE 1: WORLD-THEMED 3D BOMB (3x3 BLAST) ----
         if (uTileType > 0.5 && uTileType < 1.5) {
           float pulse = 0.55 + 0.45 * sin(uTime * 5.2);
           float rDist = length(fuv);
           float ang = atan(fuv.y, fuv.x + 0.0001);
-          float rays = 0.145 + 0.055 * cos(ang * 8.0 + uTime * 1.4);
-          float sunCore = (1.0 - smoothstep(rays - 0.025, rays + 0.020, rDist)) * flatMask;
-          float hotCenter = (1.0 - smoothstep(0.065, 0.115, rDist)) * flatMask;
-          float dFrame = sdRoundBox(fuv, vec2(0.270, 0.270), 0.072);
-          float goldRing = (1.0 - smoothstep(0.016, 0.030, abs(dFrame))) * flatMask;
-
           vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
           float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.18;
           vec3 H1 = normalize(L1 + V);
           float ndh1 = max(dot(N, H1), 0.0001);
           float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
 
-          vec3 obsidian = mix(vec3(0.11, 0.07, 0.06), vec3(0.32, 0.17, 0.10), clamp(d1 * 0.85 + 0.10, 0.0, 1.0))
-                        + vec3(1.0, 0.72, 0.30) * pow(ndh1, 56.0) * 0.48
-                        + vec3(1.0, 0.65, 0.18) * pow(nv, 3.0) * (0.25 + 0.25 * pulse);
-          vec3 goldLit = mix(vec3(0.55, 0.30, 0.05), vec3(1.0, 0.82, 0.26), d1)
-                       + vec3(1.0, 0.96, 0.75) * pow(ndh1, 32.0) * 0.70;
-          vec3 molten = mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.96, 0.62), clamp(hotCenter + pulse * 0.35, 0.0, 1.0));
+          // Exact 3D Rounded-Box SDF outside the 0.39 core cube (covers BOTH axial & diagonal spikes!)
+          vec3 qb = abs(vLocalPos) - vec3(0.28);
+          float dOutCore = length(max(qb, 0.0)) + min(max(qb.x, max(qb.y, qb.z)), 0.0) - 0.115;
+          float spikeMask = smoothstep(0.012, 0.045, dOutCore);
+          float tipGlow = smoothstep(0.055, 0.135, dOutCore);
 
-          col = mix(obsidian, goldLit, goldRing);
-          col = mix(col, molten, sunCore);
-          col += vec3(1.0, 0.58, 0.12) * (1.0 - smoothstep(0.08, 0.30, rDist)) * 0.32 * pulse * flatMask;
+          if (uWorldId > 1.5 && uWorldId < 2.5) {
+            // WORLD 2 GLACIER: SPIKY FROST-CRYSTAL ICE BOMB!
+            float frostStar = 0.13 + 0.05 * cos(ang * 6.0 - uTime * 1.6);
+            float coreStar = (1.0 - smoothstep(frostStar - 0.02, frostStar + 0.02, rDist)) * flatMask * (1.0 - spikeMask);
+            vec3 iceDark = vec3(0.06, 0.22, 0.46);
+            vec3 iceBright = vec3(0.24, 0.72, 0.98);
+            vec3 body = mix(iceDark, iceBright, clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                      + vec3(0.90, 0.98, 1.0) * pow(ndh1, 64.0) * 0.65
+                      + vec3(0.55, 0.92, 1.0) * pow(nv, 2.6) * (0.34 + 0.24 * pulse);
+            vec3 spikeBase = mix(vec3(0.38, 0.86, 1.0), vec3(0.96, 0.99, 1.0), clamp(d1 * 0.65 + tipGlow * 0.65, 0.0, 1.0));
+            spikeBase += vec3(1.0, 1.0, 1.0) * pow(ndh1, 42.0) * 0.85;
+            vec3 frostCore = mix(vec3(0.52, 0.95, 1.0), vec3(1.0, 1.0, 1.0), clamp(0.45 + 0.55 * pulse, 0.0, 1.0));
+            col = mix(body, frostCore, coreStar);
+            col = mix(col, spikeBase, spikeMask);
+            col += vec3(0.50, 0.92, 1.0) * tipGlow * 0.28 * pulse;
+
+          } else if (uWorldId > 2.5 && uWorldId < 3.5) {
+            // WORLD 3 VOLCANO: SPIKY MOLTEN MAGMA SEA-MINE BOMB!
+            float crackWave = abs(sin(vLocalPos.x * 16.0 + vLocalPos.y * 12.0) * cos(vLocalPos.z * 16.0));
+            float lavaCrack = (1.0 - smoothstep(0.02, 0.14, crackWave)) * (1.0 - spikeMask);
+            vec3 charRock = mix(vec3(0.10, 0.06, 0.06), vec3(0.28, 0.14, 0.12), clamp(d1 * 0.82 + 0.10, 0.0, 1.0))
+                          + vec3(1.0, 0.58, 0.22) * pow(ndh1, 42.0) * 0.36;
+            vec3 lava = mix(vec3(0.98, 0.28, 0.04), vec3(1.0, 0.92, 0.45), clamp(pulse * 0.6 + tipGlow * 0.6, 0.0, 1.0));
+            vec3 hornMetal = mix(vec3(0.22, 0.14, 0.12), vec3(0.96, 0.52, 0.12), clamp(d1 * 0.5 + tipGlow * 0.85, 0.0, 1.0))
+                           + vec3(1.0, 0.90, 0.60) * pow(ndh1, 36.0) * 0.55;
+            col = mix(charRock, lava, lavaCrack * (0.65 + 0.35 * pulse));
+            col = mix(col, hornMetal, spikeMask);
+            col += vec3(1.0, 0.45, 0.08) * (tipGlow * 0.52 + pow(nv, 3.0) * 0.28) * pulse;
+
+          } else if (uWorldId > 3.5 && uWorldId < 4.5) {
+            // WORLD 4 ATLANTIS: BRASS-HORNED CORAL SEA-MINE BOMB!
+            float ringDist = abs(rDist - 0.165);
+            float pearlGlow = (1.0 - smoothstep(0.018, 0.040, ringDist)) * flatMask * (1.0 - spikeMask);
+            vec3 seaBody = mix(vec3(0.04, 0.20, 0.32), vec3(0.08, 0.52, 0.66), clamp(d1 * 0.85 + d2 + 0.12, 0.0, 1.0))
+                         + vec3(0.68, 0.98, 0.95) * pow(ndh1, 56.0) * 0.58
+                         + vec3(0.24, 0.95, 0.86) * pow(nv, 2.8) * (0.30 + 0.22 * pulse);
+            vec3 brassHorn = mix(vec3(0.46, 0.28, 0.06), vec3(1.0, 0.84, 0.34), clamp(d1 * 0.82 + 0.18, 0.0, 1.0))
+                           + vec3(1.0, 0.98, 0.82) * pow(ndh1, 40.0) * 0.72;
+            vec3 aquaTip = mix(brassHorn, vec3(0.42, 1.0, 0.92), tipGlow * (0.55 + 0.35 * pulse));
+            col = mix(seaBody, vec3(0.55, 1.0, 0.94), pearlGlow * (0.7 + 0.3 * pulse));
+            col = mix(col, aquaTip, spikeMask);
+
+          } else if (uWorldId > 4.5) {
+            // WORLD 5 SKY CITADEL: CELESTIAL GOLDEN STARBURST CROWN BOMB!
+            vec3 royalBody = mix(vec3(0.22, 0.10, 0.44), vec3(0.52, 0.26, 0.86), clamp(d1 * 0.85 + d2 + 0.14, 0.0, 1.0))
+                           + vec3(1.0, 0.92, 1.0) * pow(ndh1, 60.0) * 0.62
+                           + vec3(1.0, 0.84, 0.42) * pow(nv, 2.6) * (0.32 + 0.25 * pulse);
+            vec3 rayGold = mix(vec3(0.76, 0.48, 0.08), vec3(1.0, 0.96, 0.68), clamp(d1 * 0.65 + tipGlow * 0.75, 0.0, 1.0))
+                         + vec3(1.0, 1.0, 0.95) * pow(ndh1, 44.0) * 0.85;
+            col = mix(royalBody, rayGold, spikeMask);
+            col += vec3(1.0, 0.94, 0.58) * tipGlow * 0.42 * pulse;
+
+          } else {
+            // WORLD 1 DESERT: CLASSIC SUN BOMB (100% PRESERVED!)
+            float rays = 0.145 + 0.055 * cos(ang * 8.0 + uTime * 1.4);
+            float sunCore = (1.0 - smoothstep(rays - 0.025, rays + 0.020, rDist)) * flatMask;
+            float hotCenter = (1.0 - smoothstep(0.065, 0.115, rDist)) * flatMask;
+            float dFrame = sdRoundBox(fuv, vec2(0.270, 0.270), 0.072);
+            float goldRing = (1.0 - smoothstep(0.016, 0.030, abs(dFrame))) * flatMask;
+
+            vec3 obsidian = mix(vec3(0.11, 0.07, 0.06), vec3(0.32, 0.17, 0.10), clamp(d1 * 0.85 + 0.10, 0.0, 1.0))
+                          + vec3(1.0, 0.72, 0.30) * pow(ndh1, 56.0) * 0.48
+                          + vec3(1.0, 0.65, 0.18) * pow(nv, 3.0) * (0.25 + 0.25 * pulse);
+            vec3 goldLit = mix(vec3(0.55, 0.30, 0.05), vec3(1.0, 0.82, 0.26), d1)
+                         + vec3(1.0, 0.96, 0.75) * pow(ndh1, 32.0) * 0.70;
+            vec3 molten = mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.96, 0.62), clamp(hotCenter + pulse * 0.35, 0.0, 1.0));
+
+            col = mix(obsidian, goldLit, goldRing);
+            col = mix(col, molten, sunCore);
+            col += vec3(1.0, 0.58, 0.12) * (1.0 - smoothstep(0.08, 0.30, rDist)) * 0.32 * pulse * flatMask;
+          }
 
         // ---- SPECIAL POWER CUBE 2 & 3: HORIZONTAL / VERTICAL LIGHTNING BEAM ----
         } else if (uTileType > 1.5 && uTileType < 3.5) {
@@ -488,33 +655,121 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           col = mix(col, starCol, star * 0.92);
           col += vec3(1.0, 0.98, 0.95) * (pow(ndh1, 56.0) * 0.72 + pow(nv, 3.0) * 0.28);
 
-        // ---- NORMAL ROYAL JEWEL BLOCK (uTileType == 0.0) + OPTIONAL CRUST SHELL ----
+        // ---- NORMAL WORLD-THEMED JEWEL BLOCK (uTileType == 0.0) + OPTIONAL CRUST SHELL ----
         } else {
-          float dFrame = sdRoundBox(fuv, vec2(0.266, 0.266), 0.072);
-          float goldBand = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
-          float frameGroove = (1.0 - smoothstep(0.018, 0.042, abs(dFrame))) * (1.0 - goldBand) * flatMask;
-
-          vec2 qf = abs(fuv) - vec2(0.266 - 0.072);
-          vec2 gfAbs = (max(qf.x, qf.y) > 0.0)
-            ? normalize(max(qf, 0.0) + vec2(0.0001))
-            : (qf.x > qf.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-          vec2 frameGrad = gfAbs * vec2(fuv.x < 0.0 ? -1.0 : 1.0, fuv.y < 0.0 ? -1.0 : 1.0);
-
           float dDia = abs(fuv.x) + abs(fuv.y);
-          float diaGold = (1.0 - smoothstep(0.008, 0.017, abs(dDia - 0.148))) * flatMask;
-          float diaGroove = (1.0 - smoothstep(0.012, 0.028, abs(dDia - 0.148))) * (1.0 - diaGold) * flatMask;
+          float rLen = length(fuv);
+          float angF = atan(fuv.y, fuv.x + 0.0001);
 
-          vec2 qSign = vec2(
-            smoothstep(-0.014, 0.014, fuv.x) * 2.0 - 1.0,
-            smoothstep(-0.014, 0.014, fuv.y) * 2.0 - 1.0
-          );
-          float diaBevelZone = smoothstep(0.052, 0.072, dDia) * (1.0 - smoothstep(0.132, 0.146, dDia)) * flatMask;
-          float diaTable = (1.0 - smoothstep(0.052, 0.068, dDia)) * flatMask;
+          float goldBand = 0.0;
+          float frameGroove = 0.0;
+          float diaGold = 0.0;
+          float diaGroove = 0.0;
+          float diaBevelZone = 0.0;
+          float diaTable = 0.0;
+          vec2 totalDh = vec2(0.0);
+          float frostRimBoost = 0.0;
 
-          float frameDhDd = clamp(-dFrame / 0.020, -1.0, 1.0) * goldBand * 0.28;
-          vec2 diaDh = -qSign * diaBevelZone * 0.30;
-          float diaRingDhDd = clamp(-(dDia - 0.148) / 0.014, -1.0, 1.0) * diaGold * 0.22;
-          vec2 totalDh = frameGrad * frameDhDd + diaDh + qSign * diaRingDhDd;
+          if (uWorldId > 1.5 && uWorldId < 2.5) {
+            // WORLD 2 GLACIER: FACETED ICE CRYSTAL + 6-POINT SNOWFLAKE CARVING!
+            float dHex = sdOctagon(fuv, 0.275);
+            goldBand = (1.0 - smoothstep(0.012, 0.025, abs(dHex))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.018, 0.040, abs(dHex))) * (1.0 - goldBand) * flatMask;
+
+            // 6-ray crystal snowflake star in center
+            float sRay = abs(sin(angF * 3.0)) * rLen;
+            float flakeArms = (1.0 - smoothstep(0.012, 0.024, sRay)) * (1.0 - smoothstep(0.165, 0.195, rLen)) * flatMask;
+            float hexCore = (1.0 - smoothstep(0.009, 0.019, abs(rLen - 0.088))) * flatMask;
+            diaGold = clamp(flakeArms * 0.92 + hexCore, 0.0, 1.0);
+            diaTable = (1.0 - smoothstep(0.055, 0.085, rLen)) * flatMask;
+            diaBevelZone = smoothstep(0.08, 0.16, rLen) * (1.0 - smoothstep(0.22, 0.27, rLen)) * flatMask;
+            frostRimBoost = 0.22;
+            vec2 radDir = fuv / max(rLen, 0.001);
+            totalDh = radDir * (diaBevelZone * 0.24 - goldBand * 0.22);
+
+          } else if (uWorldId > 2.5 && uWorldId < 3.5) {
+            // WORLD 3 VOLCANO: FORGED DRAGON-ARMOR OCTAGON + CORNER RIVETS + SHIELD CREST!
+            float dOct = sdOctagon(fuv, 0.295);
+            goldBand = (1.0 - smoothstep(0.014, 0.028, abs(dOct))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.022, 0.048, abs(dOct))) * (1.0 - goldBand) * flatMask;
+
+            // 4 forged dragon corner rivets
+            vec2 rv = abs(fuv) - vec2(0.215, 0.215);
+            float rivets = (1.0 - smoothstep(0.024, 0.036, length(rv))) * flatMask;
+
+            // Carved dragon-scale chevron shield crest in center
+            float dShield = max(abs(fuv.x) * 1.15, abs(fuv.y) + abs(fuv.x) * 0.38);
+            float shieldRing = (1.0 - smoothstep(0.011, 0.022, abs(dShield - 0.155))) * flatMask;
+            float spine = (1.0 - smoothstep(0.010, 0.020, abs(fuv.x))) * step(abs(fuv.y), 0.13) * flatMask;
+            diaGold = clamp(shieldRing + rivets * 0.95 + spine * 0.72, 0.0, 1.0);
+            diaGroove = (1.0 - smoothstep(0.016, 0.034, abs(dShield - 0.155))) * (1.0 - shieldRing) * flatMask;
+            diaTable = (1.0 - smoothstep(0.07, 0.11, dShield)) * flatMask;
+            diaBevelZone = smoothstep(0.11, 0.15, dShield) * (1.0 - smoothstep(0.15, 0.18, dShield)) * flatMask;
+            vec2 qSign = vec2(smoothstep(-0.015, 0.015, fuv.x) * 2.0 - 1.0, smoothstep(-0.015, 0.015, fuv.y) * 2.0 - 1.0);
+            totalDh = -qSign * (diaBevelZone * 0.32 + goldBand * 0.20);
+
+          } else if (uWorldId > 3.5 && uWorldId < 4.5) {
+            // WORLD 4 ATLANTIS: PILLOWY SEA-GLASS + DOUBLE PEARL WAVE MEDALLION!
+            float outerRing = (1.0 - smoothstep(0.013, 0.025, abs(rLen - 0.238))) * flatMask;
+            float innerRing = (1.0 - smoothstep(0.010, 0.020, abs(rLen - 0.145))) * flatMask;
+            // 4 tiny compass-pearl pips around ring
+            float compassPips = (1.0 - smoothstep(0.020, 0.032, length(vec2(abs(fuv.x) - 0.238, fuv.y))))
+                              + (1.0 - smoothstep(0.020, 0.032, length(vec2(fuv.x, abs(fuv.y) - 0.238))));
+            goldBand = clamp(outerRing + compassPips * flatMask, 0.0, 1.0);
+            frameGroove = (1.0 - smoothstep(0.020, 0.040, abs(rLen - 0.238))) * (1.0 - outerRing) * flatMask;
+            diaGold = innerRing;
+            diaTable = (1.0 - smoothstep(0.05, 0.12, rLen)) * flatMask;
+            diaBevelZone = smoothstep(0.12, 0.19, rLen) * (1.0 - smoothstep(0.20, 0.235, rLen)) * flatMask;
+            frostRimBoost = 0.12;
+            vec2 radDir = fuv / max(rLen, 0.001);
+            totalDh = -radDir * (diaTable * 0.26 + outerRing * 0.20);
+
+          } else if (uWorldId > 4.5) {
+            // WORLD 5 SKY CITADEL: ROYAL FILIGREE HALO + 8-POINT CELESTIAL STAR CREST!
+            float dFrame = sdRoundBox(fuv, vec2(0.274, 0.274), 0.085);
+            float haloOuter = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
+            float dStar1 = abs(fuv.x) + abs(fuv.y);
+            float dStar2 = max(abs(fuv.x), abs(fuv.y)) * 1.32;
+            float dStar = min(dStar1, dStar2);
+            float starRing = (1.0 - smoothstep(0.009, 0.019, abs(dStar - 0.165))) * flatMask;
+            float starGlow = (1.0 - smoothstep(0.05, 0.11, dStar)) * flatMask;
+            goldBand = haloOuter;
+            frameGroove = (1.0 - smoothstep(0.018, 0.038, abs(dFrame))) * (1.0 - haloOuter) * flatMask;
+            diaGold = starRing;
+            diaGroove = (1.0 - smoothstep(0.014, 0.028, abs(dStar - 0.165))) * (1.0 - starRing) * flatMask;
+            diaTable = starGlow;
+            diaBevelZone = smoothstep(0.11, 0.16, dStar) * (1.0 - smoothstep(0.16, 0.19, dStar)) * flatMask;
+            frostRimBoost = 0.15;
+            vec2 radDir = fuv / max(rLen, 0.001);
+            totalDh = -radDir * (diaBevelZone * 0.28 + haloOuter * 0.22);
+
+          } else {
+            // WORLD 1 DESERT: CLASSIC ROYAL GOLD + CROWN-DIAMOND (100% PRESERVED!)
+            float dFrame = sdRoundBox(fuv, vec2(0.266, 0.266), 0.072);
+            goldBand = (1.0 - smoothstep(0.012, 0.024, abs(dFrame))) * flatMask;
+            frameGroove = (1.0 - smoothstep(0.018, 0.042, abs(dFrame))) * (1.0 - goldBand) * flatMask;
+
+            vec2 qf = abs(fuv) - vec2(0.266 - 0.072);
+            vec2 gfAbs = (max(qf.x, qf.y) > 0.0)
+              ? normalize(max(qf, 0.0) + vec2(0.0001))
+              : (qf.x > qf.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+            vec2 frameGrad = gfAbs * vec2(fuv.x < 0.0 ? -1.0 : 1.0, fuv.y < 0.0 ? -1.0 : 1.0);
+
+            diaGold = (1.0 - smoothstep(0.008, 0.017, abs(dDia - 0.148))) * flatMask;
+            diaGroove = (1.0 - smoothstep(0.012, 0.028, abs(dDia - 0.148))) * (1.0 - diaGold) * flatMask;
+
+            vec2 qSign = vec2(
+              smoothstep(-0.014, 0.014, fuv.x) * 2.0 - 1.0,
+              smoothstep(-0.014, 0.014, fuv.y) * 2.0 - 1.0
+            );
+            diaBevelZone = smoothstep(0.052, 0.072, dDia) * (1.0 - smoothstep(0.132, 0.146, dDia)) * flatMask;
+            diaTable = (1.0 - smoothstep(0.052, 0.068, dDia)) * flatMask;
+
+            float frameDhDd = clamp(-dFrame / 0.020, -1.0, 1.0) * goldBand * 0.28;
+            vec2 diaDh = -qSign * diaBevelZone * 0.30;
+            float diaRingDhDd = clamp(-(dDia - 0.148) / 0.014, -1.0, 1.0) * diaGold * 0.22;
+            totalDh = frameGrad * frameDhDd + diaDh + qSign * diaRingDhDd;
+          }
 
           vec3 nLoc = normalize(ln - totalDh.x * tAxis - totalDh.y * bAxis);
           vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
@@ -551,11 +806,11 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           float specBroad = pow(ndht, 24.0) * 0.13;
           float specCrisp = pow(ndh1, 78.0) * 0.48 + pow(ndht, 52.0) * 0.24;
           float gemSparkle = pow(ndh1, 46.0) * (diaTable * 0.34 + diaBevelZone * 0.22);
-          float fresnel = pow(nv, 3.8) * 0.12;
+          float fresnel = pow(nv, 3.8) * (0.12 + frostRimBoost);
 
           vec3 jewelCol = jewelBase
             + vec3(1.0, 0.965, 0.875) * (specBroad + specCrisp + gemSparkle)
-            + vec3(0.84, 0.93, 1.0) * fresnel * (0.22 + 0.78 * max(N.y, 0.0));
+            + mix(vec3(0.84, 0.93, 1.0), uTrimColor, 0.35) * fresnel * (0.22 + 0.78 * max(N.y, 0.0));
 
           vec3 goldLight = mix(uTrimColor, vec3(1.0, 0.95, 0.74), isGoldBlock);
           vec3 goldDark  = mix(uTrimColor * 0.44, vec3(0.54, 0.34, 0.08), isGoldBlock);
@@ -665,6 +920,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
   let cubeMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let worldCubeMeshesGL = {};
+  let worldBombMeshesGL = {};
   let uCube = {}, uQuad = {};
   let lastCamState = null;
 
@@ -762,7 +1019,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       uTileType: gl.getUniformLocation(cubeProg, 'uTileType'),
       uShell: gl.getUniformLocation(cubeProg, 'uShell'),
       uFlash: gl.getUniformLocation(cubeProg, 'uFlash'),
-      uTime: gl.getUniformLocation(cubeProg, 'uTime')
+      uTime: gl.getUniformLocation(cubeProg, 'uTime'),
+      uWorldId: gl.getUniformLocation(cubeProg, 'uWorldId')
     };
 
     uQuad = {
@@ -776,7 +1034,27 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       uBlur: gl.getUniformLocation(quadProg, 'uBlur')
     };
 
+    // World-Specific 3D Block Geometries!
+    // World 1 (Desert): classic smooth royal rounded bevel (100% preserved)
+    // World 2 (Glacier): crisp faceted ice-crystal bevel (segs=1) + 14-spike frost bomb!
+    // World 3 (Volcano): chiseled forged dragon-armor bevel (segs=2) + studded magma bomb!
+    // World 4 (Atlantis): lush pillowy sea-glass pearl bevel + 6-horn sea-mine bomb!
+    // World 5 (Sky Citadel): luminous celestial bevel + 14-ray golden starburst bomb!
     cubeMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL, 7));
+    worldCubeMeshesGL = {
+      1: cubeMeshGL,
+      2: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.90, 1)),
+      3: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.68, 2)),
+      4: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 1.24, 7)),
+      5: uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.96, 5))
+    };
+    worldBombMeshesGL = {
+      1: cubeMeshGL,
+      2: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(2))),
+      3: uploadMesh(createSpikyCubeMesh(0.39, 0.11, 2, buildWorldBombSpikes(3))),
+      4: uploadMesh(createSpikyCubeMesh(0.39, 0.14, 5, buildWorldBombSpikes(4))),
+      5: uploadMesh(createSpikyCubeMesh(0.39, 0.12, 4, buildWorldBombSpikes(5)))
+    };
     boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
 
     quadVBO = gl.createBuffer();
@@ -954,7 +1232,13 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     const flash = item.flash || 0;
     let rgb = item.rgb;
 
-    if (kind === 'bomb') rgb = [0.22, 0.13, 0.09];
+    if (kind === 'bomb') {
+      if (world.id === 2) rgb = [0.14, 0.56, 0.88];
+      else if (world.id === 3) rgb = [0.22, 0.11, 0.10];
+      else if (world.id === 4) rgb = [0.06, 0.40, 0.54];
+      else if (world.id === 5) rgb = [0.42, 0.20, 0.72];
+      else rgb = [0.22, 0.13, 0.09];
+    }
     else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.12, 0.56, 0.94];
     else if (kind === 'joker') {
       const t = timeSec * 0.45;
@@ -1028,20 +1312,115 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         const trimCss = rgbToCss(world.trimRgb, 0.92 * litFace);
 
         if (kind === 'gem') {
-          const k = 0.266;
-          const framePts = [
-            projectFaceLocalPt(mvp, vf.f, -k, -k, w, h),
-            projectFaceLocalPt(mvp, vf.f,  k, -k, w, h),
-            projectFaceLocalPt(mvp, vf.f,  k,  k, w, h),
-            projectFaceLocalPt(mvp, vf.f, -k,  k, w, h)
-          ];
-          tracePoly(ctx, framePts);
-          ctx.strokeStyle = isGoldBlock ? `rgba(110,62,10,${(0.55 * litFace).toFixed(3)})` : `rgba(45,22,6,${(0.36 * litFace).toFixed(3)})`;
-          ctx.lineWidth = Math.max(2.0, rPx * 0.34);
-          ctx.stroke();
-          ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.92 * litFace).toFixed(3)})` : trimCss;
-          ctx.lineWidth = Math.max(1.2, rPx * 0.18);
-          ctx.stroke();
+          if (world.id === 2) {
+            // World 2 Glacier: Crystal Snowflake Octagon
+            const k = 0.27;
+            const d = 0.18;
+            const octPts = [
+              projectFaceLocalPt(mvp, vf.f, -d, -k, w, h), projectFaceLocalPt(mvp, vf.f, d, -k, w, h),
+              projectFaceLocalPt(mvp, vf.f,  k, -d, w, h), projectFaceLocalPt(mvp, vf.f, k,  d, w, h),
+              projectFaceLocalPt(mvp, vf.f,  d,  k, w, h), projectFaceLocalPt(mvp, vf.f, -d, k, w, h),
+              projectFaceLocalPt(mvp, vf.f, -k,  d, w, h), projectFaceLocalPt(mvp, vf.f, -k,-d, w, h)
+            ];
+            tracePoly(ctx, octPts);
+            ctx.strokeStyle = `rgba(210,246,255,${(0.92 * litFace).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.4, rPx * 0.19);
+            ctx.stroke();
+            const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+            for (let a = 0; a < 3; a++) {
+              const ang = (a * Math.PI) / 3;
+              const p1 = projectFaceLocalPt(mvp, vf.f, Math.cos(ang) * 0.17, Math.sin(ang) * 0.17, w, h);
+              const p2 = projectFaceLocalPt(mvp, vf.f, -Math.cos(ang) * 0.17, -Math.sin(ang) * 0.17, w, h);
+              ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            }
+            ctx.fillStyle = `rgba(235,252,255,${(0.55 * litFace).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(pc.x, pc.y, Math.max(2, rPx * 0.25), 0, Math.PI * 2); ctx.fill();
+          } else if (world.id === 3) {
+            // World 3 Volcano: Dragon Armor Octagon + Corner Rivets
+            const k = 0.28, d = 0.19;
+            const octPts = [
+              projectFaceLocalPt(mvp, vf.f, -d, -k, w, h), projectFaceLocalPt(mvp, vf.f, d, -k, w, h),
+              projectFaceLocalPt(mvp, vf.f,  k, -d, w, h), projectFaceLocalPt(mvp, vf.f, k,  d, w, h),
+              projectFaceLocalPt(mvp, vf.f,  d,  k, w, h), projectFaceLocalPt(mvp, vf.f, -d, k, w, h),
+              projectFaceLocalPt(mvp, vf.f, -k,  d, w, h), projectFaceLocalPt(mvp, vf.f, -k,-d, w, h)
+            ];
+            tracePoly(ctx, octPts);
+            ctx.strokeStyle = trimCss;
+            ctx.lineWidth = Math.max(1.5, rPx * 0.22);
+            ctx.stroke();
+            const dr = 0.155;
+            const shPts = [
+              projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h),
+              projectFaceLocalPt(mvp, vf.f, dr * 0.85, -dr * 0.2, w, h),
+              projectFaceLocalPt(mvp, vf.f, 0, dr, w, h),
+              projectFaceLocalPt(mvp, vf.f, -dr * 0.85, -dr * 0.2, w, h)
+            ];
+            tracePoly(ctx, shPts);
+            ctx.stroke();
+          } else if (world.id === 4) {
+            // World 4 Atlantis: Double Pearl Medallion Rings
+            const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+            const pr = projectFaceLocalPt(mvp, vf.f, 0.23, 0, w, h);
+            const rad = Math.max(3, Math.hypot(pr.x - pc.x, pr.y - pc.y));
+            ctx.strokeStyle = trimCss;
+            ctx.lineWidth = Math.max(1.3, rPx * 0.18);
+            ctx.beginPath(); ctx.ellipse(pc.x, pc.y, rad, rad * 0.84, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(pc.x, pc.y, rad * 0.58, rad * 0.48, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (world.id === 5) {
+            // World 5 Sky Citadel: Celestial 8-Point Star Crest
+            const k = 0.27;
+            const framePts = [
+              projectFaceLocalPt(mvp, vf.f, -k, -k, w, h), projectFaceLocalPt(mvp, vf.f, k, -k, w, h),
+              projectFaceLocalPt(mvp, vf.f,  k,  k, w, h), projectFaceLocalPt(mvp, vf.f, -k, k, w, h)
+            ];
+            tracePoly(ctx, framePts);
+            ctx.strokeStyle = trimCss;
+            ctx.lineWidth = Math.max(1.2, rPx * 0.18);
+            ctx.stroke();
+            const dr = 0.165, sq = 0.115;
+            tracePoly(ctx, [
+              projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h), projectFaceLocalPt(mvp, vf.f, dr, 0, w, h),
+              projectFaceLocalPt(mvp, vf.f, 0,  dr, w, h), projectFaceLocalPt(mvp, vf.f, -dr, 0, w, h)
+            ]);
+            ctx.stroke();
+            tracePoly(ctx, [
+              projectFaceLocalPt(mvp, vf.f, -sq, -sq, w, h), projectFaceLocalPt(mvp, vf.f, sq, -sq, w, h),
+              projectFaceLocalPt(mvp, vf.f,  sq,  sq, w, h), projectFaceLocalPt(mvp, vf.f, -sq, sq, w, h)
+            ]);
+            ctx.stroke();
+          } else {
+            // World 1 Desert: Classic Royal Gold Frame + Cut Diamond
+            const k = 0.266;
+            const framePts = [
+              projectFaceLocalPt(mvp, vf.f, -k, -k, w, h),
+              projectFaceLocalPt(mvp, vf.f,  k, -k, w, h),
+              projectFaceLocalPt(mvp, vf.f,  k,  k, w, h),
+              projectFaceLocalPt(mvp, vf.f, -k,  k, w, h)
+            ];
+            tracePoly(ctx, framePts);
+            ctx.strokeStyle = isGoldBlock ? `rgba(110,62,10,${(0.55 * litFace).toFixed(3)})` : `rgba(45,22,6,${(0.36 * litFace).toFixed(3)})`;
+            ctx.lineWidth = Math.max(2.0, rPx * 0.34);
+            ctx.stroke();
+            ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.92 * litFace).toFixed(3)})` : trimCss;
+            ctx.lineWidth = Math.max(1.2, rPx * 0.18);
+            ctx.stroke();
+
+            const dr = 0.148;
+            let dTop = projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h);
+            let dRight = projectFaceLocalPt(mvp, vf.f, dr, 0, w, h);
+            let dBot = projectFaceLocalPt(mvp, vf.f, 0, dr, w, h);
+            let dLeft = projectFaceLocalPt(mvp, vf.f, -dr, 0, w, h);
+            const dMid = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
+            if (dTop.y > dBot.y) { const t = dTop; dTop = dBot; dBot = t; }
+            if (dLeft.x > dRight.x) { const t = dLeft; dLeft = dRight; dRight = t; }
+            tracePoly(ctx, [dLeft, dTop, dRight, dMid]);
+            ctx.fillStyle = `rgba(255,250,224,${(0.24 * litFace).toFixed(3)})`;
+            ctx.fill();
+            tracePoly(ctx, [dTop, dRight, dBot, dLeft]);
+            ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.9 * litFace).toFixed(3)})` : trimCss;
+            ctx.lineWidth = Math.max(1.0, rPx * 0.13);
+            ctx.stroke();
+          }
 
           if (shell > 0) {
             tracePoly(ctx, fPts);
@@ -1049,34 +1428,37 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             ctx.lineWidth = Math.max(3, rPx * (shell > 1 ? 1.1 : 0.72));
             ctx.stroke();
           }
-
-          const dr = 0.148;
-          let dTop = projectFaceLocalPt(mvp, vf.f, 0, -dr, w, h);
-          let dRight = projectFaceLocalPt(mvp, vf.f, dr, 0, w, h);
-          let dBot = projectFaceLocalPt(mvp, vf.f, 0, dr, w, h);
-          let dLeft = projectFaceLocalPt(mvp, vf.f, -dr, 0, w, h);
-          const dMid = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
-          if (dTop.y > dBot.y) { const t = dTop; dTop = dBot; dBot = t; }
-          if (dLeft.x > dRight.x) { const t = dLeft; dLeft = dRight; dRight = t; }
-          tracePoly(ctx, [dLeft, dTop, dRight, dMid]);
-          ctx.fillStyle = `rgba(255,250,224,${(0.24 * litFace).toFixed(3)})`;
-          ctx.fill();
-          tracePoly(ctx, [dTop, dRight, dBot, dLeft]);
-          ctx.strokeStyle = isGoldBlock ? `rgba(255,244,188,${(0.9 * litFace).toFixed(3)})` : trimCss;
-          ctx.lineWidth = Math.max(1.0, rPx * 0.13);
-          ctx.stroke();
         } else if (kind === 'bomb') {
           const pc = projectFaceLocalPt(mvp, vf.f, 0, 0, w, h);
           const pr = projectFaceLocalPt(mvp, vf.f, 0.21, 0, w, h);
           const rad = Math.max(3, Math.hypot(pr.x - pc.x, pr.y - pc.y));
-          const grad = ctx.createRadialGradient(pc.x, pc.y, rad * 0.1, pc.x, pc.y, rad);
-          grad.addColorStop(0, '#FFF7B8');
-          grad.addColorStop(0.55, '#F59E0B');
-          grad.addColorStop(1, 'rgba(234,88,12,0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(pc.x, pc.y, rad * 1.15, 0, Math.PI * 2);
-          ctx.fill();
+          if (world.id >= 2) {
+            // Projected 3D spike tip jutting out of each visible face in 2D fallback!
+            const spTip = projectPt(mvp, vf.f.n[0] * 0.59, vf.f.n[1] * 0.59, vf.f.n[2] * 0.59, w, h);
+            const b1 = projectFaceLocalPt(mvp, vf.f, -0.14, -0.14, w, h);
+            const b2 = projectFaceLocalPt(mvp, vf.f,  0.14, -0.14, w, h);
+            const b3 = projectFaceLocalPt(mvp, vf.f,  0.14,  0.14, w, h);
+            const b4 = projectFaceLocalPt(mvp, vf.f, -0.14,  0.14, w, h);
+            const spikeFill = world.id === 2 ? '#E0F7FF' : world.id === 3 ? '#FB923C' : world.id === 4 ? '#5EEAD4' : '#FEF08A';
+            const spikeStroke = world.id === 2 ? '#0369A1' : world.id === 3 ? '#431407' : world.id === 4 ? '#78350F' : '#581C87';
+            [[b1, b2], [b2, b3], [b3, b4], [b4, b1]].forEach(([pA, pB]) => {
+              tracePoly(ctx, [pA, pB, spTip]);
+              ctx.fillStyle = spikeFill;
+              ctx.strokeStyle = spikeStroke;
+              ctx.lineWidth = 1.2;
+              ctx.fill();
+              ctx.stroke();
+            });
+          } else {
+            const grad = ctx.createRadialGradient(pc.x, pc.y, rad * 0.1, pc.x, pc.y, rad);
+            grad.addColorStop(0, '#FFF7B8');
+            grad.addColorStop(0.55, '#F59E0B');
+            grad.addColorStop(1, 'rgba(234,88,12,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(pc.x, pc.y, rad * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else if (kind === 'beam_h' || kind === 'beam_v') {
           const a1 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f, -0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0, -0.32, w, h);
           const a2 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f,  0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0,  0.32, w, h);
@@ -1181,6 +1563,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellColor, world.shellRgb);
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
+        gl.uniform1f(uCube.uWorldId, world.id || 1);
         bindCubeMeshGL(boardMeshGL);
         const slabModel = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1));
         drawMeshGL(boardMeshGL, slabModel, world.boardRgb, -1.0, 0, 0);
@@ -1235,7 +1618,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           }
         }
 
-        // PASS 3: 3D Rounded-Bevel Cubes, Boosters, Obstacles & Shards
+        // PASS 3: 3D World-Themed Cubes, Spiky Bombs, Boosters, Obstacles & Shards
         gl.disable(gl.BLEND);
         gl.depthMask(true);
         gl.useProgram(cubeProg);
@@ -1245,26 +1628,41 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellColor, world.shellRgb);
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
-        bindCubeMeshGL(cubeMeshGL);
+        gl.uniform1f(uCube.uWorldId, world.id || 1);
+
+        const worldCubeMesh = worldCubeMeshesGL[world.id] || cubeMeshGL;
+        const worldBombMesh = worldBombMeshesGL[world.id] || cubeMeshGL;
+        let boundMesh = null;
 
         for (let i = 0; i < drawQueue.length; i++) {
           const item = drawQueue[i];
+          const targetMesh = item.kind === 'bomb'
+            ? worldBombMesh
+            : (item.kind === 'pillar' || item.kind === 'chest' ? cubeMeshGL : worldCubeMesh);
+          if (targetMesh !== boundMesh) {
+            bindCubeMeshGL(targetMesh);
+            boundMesh = targetMesh;
+          }
           const m = mat4Multiply(
             boardRot,
             mat4TRS(item.x, item.y, item.z, item.rx, item.ry, item.rz, item.sx, item.sy, item.sz)
           );
           const tCode = tileTypeCode(item.kind);
           const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;
-          drawMeshGL(cubeMeshGL, m, colRgb, tCode, item.shell || 0, item.flash || 0);
+          drawMeshGL(targetMesh, m, colRgb, tCode, item.shell || 0, item.flash || 0);
         }
 
+        if (shardAnims.length > 0 && boundMesh !== worldCubeMesh) {
+          bindCubeMeshGL(worldCubeMesh);
+          boundMesh = worldCubeMesh;
+        }
         for (let i = 0; i < shardAnims.length; i++) {
           const sp = shardAnims[i];
           const m = mat4Multiply(
             boardRot,
             mat4TRS(sp.x, sp.y, sp.z, sp.rx, sp.ry, sp.rz, sp.sc, sp.sc, sp.sc)
           );
-          drawMeshGL(cubeMeshGL, m, sp.rgb, 0.0, 0, sp.flash != null ? sp.flash : 0.14);
+          drawMeshGL(worldCubeMesh, m, sp.rgb, 0.0, 0, sp.flash != null ? sp.flash : 0.14);
         }
 
         // PASS 4: Blazing 3D Lightning Beam Bars (above cubes!)

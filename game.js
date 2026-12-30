@@ -730,6 +730,7 @@
   // ---- World Environment & Ambient Particles ----
   function applyWorldTheme(world) {
     worldDef = world;
+    sceneEl.dataset.world = `${world.id}`;
     music.setWorld(world.key);
     document.body.style.background = world.pageBg;
     document.documentElement.style.setProperty('--world-accent', world.accent);
@@ -786,7 +787,7 @@
         } else if (obj.type === 'chest') {
           iconWrap.innerHTML = ICONS.chest(iconSize);
         } else if (obj.type === 'booster') {
-          iconWrap.innerHTML = ICONS.booster(iconSize);
+          iconWrap.innerHTML = ICONS.booster(iconSize, worldDef.id);
         } else {
           iconWrap.innerHTML = ICONS.anyGem(iconSize);
         }

@@ -119,8 +119,36 @@
       </svg>`;
     },
 
-    // Sun Bomb / Booster Objective Icon
-    booster(size = 26) {
+    // World-Themed Bomb / Booster Objective Icon (Spiky Ice Bomb on W2, Magma Mine on W3, Coral Mine on W4, Star Bomb on W5!)
+    booster(size = 26, worldId = 1) {
+      if (worldId === 2) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 2.5L20 9.5L27.5 6.5L24.5 14L31.5 17L24.5 20L27.5 27.5L20 24.5L17 31.5L14 24.5L6.5 27.5L9.5 20L2.5 17L9.5 14L6.5 6.5L14 9.5L17 2.5Z" fill="#BAE6FD" stroke="#0C4A6E" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="17" cy="17" r="7.5" fill="#0284C7" stroke="#E0F2FE" stroke-width="1.8"/>
+          <circle cx="17" cy="17" r="3.2" fill="#FFFFFF"/>
+        </svg>`;
+      }
+      if (worldId === 3) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 3L20.5 9.5L27.5 6.5L24.5 13.5L31 17L24.5 20.5L27.5 27.5L20.5 24.5L17 31L13.5 24.5L6.5 27.5L9.5 20.5L3 17L9.5 13.5L6.5 6.5L13.5 9.5L17 3Z" fill="#F97316" stroke="#450A0A" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="17" cy="17" r="7.5" fill="#291210" stroke="#FDBA74" stroke-width="1.8"/>
+          <circle cx="17" cy="17" r="3.4" fill="#FEF08A"/>
+        </svg>`;
+      }
+      if (worldId === 4) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 2.5L20 10H14L17 2.5ZM17 31.5L14 24H20L17 31.5ZM2.5 17L10 14V20L2.5 17ZM31.5 17L24 20V14L31.5 17Z" fill="#F5B82E" stroke="#451A03" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="17" cy="17" r="8.2" fill="#0E7490" stroke="#5EEAD4" stroke-width="2"/>
+          <circle cx="17" cy="17" r="3.5" fill="#CCFBF1"/>
+        </svg>`;
+      }
+      if (worldId === 5) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 2.5L19.8 10.2L27.5 6.5L23.8 14.2L31.5 17L23.8 19.8L27.5 27.5L19.8 23.8L17 31.5L14.2 23.8L6.5 27.5L10.2 19.8L2.5 17L10.2 14.2L6.5 6.5L14.2 10.2L17 2.5Z" fill="#FDE047" stroke="#4C1D95" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="17" cy="17" r="7.2" fill="#6D28D9" stroke="#FEF08A" stroke-width="1.8"/>
+          <circle cx="17" cy="17" r="3.2" fill="#FFFBEB"/>
+        </svg>`;
+      }
       return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" fill="none" aria-hidden="true">
         <rect x="4" y="4" width="26" height="26" rx="7.5" fill="#3D2014" stroke="#F5B82E" stroke-width="2.4"/>
         <path d="M17 7.5L19.6 13.4L26 14.2L21.2 18.6L22.5 25L17 21.8L11.5 25L12.8 18.6L8 14.2L14.4 13.4L17 7.5Z" fill="#FF9F1C" stroke="#FFF4B0" stroke-width="1.3" stroke-linejoin="round"/>
