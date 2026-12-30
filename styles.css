@@ -679,7 +679,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .menu-actions-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 

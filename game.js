@@ -65,7 +65,6 @@
   const levelBadgeEl = document.getElementById('levelBadge');
   const worldNameEl = document.getElementById('worldNameEl');
   const soundBtn = document.getElementById('soundBtn');
-  const musicBtn = document.getElementById('musicBtn');
   const undoBtn = document.getElementById('undoBtn');
   const resetBtn = document.getElementById('resetBtn');
 
@@ -151,7 +150,6 @@
     maxUnlocked: 1,
     stars: {},          // { "1": 3, "2": 2, ... }
     sound: true,
-    music: true,
     exploreAll: false,
     seenTutorials: {},  // { "1": true, "3": true, ... }
     dailyBest: {},      // { "YYYY-MM-DD": { moves: 15, stars: 3 } }
@@ -171,7 +169,6 @@
         if (d.maxUnlocked >= 1 && d.maxUnlocked <= LEVELS.length) progress.maxUnlocked = d.maxUnlocked;
         if (d.stars && typeof d.stars === 'object') progress.stars = d.stars;
         if (typeof d.sound === 'boolean') progress.sound = d.sound;
-        if (typeof d.music === 'boolean') progress.music = d.music;
         if (typeof d.exploreAll === 'boolean') progress.exploreAll = d.exploreAll;
         if (d.seenTutorials && typeof d.seenTutorials === 'object') progress.seenTutorials = d.seenTutorials;
         if (d.dailyBest && typeof d.dailyBest === 'object') progress.dailyBest = d.dailyBest;
@@ -266,7 +263,7 @@
   let rafId = null;
   let lastFrameTs = 0;
 
-  // Renderer, Cinematic Magic VFX & 5-World Dynamic Music Instances
+  // Renderer & Cinematic Magic VFX Instances
   const renderer = window.createKralRenderer(
     stageWrap,
     () => canvas,
@@ -274,9 +271,6 @@
     { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
   );
   const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint);
-  const music = window.createKralMusic ? window.createKralMusic() : {
-    unlock() {}, setEnabled() {}, setWorld() {}, setTension() {}, setPaused() {}
-  };
 
   // ---- Helpers ----
   function getWorld(worldId) {
@@ -731,7 +725,6 @@
   function applyWorldTheme(world) {
     worldDef = world;
     sceneEl.dataset.world = `${world.id}`;
-    music.setWorld(world.key);
     document.body.style.background = world.pageBg;
     document.documentElement.style.setProperty('--world-accent', world.accent);
     document.documentElement.style.setProperty('--world-accent-soft', world.accentSoft);
@@ -812,22 +805,10 @@
     });
   }
 
-  function syncMusicTension() {
-    if (levelStatus !== 'playing') {
-      music.setTension(false);
-      return;
-    }
-    const rescueHigh = Boolean(levelDef.rescue && rescueDanger / levelDef.rescue.maxDanger >= 0.55);
-    const maxM = getEffectiveMaxMoves();
-    const movesLow = Boolean(maxM && (maxM - movesUsed) <= 4);
-    music.setTension(rescueHigh || movesLow);
-  }
-
   function renderRescueBar() {
     if (!levelDef.rescue) {
       rescueBarWrap.classList.add('hidden');
       menuRescuePipEl.classList.add('hidden');
-      syncMusicTension();
       return;
     }
     rescueBarWrap.classList.remove('hidden');
@@ -838,7 +819,6 @@
     rescueFillEl.style.background = worldDef.hazardColor;
     rescueBarWrap.classList.toggle('rescue-critical', ratio >= 0.62);
     menuRescuePipEl.classList.toggle('hidden', ratio < 0.45);
-    syncMusicTension();
   }
 
   function renderNextQueue() {
@@ -882,11 +862,6 @@
     soundBtn.style.opacity = progress.sound ? '1' : '0.78';
   }
 
-  function updateMusicButton() {
-    musicBtn.innerHTML = `${ICONS.music(progress.music, 16)}<span class="txt-outline">${progress.music ? 'Müzik' : 'Müziksiz'}</span>`;
-    musicBtn.style.opacity = progress.music ? '1' : '0.78';
-  }
-
   function getEffectiveMaxMoves() {
     return runMaxMoves;
   }
@@ -895,14 +870,12 @@
     const maxM = getEffectiveMaxMoves();
     if (!maxM) {
       movesCrestEl.classList.add('hidden');
-      syncMusicTension();
       return;
     }
     const left = Math.max(0, maxM - movesUsed);
     movesCrestEl.classList.remove('hidden');
     movesLeftNumEl.textContent = `${left}`;
     movesCrestEl.classList.toggle('moves-low', left <= 4);
-    syncMusicTension();
   }
 
   function renderStreakPlaque() {
@@ -2773,7 +2746,6 @@
       updatePalaceBadges();
     }
 
-    music.setTension(false);
     const maxM = getEffectiveMaxMoves();
     const leftoverMoves = maxM ? Math.max(0, maxM - movesUsed) : 0;
     const bonusBlasts = maxM ? Math.min(5, leftoverMoves) : (stars === 3 ? 3 : 2);
@@ -2806,7 +2778,6 @@
     }
 
     playFanfare(false);
-    music.setTension(false);
     haptic([24, 30, 24]);
     syncKingBoardMood(false);
     setKingBubble(
@@ -3655,19 +3626,6 @@
     saveProgress();
   });
 
-  musicBtn.addEventListener('click', () => {
-    progress.music = !progress.music;
-    music.unlock();
-    music.setEnabled(progress.music);
-    updateMusicButton();
-    saveProgress();
-  });
-
-  // Unlock procedural WebAudio music gracefully on first user interaction
-  const unlockMusicOnce = () => { music.unlock(); };
-  document.addEventListener('pointerdown', unlockMusicOnce, { passive: true, once: true });
-  document.addEventListener('keydown', unlockMusicOnce, { passive: true, once: true });
-
   undoBtn.addEventListener('click', () => { closeRoyalMenu(); undoMove(); });
   resetBtn.addEventListener('click', () => {
     closeRoyalMenu();
@@ -3714,7 +3672,6 @@
 
   window.addEventListener('resize', () => renderNow());
   document.addEventListener('visibilitychange', () => {
-    music.setPaused(document.hidden);
     if (!document.hidden) ensureLoop();
   });
   if (typeof ResizeObserver !== 'undefined') {
@@ -3745,9 +3702,7 @@
   // ---- Boot ----
   loadProgress();
   renderer.init();
-  music.setEnabled(progress.music);
   updateSoundButton();
-  updateMusicButton();
   renderStreakPlaque();
   updatePalaceBadges();
   const initialDuel = parseDuelFromUrl();
