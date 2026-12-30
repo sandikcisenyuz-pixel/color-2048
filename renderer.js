@@ -688,6 +688,149 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
+  // ---- Iconic 3D Fractured Basalt Electric Cube Mesh (beam_h / beam_v!) ----
+  // 23x23 high-density carved stone grid per face (3,174 verts, 5,808 tris) with real
+  // 3D recessed tectonic fissures + chiseled stone slab step relief + exact normals,
+  // 100% radially locked to the 4K per-pixel glowing turquoise plasma shader in cubeFS!
+  const ELEC_SEEDS = [
+    [ 0.02,  0.10,  0.34],
+    [-0.46,  0.28, -0.06],
+    [ 0.48,  0.26, -0.08],
+    [-0.04,  0.46, -0.42],
+    [-0.36, -0.42,  0.22],
+    [ 0.38, -0.40,  0.20]
+  ];
+
+  function createFracturedElectricCubeMesh(axis) {
+    const isHoriz = axis === 'h';
+    const hx = HALF_S, hy = HALF_S, hz = HALF_S;
+    const r = 0.046;
+    const cx = hx - r, cy = hy - r, cz = hz - r;
+    const gridN = 23;
+    const stops = [];
+    for (let i = 0; i < gridN; i++) stops.push(-1 + (2 * i) / (gridN - 1));
+
+    function smoothstepJS(e0, e1, v) {
+      const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function triWave(v) {
+      const f = v - Math.floor(v);
+      return Math.abs(f - 0.5) * 2.0 - 0.5;
+    }
+
+    function evalElecDisp(x, y, z) {
+      const m = Math.max(0.001, Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z))));
+      const px = x * (0.5 / m), py = y * (0.5 / m), pz = z * (0.5 / m);
+      // Angular geological zigzag warp (crisp rock fracture lines, zero squiggly sine look!)
+      const wx = px + 0.062 * triWave(py * 1.35 + pz * 0.85 + 0.25);
+      const wy = py + 0.062 * triWave(pz * 1.35 + px * 0.85 + 0.60);
+      const wz = pz + 0.062 * triWave(px * 1.35 + py * 0.85 + 0.10);
+
+      let d1 = 99, d2 = 99, cid = 0;
+      for (let s = 0; s < ELEC_SEEDS.length; s++) {
+        const sd = ELEC_SEEDS[s];
+        const dx = wx - sd[0], dy = wy - sd[1], dz = wz - sd[2];
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < d1) { d2 = d1; d1 = d; cid = s; }
+        else if (d < d2) { d2 = d; }
+      }
+      const vEdge = Math.sqrt(d2) - Math.sqrt(d1);
+
+      let dAxis;
+      if (isHoriz) {
+        const jagH = 0.075 * triWave(px * 1.45 + 0.22);
+        dAxis = Math.min(
+          Math.abs(pz - jagH) + Math.max(0, 0.34 - Math.abs(py)) * 1.7,
+          Math.abs(py - jagH * 0.85) + Math.max(0, 0.34 - Math.abs(pz)) * 1.7
+        );
+      } else {
+        const jagVz = 0.075 * triWave(pz * 1.45 + 0.22);
+        const jagVy = 0.075 * triWave(py * 1.45 + 0.22);
+        dAxis = Math.min(
+          Math.abs(px - jagVz) + Math.max(0, 0.34 - Math.abs(py)) * 1.7,
+          Math.abs(px - jagVy) + Math.max(0, 0.34 - Math.abs(pz)) * 1.7
+        );
+      }
+
+      const crackD = Math.min(vEdge, dAxis * 1.55);
+      const trench = smoothstepJS(0.088, 0.014, crackD);
+      const plateBump = 0.013 * Math.sin(cid * 2.15 + 0.4);
+      const rockChisel = 0.004 * Math.sin(px * 11.0 + py * 9.0) * Math.cos(pz * 10.0 - px * 7.0);
+      return (plateBump + rockChisel) * (1.0 - trench) - trench * 0.068;
+    }
+
+    const eps = 0.008;
+    const faces = [
+      { n: [0, 1, 0],  u: [1, 0, 0],  v: [0, 0, -1] },
+      { n: [0, -1, 0], u: [1, 0, 0],  v: [0, 0, 1]  },
+      { n: [0, 0, 1],  u: [1, 0, 0],  v: [0, 1, 0]  },
+      { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0]  },
+      { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0]  },
+      { n: [-1, 0, 0], u: [0, 0, 1],  v: [0, 1, 0]  }
+    ];
+
+    const positions = [];
+    const normals = [];
+    const indices = [];
+    let vertOffset = 0;
+
+    for (let fi = 0; fi < faces.length; fi++) {
+      const f = faces[fi];
+      for (let j = 0; j < gridN; j++) {
+        const tv = stops[j];
+        for (let i = 0; i < gridN; i++) {
+          const tu = stops[i];
+          const qx = (f.n[0] + f.u[0] * tu + f.v[0] * tv) * hx;
+          const qy = (f.n[1] + f.u[1] * tu + f.v[1] * tv) * hy;
+          const qz = (f.n[2] + f.u[2] * tu + f.v[2] * tv) * hz;
+
+          const px = Math.max(-cx, Math.min(cx, qx));
+          const py = Math.max(-cy, Math.min(cy, qy));
+          const pz = Math.max(-cz, Math.min(cz, qz));
+
+          const dx = qx - px, dy = qy - py, dz = qz - pz;
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const nx0 = dx / len, ny0 = dy / len, nz0 = dz / len;
+
+          const bx = px + nx0 * r;
+          const by = py + ny0 * r;
+          const bz = pz + nz0 * r;
+
+          const d = evalElecDisp(bx, by, bz);
+          const gx = (evalElecDisp(bx + eps, by, bz) - evalElecDisp(bx - eps, by, bz)) / (2 * eps);
+          const gy = (evalElecDisp(bx, by + eps, bz) - evalElecDisp(bx, by - eps, bz)) / (2 * eps);
+          const gz = (evalElecDisp(bx, by, bz + eps) - evalElecDisp(bx, by, bz - eps)) / (2 * eps);
+
+          let nx = nx0 - gx * 0.85;
+          let ny = ny0 - gy * 0.85;
+          let nz = nz0 - gz * 0.85;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+
+          positions.push(bx + nx0 * d, by + ny0 * d, bz + nz0 * d);
+          normals.push(nx / nl, ny / nl, nz / nl);
+        }
+      }
+      for (let j = 0; j < gridN - 1; j++) {
+        for (let i = 0; i < gridN - 1; i++) {
+          const a = vertOffset + j * gridN + i;
+          const b = a + 1;
+          const c = a + gridN + 1;
+          const d = a + gridN;
+          indices.push(a, b, c, a, c, d);
+        }
+      }
+      vertOffset += gridN * gridN;
+    }
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
   // ---- Real 3D Toy-Brick Studded Cube Mesh Builder (World 6: Moonlight Brick Kingdom!) ----
   function createToyBrickCubeMesh(coreHalf = 0.462, coreRadius = 0.092, coreSegs = 3) {
     const base = createRoundedBoxMesh(coreHalf, coreHalf, coreHalf, coreRadius, coreSegs);
@@ -856,6 +999,56 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
     vec3 rainbowHue(float t) {
       return 0.54 + 0.44 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+    }
+
+    void checkElecSeed(vec3 w, vec3 s, float idx, inout float d1, inout float d2, inout float cid) {
+      vec3 dd = w - s;
+      float d = dot(dd, dd);
+      if (d < d1) { d2 = d1; d1 = d; cid = idx; }
+      else if (d < d2) { d2 = d; }
+    }
+
+    float triWave(float v) {
+      return abs(fract(v) - 0.5) * 2.0 - 0.5;
+    }
+
+    vec3 evalElecField(vec3 lp, float isHoriz) {
+      float m = max(0.001, max(abs(lp.x), max(abs(lp.y), abs(lp.z))));
+      vec3 p = lp * (0.5 / m);
+      vec3 w = vec3(
+        p.x + 0.062 * triWave(p.y * 1.35 + p.z * 0.85 + 0.25),
+        p.y + 0.062 * triWave(p.z * 1.35 + p.x * 0.85 + 0.60),
+        p.z + 0.062 * triWave(p.x * 1.35 + p.y * 0.85 + 0.10)
+      );
+
+      float d1 = 99.0;
+      float d2 = 99.0;
+      float cid = 0.0;
+      checkElecSeed(w, vec3( 0.02,  0.10,  0.34), 0.0, d1, d2, cid);
+      checkElecSeed(w, vec3(-0.46,  0.28, -0.06), 1.0, d1, d2, cid);
+      checkElecSeed(w, vec3( 0.48,  0.26, -0.08), 2.0, d1, d2, cid);
+      checkElecSeed(w, vec3(-0.04,  0.46, -0.42), 3.0, d1, d2, cid);
+      checkElecSeed(w, vec3(-0.36, -0.42,  0.22), 4.0, d1, d2, cid);
+      checkElecSeed(w, vec3( 0.38, -0.40,  0.20), 5.0, d1, d2, cid);
+
+      float vEdge = sqrt(d2) - sqrt(d1);
+      float dAxis;
+      if (isHoriz > 0.5) {
+        float jagH = 0.075 * triWave(p.x * 1.45 + 0.22);
+        dAxis = min(
+          abs(p.z - jagH) + max(0.0, 0.34 - abs(p.y)) * 1.7,
+          abs(p.y - jagH * 0.85) + max(0.0, 0.34 - abs(p.z)) * 1.7
+        );
+      } else {
+        float jagVz = 0.075 * triWave(p.z * 1.45 + 0.22);
+        float jagVy = 0.075 * triWave(p.y * 1.45 + 0.22);
+        dAxis = min(
+          abs(p.x - jagVz) + max(0.0, 0.34 - abs(p.y)) * 1.7,
+          abs(p.x - jagVy) + max(0.0, 0.34 - abs(p.z)) * 1.7
+        );
+      }
+      float crackD = min(vEdge, dAxis * 1.55);
+      return vec3(crackD, dAxis, cid);
     }
 
     void main() {
@@ -1153,31 +1346,62 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                 + vec3(1.0, 0.55, 0.18) * sparkGlowProx * 0.38;
           }
 
-        // ---- SPECIAL POWER CUBE 2 & 3: HORIZONTAL / VERTICAL LIGHTNING BEAM ----
+        // ---- SPECIAL POWER CUBE 2 & 3: FRACTURED BASALT ELECTRIC PLASMA CUBE (H / V!) ----
         } else if (uTileType > 1.5 && uTileType < 3.5) {
-          float pulse = 0.55 + 0.45 * sin(uTime * 6.4);
-          // For beam_h (2.0): stripe runs along X on top/front/back; for beam_v (3.0): runs along Z on top, Y on sides
-          float axisDist = (uTileType < 2.5)
-            ? (an.y > 0.7 ? abs(vLocalPos.z) : abs(vLocalPos.y))
-            : (an.y > 0.7 ? abs(vLocalPos.x) : abs(vLocalPos.y));
-          float alongCoord = (uTileType < 2.5) ? fuv.x : fuv.y;
-          float perpCoord = (uTileType < 2.5) ? fuv.y : fuv.x;
-
-          float band = 1.0 - smoothstep(0.075, 0.115, axisDist);
-          float chevron = 1.0 - smoothstep(0.025, 0.048, abs(abs(alongCoord) - 0.19 + abs(perpCoord) * 0.72));
-          float arrowMask = chevron * step(abs(perpCoord), 0.16) * flatMask;
+          float isHoriz = uTileType < 2.5 ? 1.0 : 0.0;
+          float pulse = 0.55 + 0.45 * sin(uTime * 6.2);
+          vec3 ef = evalElecField(vLocalPos, isHoriz);
+          float crackD = ef.x;
+          float dAxis = ef.y;
+          float cid = ef.z;
 
           vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
-          float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
+          float d1 = clamp((dot(N, L1) + 0.24) / 1.24, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.24;
           vec3 H1 = normalize(L1 + V);
+          vec3 Htop = normalize(Ltop + V);
           float ndh1 = max(dot(N, H1), 0.0001);
+          float ndht = max(dot(N, Htop), 0.0001);
           float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
 
-          vec3 body = mix(vec3(0.06, 0.22, 0.48), vec3(0.14, 0.62, 0.98), clamp(d1 * 0.85 + 0.12, 0.0, 1.0))
-                    + vec3(0.82, 0.96, 1.0) * pow(ndh1, 64.0) * 0.65
-                    + vec3(0.45, 0.90, 1.0) * pow(nv, 3.2) * 0.35;
-          vec3 bolt = mix(vec3(0.40, 0.92, 1.0), vec3(1.0, 0.98, 0.78), clamp(0.45 + 0.45 * pulse, 0.0, 1.0));
-          col = mix(body, bolt, clamp(band * 0.82 + arrowMask, 0.0, 1.0));
+          // 1) Bold Chiseled Dark Slate-Basalt Stone Slabs (clean painterly facets + subtle dimples!)
+          float plateTone = 0.90 + 0.14 * sin(cid * 2.75 + 0.6);
+          float stonePits = smoothstep(0.55, 0.88, sin(vLocalPos.x * 18.0 + cid * 2.1) * cos(vLocalPos.y * 17.0 - vLocalPos.z * 16.0));
+          float topFaceBias = smoothstep(0.45, 0.92, ln.y);
+          vec3 basaltDeep = vec3(0.125, 0.140, 0.180);
+          vec3 basaltMid  = vec3(0.310, 0.340, 0.400) * plateTone;
+          vec3 basaltTop  = vec3(0.500, 0.545, 0.615) * plateTone;
+          vec3 stoneBase = mix(basaltDeep, basaltMid, clamp(d1 * 0.84 + d2 + 0.10, 0.0, 1.0));
+          stoneBase = mix(stoneBase, basaltTop, topFaceBias * (0.42 + 0.44 * d1));
+          stoneBase *= (1.0 - stonePits * 0.16);
+
+          // Crisp pale-grey chiseled rock bevel highlight on outer corners & slab rims
+          float edgeCatch = (1.0 - flatMask) * smoothstep(0.056, 0.095, crackD) * (0.35 + 0.65 * max(N.y, 0.0));
+          stoneBase += vec3(0.70, 0.76, 0.85) * (edgeCatch * 0.36 + pow(ndh1, 38.0) * 0.22 + pow(ndht, 24.0) * 0.12);
+
+          // 2) Tight Turquoise Rim Bounce Light ONLY Along Fractured Basalt Cliff Lips!
+          float cliffRim = (1.0 - smoothstep(0.044, 0.092, crackD)) * smoothstep(0.032, 0.056, crackD);
+          float glowSpill = (1.0 - smoothstep(0.046, 0.125, crackD)) * 0.26;
+          vec3 cyanBounce = vec3(0.06, 0.94, 0.92);
+          stoneBase += cyanBounce * (cliffRim * 0.88 + glowSpill) * (0.86 + 0.16 * pulse);
+          stoneBase += vec3(0.14, 0.76, 0.90) * pow(nv, 3.6) * 0.18;
+
+          // 3) Blazing Recessed Electric Turquoise-Mint Plasma Fissures!
+          float flowCoord = isHoriz > 0.5 ? vLocalPos.x : (an.y > 0.7 ? vLocalPos.z : vLocalPos.y);
+          float surge = 0.5 + 0.5 * sin(abs(flowCoord) * 16.0 - uTime * 8.5);
+          float fissureMask = 1.0 - smoothstep(0.040, 0.060, crackD);
+          float midPlasma   = 1.0 - smoothstep(0.018, 0.046, crackD);
+          float hotCore     = 1.0 - smoothstep(0.006, 0.024, crackD);
+
+          vec3 tealWall  = vec3(0.00, 0.56, 0.76);
+          vec3 aquaMid   = vec3(0.12, 0.98, 0.90);
+          vec3 mintWhite = vec3(0.92, 1.00, 0.99);
+          vec3 plasmaCol = mix(tealWall, aquaMid, midPlasma);
+          plasmaCol = mix(plasmaCol, mintWhite, clamp(hotCore * (0.82 + 0.25 * surge), 0.0, 1.0));
+          float mainBoost = (1.0 - smoothstep(0.012, 0.060, dAxis)) * (0.20 + 0.24 * surge);
+          plasmaCol += vec3(0.45, 1.00, 0.96) * mainBoost;
+
+          col = mix(stoneBase, plasmaCol, fissureMask);
 
         // ---- SPECIAL POWER CUBE 4: RAINBOW JOKER PRISM GEM ----
         } else if (uTileType > 3.5 && uTileType < 4.5) {
@@ -1670,7 +1894,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
-  let cubeMeshGL = null, glacierBoosterMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
   let worldCubeMeshesGL = {};
   let worldBombMeshesGL = {};
   let iceTexA = null, iceTexB = null, iceNormA = null, iceNormB = null;
@@ -1917,6 +2141,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     // World 5 (Sky Citadel): luminous celestial bevel + 14-ray golden starburst bomb!
     cubeMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL, 7));
     glacierBoosterMeshGL = uploadMesh(createRoundedBoxMesh(HALF_S, HALF_S, HALF_S, CUBE_BEVEL * 0.85, 1));
+    beamHMeshGL = uploadMesh(createFracturedElectricCubeMesh('h'));
+    beamVMeshGL = uploadMesh(createFracturedElectricCubeMesh('v'));
     vineMeshGL = uploadMesh(createSpikyCubeMesh(0.41, 0.13, 3, AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.36, baseR: 0.14, tipDist: 0.54 }))));
     worldCubeMeshesGL = {
       1: cubeMeshGL,
@@ -2181,7 +2407,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       ctx.restore();
       return;
     }
-    else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.12, 0.56, 0.94];
+    else if (kind === 'beam_h' || kind === 'beam_v') rgb = [0.27, 0.30, 0.36];
     else if (kind === 'joker') {
       const t = timeSec * 0.45;
       rgb = [
@@ -2407,14 +2633,22 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             ctx.fill();
           }
         } else if (kind === 'beam_h' || kind === 'beam_v') {
-          const a1 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f, -0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0, -0.32, w, h);
-          const a2 = kind === 'beam_h' ? projectFaceLocalPt(mvp, vf.f,  0.32, 0, w, h) : projectFaceLocalPt(mvp, vf.f, 0,  0.32, w, h);
-          ctx.strokeStyle = '#FEF9C3';
-          ctx.lineWidth = Math.max(2.6, rPx * 0.45);
-          ctx.beginPath();
-          ctx.moveTo(a1.x, a1.y);
-          ctx.lineTo(a2.x, a2.y);
-          ctx.stroke();
+          const isH = kind === 'beam_h';
+          const p0 = isH ? projectFaceLocalPt(mvp, vf.f, -0.44, -0.04, w, h) : projectFaceLocalPt(mvp, vf.f, -0.04, -0.44, w, h);
+          const p1 = isH ? projectFaceLocalPt(mvp, vf.f, -0.14,  0.06, w, h) : projectFaceLocalPt(mvp, vf.f,  0.06, -0.14, w, h);
+          const p2 = isH ? projectFaceLocalPt(mvp, vf.f,  0.16, -0.05, w, h) : projectFaceLocalPt(mvp, vf.f, -0.05,  0.16, w, h);
+          const p3 = isH ? projectFaceLocalPt(mvp, vf.f,  0.44,  0.04, w, h) : projectFaceLocalPt(mvp, vf.f,  0.04,  0.44, w, h);
+          const bA = projectFaceLocalPt(mvp, vf.f, -0.26, -0.40, w, h);
+          const bB = projectFaceLocalPt(mvp, vf.f,  0.28,  0.40, w, h);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(20, 240, 224, 0.72)';
+          ctx.lineWidth = Math.max(4.5, rPx * 0.78);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(bA.x, bA.y); ctx.moveTo(p2.x, p2.y); ctx.lineTo(bB.x, bB.y); ctx.stroke();
+          ctx.strokeStyle = '#DCFFFD';
+          ctx.lineWidth = Math.max(1.8, rPx * 0.28);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.stroke();
         } else if (kind === 'joker') {
           const dr = 0.19;
           const pts = [
@@ -2599,11 +2833,15 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           const item = drawQueue[i];
           const targetMesh = item.kind === 'bomb'
             ? worldBombMesh
-            : (item.kind === 'vine'
-                ? vineMeshGL
-                : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
-                    ? cubeMeshGL
-                    : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)));
+            : (item.kind === 'beam_h'
+                ? beamHMeshGL
+                : (item.kind === 'beam_v'
+                    ? beamVMeshGL
+                    : (item.kind === 'vine'
+                        ? vineMeshGL
+                        : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
+                            ? cubeMeshGL
+                            : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))));
           if (targetMesh !== boundMesh) {
             bindCubeMeshGL(targetMesh);
             boundMesh = targetMesh;

@@ -124,8 +124,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       lastJitter: now,
       start: now,
       duration: 460,
-      outerColor: 'rgba(34, 145, 255, 0.52)',
-      midColor: 'rgba(120, 238, 255, 0.95)',
+      outerColor: 'rgba(12, 206, 212, 0.56)',
+      midColor: 'rgba(108, 255, 244, 0.96)',
       coreColor: '#FFFFFF'
     });
 
@@ -133,11 +133,11 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     rings.push({
       x: pOrigin.x, y: pOrigin.y,
       r0: 8, r1: 68,
-      color: '#7DD3FC', core: '#FFFFFF',
+      color: '#2DD4BF', core: '#ECFEFF',
       star: true, start: now, duration: 360
     });
 
-    const elecColors = ['#FFFFFF', '#BAE6FD', '#38BDF8', '#FEF08A'];
+    const elecColors = ['#FFFFFF', '#CCFBF1', '#2DD4BF', '#67E8F9'];
     emitSparks(pOrigin.x, pOrigin.y, 16, elecColors, 90, 270, 'streak');
     for (let k = 0; k < 4; k++) {
       const t = (k + 0.5) / 4;
@@ -451,7 +451,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       (overlays.relicExits && overlays.relicExits.length) ||
       (overlays.relicBadges && overlays.relicBadges.length) ||
       (overlays.countdowns && overlays.countdowns.length) ||
-      (overlays.bombFuses && overlays.bombFuses.length)
+      (overlays.bombFuses && overlays.bombFuses.length) ||
+      (overlays.electricCubes && overlays.electricCubes.length)
     );
     if (!hasActive() && !hasBoardOverlays) { lastTs = now; return; }
 
@@ -838,6 +839,90 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
             ctx.arc(spX, spY, spR, 0, Math.PI * 2);
             ctx.fill();
           }
+
+          ctx.restore();
+        });
+      }
+
+      if (overlays.electricCubes && overlays.electricCubes.length) {
+        const tSec = now * 0.001;
+        const snapStep = Math.floor(now / 62);
+        const hash = (n) => {
+          const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+          return s - Math.floor(s);
+        };
+
+        overlays.electricCubes.forEach((ec) => {
+          const pCen = projectWorldPoint(ec.x, ec.y + 0.14, ec.z);
+          if (!pCen) return;
+          const isH = ec.axis === 'h';
+          const pA = isH
+            ? projectWorldPoint(ec.x - 0.50 * ec.sc, ec.y + 0.18, ec.z)
+            : projectWorldPoint(ec.x, ec.y + 0.24, ec.z - 0.50 * ec.sc);
+          const pB = isH
+            ? projectWorldPoint(ec.x + 0.50 * ec.sc, ec.y + 0.18, ec.z)
+            : projectWorldPoint(ec.x, ec.y + 0.06, ec.z + 0.50 * ec.sc);
+          if (!pA || !pB) return;
+
+          const unitPx = Math.max(30, (pCen.scale || 34) * 1.62) * (ec.sc || 1);
+          const pulse = 0.84 + 0.18 * Math.sin(tSec * 7.0 + ec.seed);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+
+          // 1) Delicate electric turquoise atmospheric glow around the basalt block silhouette
+          const auraR = unitPx * 0.66 * pulse;
+          const aura = ctx.createRadialGradient(pCen.x, pCen.y, unitPx * 0.18, pCen.x, pCen.y, auraR);
+          aura.addColorStop(0, 'rgba(36, 244, 232, 0.16)');
+          aura.addColorStop(0.58, 'rgba(8, 198, 214, 0.10)');
+          aura.addColorStop(1, 'rgba(0, 180, 216, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(pCen.x, pCen.y, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2) Single sleek crackling high-voltage micro-arc zipping along the main glowing canyon
+          const dx = pB.x - pA.x, dy = pB.y - pA.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len, ny = dx / len;
+          const segs = 6;
+          const pts = [];
+          const arcKey = snapStep * 13.7 + ec.seed * 7.3;
+          for (let k = 0; k <= segs; k++) {
+            const u = k / segs;
+            const env = Math.sin(u * Math.PI);
+            const jag = (hash(arcKey + k * 4.19) - 0.5) * unitPx * 0.11 * env;
+            pts.push({
+              x: pA.x + dx * u + nx * jag,
+              y: pA.y + dy * u + ny * jag
+            });
+          }
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(20, 242, 230, 0.48)';
+          ctx.lineWidth = Math.max(2.0, unitPx * 0.048);
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(235, 255, 253, 0.85)';
+          ctx.lineWidth = Math.max(1.0, unitPx * 0.018);
+          ctx.stroke();
+
+          // 3) Crisp glowing plasma exit nodes on both firing ends (instant H vs V clarity without covering the basalt stone!)
+          const endR = Math.max(4.0, unitPx * 0.115) * pulse;
+          [pA, pB].forEach((ep, idx) => {
+            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, endR * 1.35);
+            g.addColorStop(0, 'rgba(238, 255, 254, 0.92)');
+            g.addColorStop(0.45, 'rgba(24, 242, 230, 0.58)');
+            g.addColorStop(1, 'rgba(0, 200, 220, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(ep.x, ep.y, endR * 1.35, 0, Math.PI * 2);
+            ctx.fill();
+            drawStar4(ep.x, ep.y, endR * 0.82, endR * 0.22, tSec * (idx === 0 ? 2.0 : -2.0) + ec.seed, '#E6FFFD', 0.84);
+          });
 
           ctx.restore();
         });

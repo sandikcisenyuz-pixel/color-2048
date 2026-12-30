@@ -4062,10 +4062,19 @@
     const relicBadges = [];
     const countdowns = [];
     const bombFuses = [];
+    const electricCubes = [];
     for (let i = 0; i < drawQueue.length; i++) {
       const it = drawQueue[i];
       if (it.kind === 'relic') relicBadges.push({ x: it.x, y: it.y, z: it.z });
       if (it.countdown > 0) countdowns.push({ x: it.x, y: it.y, z: it.z, num: it.countdown });
+      if (it.kind === 'beam_h' || it.kind === 'beam_v') {
+        electricCubes.push({
+          x: it.x, y: it.y, z: it.z,
+          axis: it.kind === 'beam_h' ? 'h' : 'v',
+          sc: Math.min(it.sx || 1, it.sy || 1),
+          seed: i * 2.17
+        });
+      }
       if (it.kind === 'bomb') {
         const sxp = 0.555 * (it.sx || 1), syp = 0.405 * (it.sy || 1), szp = -0.255 * (it.sz || 1);
         const cx = Math.cos(it.rx || 0), sxr = Math.sin(it.rx || 0);
@@ -4083,7 +4092,7 @@
         });
       }
     }
-    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses });
+    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses, electricCubes });
   }
 
   function ensureLoop() {
