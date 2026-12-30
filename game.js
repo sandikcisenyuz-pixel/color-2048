@@ -34,6 +34,13 @@
   const stageWrap = document.getElementById('stageWrap');
   let canvas = document.getElementById('glCanvas');
 
+  const menuToggleBtn = document.getElementById('menuToggleBtn');
+  const menuToggleIconEl = document.getElementById('menuToggleIcon');
+  const menuLevelPillEl = document.getElementById('menuLevelPill');
+  const menuRescuePipEl = document.getElementById('menuRescuePip');
+  const royalMenuPanel = document.getElementById('royalMenuPanel');
+  const menuCloseBtn = document.getElementById('menuCloseBtn');
+
   const mapBtn = document.getElementById('mapBtn');
   const crestCrownSlot = document.getElementById('crestCrownSlot');
   const levelBadgeEl = document.getElementById('levelBadge');
@@ -547,6 +554,7 @@
   function renderRescueBar() {
     if (!levelDef.rescue) {
       rescueBarWrap.classList.add('hidden');
+      menuRescuePipEl.classList.add('hidden');
       return;
     }
     rescueBarWrap.classList.remove('hidden');
@@ -556,6 +564,7 @@
     rescueFillEl.style.width = `${Math.round(ratio * 100)}%`;
     rescueFillEl.style.background = worldDef.hazardColor;
     rescueBarWrap.classList.toggle('rescue-critical', ratio >= 0.62);
+    menuRescuePipEl.classList.toggle('hidden', ratio < 0.45);
   }
 
   function renderNextQueue() {
@@ -595,8 +604,8 @@
   }
 
   function updateSoundButton() {
-    soundBtn.innerHTML = ICONS.sound(progress.sound, 18);
-    soundBtn.style.opacity = progress.sound ? '1' : '0.72';
+    soundBtn.innerHTML = `${ICONS.sound(progress.sound, 16)}<span class="txt-outline">${progress.sound ? 'Ses' : 'Sessiz'}</span>`;
+    soundBtn.style.opacity = progress.sound ? '1' : '0.78';
   }
 
   function updateUndoButton() {
@@ -1700,6 +1709,8 @@
 
     refillNextQueue();
     levelBadgeEl.textContent = `Bölüm ${levelDef.id}`;
+    menuLevelPillEl.textContent = `${levelDef.id}`;
+    closeRoyalMenu();
     renderObjectives();
     renderRescueBar();
     renderKingMeter(false);
@@ -2040,10 +2051,43 @@
     else rafId = null;
   }
 
+  // ---- Collapsible Royal Menu Drawer ----
+  function setRoyalMenuOpen(open) {
+    royalMenuPanel.classList.toggle('hidden', !open);
+    menuToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function closeRoyalMenu() {
+    setRoyalMenuOpen(false);
+  }
+
+  menuToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = royalMenuPanel.classList.contains('hidden');
+    setRoyalMenuOpen(isHidden);
+  });
+
+  menuCloseBtn.addEventListener('click', () => closeRoyalMenu());
+
+  document.addEventListener('pointerdown', (e) => {
+    if (royalMenuPanel.classList.contains('hidden')) return;
+    if (e.target.closest('#royalMenuPanel') || e.target.closest('#menuToggleBtn')) return;
+    closeRoyalMenu();
+  });
+
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
     if (!mapModalEl.classList.contains('hidden')) {
       if (e.key === 'Escape') mapModalEl.classList.add('hidden');
+      return;
+    }
+    if (e.key === 'Escape' && !royalMenuPanel.classList.contains('hidden')) {
+      closeRoyalMenu();
+      return;
+    }
+    if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      setRoyalMenuOpen(royalMenuPanel.classList.contains('hidden'));
       return;
     }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoMove(); return; }
@@ -2101,7 +2145,7 @@
   stageWrap.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
   // Toolbar & Modal Listeners
-  mapBtn.addEventListener('click', openMapModal);
+  mapBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal(); });
   mapCloseBtn.addEventListener('click', () => mapModalEl.classList.add('hidden'));
   mapModalEl.addEventListener('click', (e) => {
     if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
@@ -2119,8 +2163,8 @@
     saveProgress();
   });
 
-  undoBtn.addEventListener('click', () => undoMove());
-  resetBtn.addEventListener('click', () => loadLevel(levelDef.id));
+  undoBtn.addEventListener('click', () => { closeRoyalMenu(); undoMove(); });
+  resetBtn.addEventListener('click', () => { closeRoyalMenu(); loadLevel(levelDef.id); });
 
   kingBtn.addEventListener('click', () => {
     if (levelStatus !== 'playing') return;
@@ -2153,6 +2197,8 @@
   }
 
   // ---- Boot Static Handcrafted UI Icons ----
+  menuToggleIconEl.innerHTML = ICONS.menu(17);
+  menuCloseBtn.innerHTML = ICONS.close(15);
   crestCrownSlot.innerHTML = ICONS.crown(24);
   scepterOrbBtn.innerHTML = ICONS.scepter(22);
   atlasCrownIconEl.innerHTML = ICONS.crown(24);

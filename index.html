@@ -20,51 +20,65 @@
       <!-- Dynamic World Ambient Particles -->
       <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
 
-      <!-- Sculpted Royal Wood & Gold Top HUD Plaque -->
-      <header class="scene-layer royal-top-hud">
-        <div class="hud-top-row">
-          <!-- Level Crest Map Button -->
-          <button id="mapBtn" type="button" class="level-crest-btn" title="50 Bölümlük Krallık Haritası">
-            <span id="crestCrownSlot" class="crest-crown-slot"></span>
-            <span class="crest-text-col">
-              <span id="levelBadge" class="crest-level-num txt-outline">Bölüm 1</span>
-              <span id="worldNameEl" class="crest-world-name">Çöl Vahası</span>
-            </span>
-            <svg class="crest-caret" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3.5 6L8 10.5L12.5 6" stroke="#FFF2A6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
+      <!-- Compact Corner Menu Trigger + Expandable Royal Menu Drawer -->
+      <div class="scene-layer menu-anchor">
+        <button id="menuToggleBtn" type="button" class="royal-btn btn-gold menu-trigger-btn" aria-expanded="false" aria-controls="royalMenuPanel" title="Oyun Menüsü (M)">
+          <span id="menuToggleIcon" class="menu-trigger-icon"></span>
+          <span class="txt-outline">Menü</span>
+          <span id="menuLevelPill" class="menu-level-pill txt-outline">1</span>
+          <span id="menuRescuePip" class="menu-rescue-pip hidden" aria-hidden="true"></span>
+        </button>
 
-          <!-- Juicy Glossy Circular Action Controls -->
-          <div class="hud-actions-row">
-            <button id="soundBtn" type="button" class="royal-btn btn-blue btn-circle" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat"></button>
+        <!-- Dropdown Royal Wood & Gold Menu (Contains Level Crest, Objectives, Rescue Bar & Controls!) -->
+        <div id="royalMenuPanel" class="royal-menu-panel hidden" role="region" aria-label="Oyun Menüsü">
+          <div class="menu-top-row">
+            <!-- Level Crest Map Button -->
+            <button id="mapBtn" type="button" class="level-crest-btn" title="50 Bölümlük Krallık Haritası">
+              <span id="crestCrownSlot" class="crest-crown-slot"></span>
+              <span class="crest-text-col">
+                <span id="levelBadge" class="crest-level-num txt-outline">Bölüm 1</span>
+                <span id="worldNameEl" class="crest-world-name">Çöl Vahası</span>
+              </span>
+              <svg class="crest-caret" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.5 6L8 10.5L12.5 6" stroke="#FFF2A6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
 
-            <button id="undoBtn" type="button" class="royal-btn btn-gold btn-circle" title="Son hamleyi geri al (Z)" aria-label="Geri al">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="menuCloseBtn" type="button" class="royal-btn btn-red btn-circle menu-close-sm" title="Menüyü kapat" aria-label="Menüyü kapat"></button>
+          </div>
+
+          <!-- Carved Wooden Goal Tray inside Menu -->
+          <div id="objectivesBar" class="objectives-well" aria-label="Bölüm hedefleri"></div>
+
+          <!-- Save-the-King Crisis Danger Plaque inside Menu (Shown on every 5th Rescue Level) -->
+          <div id="rescueBarWrap" class="rescue-plaque hidden" aria-label="Kralı Kurtar tehlike çubuğu">
+            <span id="rescueEmblem" class="rescue-emblem"></span>
+            <span id="rescueLabel" class="rescue-label txt-outline">Kum Fırtınası</span>
+            <div class="rescue-track">
+              <div id="rescueFill" class="rescue-fill"></div>
+            </div>
+          </div>
+
+          <!-- Juicy Glossy Action Controls inside Menu -->
+          <div class="menu-actions-row">
+            <button id="soundBtn" type="button" class="royal-btn btn-blue menu-action-btn" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat"></button>
+
+            <button id="undoBtn" type="button" class="royal-btn btn-gold menu-action-btn" title="Son hamleyi geri al (Z)" aria-label="Geri al">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7v6h6" />
                 <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
               </svg>
+              <span class="txt-outline">Geri Al</span>
             </button>
 
-            <button id="resetBtn" type="button" class="royal-btn btn-green btn-circle" title="Bölümü yeniden başlat" aria-label="Yeniden başlat">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="resetBtn" type="button" class="royal-btn btn-green menu-action-btn" title="Bölümü yeniden başlat" aria-label="Yeniden başlat">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <path d="M21 3v6h-6" />
               </svg>
+              <span class="txt-outline">Tekrar</span>
             </button>
           </div>
-        </div>
-
-        <!-- Carved Wooden Goal Tray (Royal Match Signature Objectives!) -->
-        <div id="objectivesBar" class="objectives-well" aria-label="Bölüm hedefleri"></div>
-      </header>
-
-      <!-- Save-the-King Crisis Danger Plaque (Shown on every 5th Rescue Level) -->
-      <div id="rescueBarWrap" class="scene-layer rescue-plaque hidden" aria-label="Kralı Kurtar tehlike çubuğu">
-        <span id="rescueEmblem" class="rescue-emblem"></span>
-        <span id="rescueLabel" class="rescue-label txt-outline">Kum Fırtınası</span>
-        <div class="rescue-track">
-          <div id="rescueFill" class="rescue-fill"></div>
         </div>
       </div>
 

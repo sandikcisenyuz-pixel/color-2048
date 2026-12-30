@@ -194,6 +194,14 @@
 
     close(size = 16) {
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
+    },
+
+    menu(size = 18) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="4.5" width="18" height="3.6" rx="1.8" fill="#FFF8E1" stroke="#4A2208" stroke-width="1.4"/>
+        <rect x="3" y="10.2" width="18" height="3.6" rx="1.8" fill="#FFF8E1" stroke="#4A2208" stroke-width="1.4"/>
+        <rect x="3" y="15.9" width="18" height="3.6" rx="1.8" fill="#FFF8E1" stroke="#4A2208" stroke-width="1.4"/>
+      </svg>`;
     }
   };
 })();
