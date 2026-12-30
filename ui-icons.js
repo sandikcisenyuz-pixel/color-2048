@@ -247,6 +247,59 @@
         <path d="M18 3L31 8V18C31 25.4 25.2 30.8 18 33.5C10.8 30.8 5 25.4 5 18V8L18 3Z" fill="url(#${g})" stroke="#F4B92A" stroke-width="2.6" stroke-linejoin="round"/>
         <path d="M18 11V19L23 22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
+    },
+
+    // Royal Golden Hammer Tool Icon
+    hammer(size = 20) {
+      const g = uid('hmG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFF5A8"/>
+            <stop offset="50%" stop-color="#F7B728"/>
+            <stop offset="100%" stop-color="#C66B08"/>
+          </linearGradient>
+        </defs>
+        <path d="M14.5 14.5L6.5 22.5C5.6 23.4 5.6 24.8 6.5 25.7C7.4 26.6 8.8 26.6 9.7 25.7L17.7 17.7" fill="#9E5622" stroke="#451D05" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="13" y="4.5" width="13.5" height="9.2" rx="3" transform="rotate(45 19.7 9.1)" fill="url(#${g})" stroke="#451D05" stroke-width="2.3"/>
+        <path d="M17.8 8.2L22.2 12.6" stroke="#FFFCE0" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+      </svg>`;
+    },
+
+    // Royal Board Shuffle Cyclone Arrows Icon
+    shuffle(size = 20) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M4.5 9.5H10C12.2 9.5 13.8 11 15 13.5C16.2 16 17.8 18.5 20.2 18.5H23" stroke="#FFFDF5" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M19.8 15.2L23.5 18.5L19.8 21.8" stroke="#FFFDF5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4.5 18.5H10C12.2 18.5 13.8 17 15 14.5C16.2 12 17.8 9.5 20.2 9.5H23" stroke="#FFE785" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M19.8 6.2L23.5 9.5L19.8 12.8" stroke="#FFE785" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    },
+
+    // Royal Streak / Combo Flame Crest Icon
+    flame(size = 18) {
+      const g = uid('flG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF59D"/>
+            <stop offset="45%" stop-color="#FB923C"/>
+            <stop offset="100%" stop-color="#DC2626"/>
+          </linearGradient>
+        </defs>
+        <path d="M14.8 3.2C14.8 3.2 21.5 8.2 21.5 15.4C21.5 20.4 18.2 24.4 14 24.4C9.8 24.4 6.5 20.4 6.5 15.6C6.5 12.3 8.2 9.4 10 7.7C9.9 10 11 11.4 11.8 11.8C11.4 8.5 12.8 5.2 14.8 3.2Z" fill="url(#${g})" stroke="#541605" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M14 13.5C14 13.5 17 16 17 18.8C17 20.9 15.7 22.2 14 22.2C12.3 22.2 11 20.9 11 18.8C11 16.5 14 13.5 14 13.5Z" fill="#FFFBEB"/>
+      </svg>`;
+    },
+
+    // Crossed Royal Duel Swords Icon
+    swords(size = 18) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M6 5L19 18M17 20L21 16M19.5 18.5L22.5 21.5" stroke="#FFFDF5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 5L9 18M11 20L7 16M8.5 18.5L5.5 21.5" stroke="#FFE785" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6 5L9.5 5.5L6.5 8.5Z" fill="#FFFDF5"/>
+        <path d="M22 5L18.5 5.5L21.5 8.5Z" fill="#FFE785"/>
+      </svg>`;
     }
   };
 })();

@@ -315,6 +315,58 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     });
   }
 
+  // ---- 6) ROYAL GOLDEN HAMMER SMASH ----
+  function spawnHammerStrike(worldX, worldZ) {
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.62, worldZ);
+    if (!p) return;
+    rings.push({
+      x: p.x, y: p.y,
+      r0: 8, r1: 72,
+      color: 'rgba(250, 204, 21, 0.95)',
+      core: '#FFFFFF',
+      start: now,
+      duration: 340,
+      star: true
+    });
+    rings.push({
+      x: p.x, y: p.y,
+      r0: 4, r1: 46,
+      color: 'rgba(251, 146, 60, 0.90)',
+      core: '#FEF08A',
+      start: now + 50,
+      duration: 280,
+      star: false
+    });
+    emitSparks(p.x, p.y, 20, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 95, 310, 'star');
+  }
+
+  // ---- 7) ROYAL BOARD SHUFFLE CYCLONE SWIRL ----
+  function spawnShuffleSwirl() {
+    const now = performance.now();
+    const p = projectWorldPoint(0, 0.55, 0);
+    if (!p) return;
+    rings.push({
+      x: p.x, y: p.y,
+      r0: 18, r1: 155,
+      color: 'rgba(56, 189, 248, 0.88)',
+      core: '#E0F2FE',
+      start: now,
+      duration: 420,
+      star: true
+    });
+    rings.push({
+      x: p.x, y: p.y,
+      r0: 12, r1: 118,
+      color: 'rgba(250, 204, 21, 0.86)',
+      core: '#FFFBEB',
+      start: now + 70,
+      duration: 380,
+      star: false
+    });
+    emitSparks(p.x, p.y, 26, ['#FFFFFF', '#7DD3FC', '#38BDF8', '#FEF08A'], 80, 290, 'star');
+  }
+
   function clear() {
     bolts = []; comets = []; pillars = []; rings = []; sparks = [];
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
@@ -537,6 +589,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnRainbowRibbon,
     spawnCollectOrb,
     spawnFireworkArc,
+    spawnHammerStrike,
+    spawnShuffleSwirl,
     updateAndRender,
     hasActive,
     clear

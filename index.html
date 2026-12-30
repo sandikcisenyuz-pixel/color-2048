@@ -94,7 +94,23 @@
             <span id="menuDailyIcon"></span>
             <span class="txt-outline">Günlük Krallık Yarışı</span>
           </button>
+
+          <!-- Royal Win Streak Reward Status Plaque inside Menu -->
+          <div id="menuStreakPlaque" class="menu-streak-plaque">
+            <span id="menuStreakIcon" class="menu-streak-icon"></span>
+            <div class="menu-streak-text">
+              <span id="menuStreakTitle" class="menu-streak-title txt-outline">Galibiyet Serisi: 0</span>
+              <span id="menuStreakSub" class="menu-streak-sub">1: Yıldırım · 2: Bomba · 3+: Joker + Asa</span>
+            </div>
+          </div>
         </div>
+      </div>
+
+      <!-- Active Friend Duel Target Ribbon (Shown Only When Playing a ?duel= Link!) -->
+      <div id="duelBanner" class="scene-layer duel-banner hidden" role="status" aria-live="polite">
+        <span id="duelBannerIcon" class="duel-banner-icon"></span>
+        <span id="duelBannerText" class="duel-banner-text txt-outline">DÜELLO · Hedef: 12 Hamleyi Geç!</span>
+        <button id="duelExitBtn" type="button" class="duel-exit-btn" title="Düellodan çık" aria-label="Düellodan çık"></button>
       </div>
 
       <!-- Main Play Arena: 3D Board + Royal Companion Mascot -->
@@ -135,6 +151,18 @@
               <div id="clearMeterEl" class="scepter-tube" aria-label="Kralın Altın Asası doluluk çubuğu"></div>
               <button id="scepterOrbBtn" type="button" class="scepter-orb" title="Kralın Altın Asası" aria-label="Kralın Altın Asası"></button>
             </div>
+
+            <!-- Royal Skill-Earned Toolbelt: Golden Hammer & Board Shuffle -->
+            <div class="royal-tools" aria-label="Kraliyet Çantası araçları">
+              <button id="hammerBtn" type="button" class="tool-btn tool-btn-hammer" title="Altın Çekiç: Seçtiğin küpü tek tıkla kır" aria-label="Altın Çekiç">
+                <span id="hammerIcon" class="tool-btn-icon"></span>
+                <span id="hammerCount" class="tool-count txt-outline">2</span>
+              </button>
+              <button id="shuffleBtn" type="button" class="tool-btn tool-btn-shuffle" title="Karıştırıcı: Tahtadaki küpleri yeniden diz" aria-label="Karıştırıcı">
+                <span id="shuffleIcon" class="tool-btn-icon"></span>
+                <span id="shuffleCount" class="tool-count txt-outline">2</span>
+              </button>
+            </div>
           </div>
 
           <!-- 3D WebGL + Seamless Canvas 2D Fallback Stage (100% Untouched 3D!) -->
@@ -142,12 +170,19 @@
             <canvas id="glCanvas" class="stage-canvas"></canvas>
             <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
 
+            <!-- Consecutive Match Combo Flame Badge (Only Appears at x2+!) -->
+            <div id="comboFlameBadge" class="combo-flame-badge hidden" aria-hidden="true">
+              <span id="comboFlameIcon" class="combo-flame-icon"></span>
+              <span id="comboFlameText" class="txt-outline">x2</span>
+            </div>
+
             <!-- Royal Parchment Victory / Rescue / Game Over Dialog -->
             <div id="overlay" class="stage-overlay hidden">
               <div class="royal-dialog">
                 <div id="overlayRibbon" class="dialog-ribbon txt-outline">Bölüm Geçildi!</div>
                 <div id="overlayBadge" class="overlay-emblem"></div>
                 <div id="overlayStars" class="overlay-stars"></div>
+                <div id="overlayStreakPill" class="overlay-streak-pill hidden"></div>
                 <div id="overlaySubtitle" class="overlay-sub"></div>
                 <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
                 <div class="overlay-actions">
