@@ -312,11 +312,42 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   bottom: -6px;
 }
 
-.menu-daily-btn {
+.menu-modes-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.menu-daily-btn,
+.menu-palace-btn {
+  position: relative;
   width: 100%;
-  padding: 8px 12px;
-  font-size: 13.5px;
+  padding: 8px 10px;
+  font-size: 13px;
   border-radius: 13px;
+  overflow: visible;
+}
+
+.palace-ready-pip {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #FF6D75 0%, #D91E2E 100%);
+  border: 2px solid #FFF2A6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1;
+  animation: rescueDotPulse 0.85s ease-in-out infinite;
 }
 
 /* Royal Win Streak Reward Plaque inside Menu */
@@ -648,7 +679,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .menu-actions-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -1497,6 +1528,219 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Atlas Two-Tab Switcher: Harita | Saraylar */
+.atlas-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #4B250F 0%, #341707 100%);
+  border-bottom: 2.5px solid #C88A26;
+}
+
+.atlas-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #744624 0%, #522E14 100%);
+  border: 2px solid #2F1507;
+  box-shadow: 0 3px 0 #261004;
+  color: #EBD2A4;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: transform 90ms ease, filter 120ms ease;
+}
+
+.atlas-tab:hover { filter: brightness(1.07); }
+.atlas-tab:active { transform: translateY(2px); }
+
+.atlas-tab.active {
+  background: linear-gradient(180deg, #FFE266 0%, #EB9410 60%, #C26906 100%);
+  border-color: #FFF6C4;
+  box-shadow: 0 3px 0 #6B3203, inset 0 1.5px 0 rgba(255, 255, 255, 0.58);
+  color: #FFFFFF;
+}
+
+.atlas-tab-icon {
+  display: flex;
+  align-items: center;
+}
+
+.atlas-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Palace Restoration Rank Banner & Monument Cards */
+.palace-rank-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: linear-gradient(180deg, #F5DFB0 0%, #E7C88B 100%);
+  border-bottom: 2px solid #CFA968;
+}
+
+.palace-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.palace-rank-crown {
+  display: flex;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(74, 34, 8, 0.35));
+}
+
+.palace-rank-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.palace-rank-kicker {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #7D4415;
+}
+
+.palace-rank-title {
+  font-size: 15.5px;
+  color: #FFFDF5;
+}
+
+.palace-count-pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #5C3114 0%, #371A08 100%);
+  border: 2px solid var(--gold-mid);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #FFE466;
+  white-space: nowrap;
+}
+
+.palace-monuments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.monument-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #F5E6C8 100%);
+  border: 2.2px solid #D3AF74;
+  box-shadow: 0 2px 0 #BA9255;
+}
+
+.monument-row.monument-built {
+  background: linear-gradient(180deg, #FFF9DF 0%, #F7DF9C 100%);
+  border-color: #E0A020;
+  box-shadow: 0 2px 0 #A86D10;
+}
+
+.monument-row.monument-ready {
+  border-color: #36C231;
+  box-shadow: 0 2px 0 #1B7D19, 0 0 12px rgba(72, 224, 64, 0.28);
+}
+
+.monument-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #5C3114 0%, #331807 100%);
+  border: 2px solid #C88A26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.monument-built .monument-art {
+  background: linear-gradient(180deg, #7C3D12 0%, #4A2107 100%);
+  border-color: #FFE066;
+}
+
+.monument-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.monument-name {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #462109;
+  line-height: 1.15;
+}
+
+.monument-reward {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  color: #7D4618;
+}
+
+.monument-btn {
+  padding: 6px 11px;
+  font-size: 12px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+
+.monument-cost-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: #DFC79A;
+  border: 1.8px solid #B3925D;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5C3414;
+  flex-shrink: 0;
+}
+
+.monument-done-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2B8A2A 0%, #1B601A 100%);
+  border: 1.8px solid #8BF57A;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFFFFF;
+  flex-shrink: 0;
 }
 
 .atlas-stars-crest {

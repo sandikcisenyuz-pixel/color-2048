@@ -300,6 +300,84 @@
         <path d="M6 5L9.5 5.5L6.5 8.5Z" fill="#FFFDF5"/>
         <path d="M22 5L18.5 5.5L21.5 8.5Z" fill="#FFE785"/>
       </svg>`;
+    },
+
+    // Musical Note Toggle Icon (On / Off)
+    music(on = true, size = 18) {
+      if (on) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V6l11-2v12"/>
+          <circle cx="6.5" cy="18" r="2.8" fill="currentColor"/>
+          <circle cx="17.5" cy="16" r="2.8" fill="currentColor"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 18V6l11-2v8"/>
+        <circle cx="6.5" cy="18" r="2.8" fill="currentColor"/>
+        <line x1="15" y1="14" x2="21" y2="20"/>
+        <line x1="21" y1="14" x2="15" y2="20"/>
+      </svg>`;
+    },
+
+    // Royal Palace Castle Icon (for Palaces Tab)
+    castle(size = 18) {
+      const g = uid('csG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF4B0"/>
+            <stop offset="55%" stop-color="#F5B82E"/>
+            <stop offset="100%" stop-color="#BA6506"/>
+          </linearGradient>
+        </defs>
+        <path d="M5 27V13H9V16H12V9L16 5L20 9V16H23V13H27V27H5Z" fill="url(#${g})" stroke="#4D2105" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M13 27V21C13 19.3 14.3 18 16 18C17.7 18 19 19.3 19 21V27H13Z" fill="#5C2808"/>
+        <path d="M16 5V2.5M16 2.5L20 4L16 5.5" stroke="#E11D38" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    },
+
+    // Handcrafted Royal Palace Monument Miniatures (fountain | arch | throne | tower | citadel)
+    monument(kind = 'citadel', built = true, accent = '#F5B82E', size = 34) {
+      const stroke = built ? '#4A2107' : '#6B5844';
+      const fillMain = built ? accent : '#B8A68E';
+      const fillGold = built ? '#FFE270' : '#CFC0AA';
+      const fillDark = built ? '#5E2B0A' : '#85735F';
+      if (kind === 'fountain') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M6 26H30L28 31H8L6 26Z" fill="${fillGold}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M10 19H26L24 25H12L10 19Z" fill="${fillMain}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M18 19V11M18 11C15 11 13 13 12 16M18 11C21 11 23 13 24 16" stroke="${built ? '#7DD3FC' : '#A89B8B'}" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="18" cy="8.5" r="2.2" fill="${built ? '#E0F2FE' : '#CFC0AA'}"/>
+        </svg>`;
+      }
+      if (kind === 'arch') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M6 31V14C6 8.5 11.4 5 18 5C24.6 5 30 8.5 30 14V31H23V18C23 15.2 20.8 13 18 13C15.2 13 13 15.2 13 18V31H6Z" fill="${fillMain}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M18 5L20.5 9.5H15.5L18 5Z" fill="${fillGold}" stroke="${stroke}" stroke-width="1.6"/>
+          <rect x="4.5" y="28" width="27" height="3.5" rx="1.5" fill="${fillGold}" stroke="${stroke}" stroke-width="1.8"/>
+        </svg>`;
+      }
+      if (kind === 'throne') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M9 11L13 6L18 10L23 6L27 11V24H9V11Z" fill="${fillGold}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="12" y="13" width="12" height="9" rx="2.5" fill="${fillMain}" stroke="${stroke}" stroke-width="1.8"/>
+          <rect x="7" y="22" width="22" height="5" rx="2" fill="${fillGold}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M10 27V31M26 27V31" stroke="${stroke}" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (kind === 'tower') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 4L26 14H10L18 4Z" fill="${fillMain}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="11.5" y="14" width="13" height="17" rx="1.5" fill="${fillGold}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M15.5 31V24.5C15.5 23.1 16.6 22 18 22C19.4 22 20.5 23.1 20.5 24.5V31H15.5Z" fill="${fillDark}"/>
+          <circle cx="18" cy="18" r="2" fill="${fillMain}" stroke="${stroke}" stroke-width="1.4"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M5 31V15H10V18H13V10L18 5L23 10V18H26V15H31V31H5Z" fill="${fillGold}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M14.5 31V24C14.5 22 16 20.5 18 20.5C20 20.5 21.5 22 21.5 24V31H14.5Z" fill="${fillDark}"/>
+        <circle cx="18" cy="13.5" r="2.4" fill="${fillMain}" stroke="${stroke}" stroke-width="1.6"/>
+      </svg>`;
     }
   };
 })();

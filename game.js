@@ -47,6 +47,9 @@
   const menuCloseBtn = document.getElementById('menuCloseBtn');
   const menuDailyBtn = document.getElementById('menuDailyBtn');
   const menuDailyIconEl = document.getElementById('menuDailyIcon');
+  const menuPalaceBtn = document.getElementById('menuPalaceBtn');
+  const menuPalaceIconEl = document.getElementById('menuPalaceIcon');
+  const menuPalacePipEl = document.getElementById('menuPalacePip');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
   const menuStreakTitleEl = document.getElementById('menuStreakTitle');
@@ -62,6 +65,7 @@
   const levelBadgeEl = document.getElementById('levelBadge');
   const worldNameEl = document.getElementById('worldNameEl');
   const soundBtn = document.getElementById('soundBtn');
+  const musicBtn = document.getElementById('musicBtn');
   const undoBtn = document.getElementById('undoBtn');
   const resetBtn = document.getElementById('resetBtn');
 
@@ -129,6 +133,17 @@
   const atlasDailyIconEl = document.getElementById('atlasDailyIcon');
   const atlasDailySubEl = document.getElementById('atlasDailySub');
   const atlasDailyTagEl = document.getElementById('atlasDailyTag');
+  const atlasTabMapBtn = document.getElementById('atlasTabMap');
+  const atlasTabMapIconEl = document.getElementById('atlasTabMapIcon');
+  const atlasTabPalaceBtn = document.getElementById('atlasTabPalace');
+  const atlasTabPalaceIconEl = document.getElementById('atlasTabPalaceIcon');
+  const palaceTabPipEl = document.getElementById('palaceTabPip');
+  const atlasMapPaneEl = document.getElementById('atlasMapPane');
+  const atlasPalacePaneEl = document.getElementById('atlasPalacePane');
+  const palaceRankCrownEl = document.getElementById('palaceRankCrown');
+  const palaceRankTitleEl = document.getElementById('palaceRankTitle');
+  const palaceCountPillEl = document.getElementById('palaceCountPill');
+  const palaceContentEl = document.getElementById('palaceContent');
 
   // ---- Persistent Campaign Progress ----
   let progress = {
@@ -136,12 +151,14 @@
     maxUnlocked: 1,
     stars: {},          // { "1": 3, "2": 2, ... }
     sound: true,
+    music: true,
     exploreAll: false,
     seenTutorials: {},  // { "1": true, "3": true, ... }
     dailyBest: {},      // { "YYYY-MM-DD": { moves: 15, stars: 3 } }
     winStreak: 0,
     tools: { hammer: 2, shuffle: 2 },
-    rewardedLevels: {}
+    rewardedLevels: {},
+    builtMonuments: {}  // { "w1_1": true, ... }
   };
 
   function loadProgress() {
@@ -154,6 +171,7 @@
         if (d.maxUnlocked >= 1 && d.maxUnlocked <= LEVELS.length) progress.maxUnlocked = d.maxUnlocked;
         if (d.stars && typeof d.stars === 'object') progress.stars = d.stars;
         if (typeof d.sound === 'boolean') progress.sound = d.sound;
+        if (typeof d.music === 'boolean') progress.music = d.music;
         if (typeof d.exploreAll === 'boolean') progress.exploreAll = d.exploreAll;
         if (d.seenTutorials && typeof d.seenTutorials === 'object') progress.seenTutorials = d.seenTutorials;
         if (d.dailyBest && typeof d.dailyBest === 'object') progress.dailyBest = d.dailyBest;
@@ -163,6 +181,7 @@
           if (typeof d.tools.shuffle === 'number') progress.tools.shuffle = Math.max(0, Math.min(9, Math.floor(d.tools.shuffle)));
         }
         if (d.rewardedLevels && typeof d.rewardedLevels === 'object') progress.rewardedLevels = d.rewardedLevels;
+        if (d.builtMonuments && typeof d.builtMonuments === 'object') progress.builtMonuments = d.builtMonuments;
       }
     } catch (_) {}
   }
@@ -247,7 +266,7 @@
   let rafId = null;
   let lastFrameTs = 0;
 
-  // Renderer & Cinematic Magic VFX Instances
+  // Renderer, Cinematic Magic VFX & 5-World Dynamic Music Instances
   const renderer = window.createKralRenderer(
     stageWrap,
     () => canvas,
@@ -255,6 +274,9 @@
     { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
   );
   const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint);
+  const music = window.createKralMusic ? window.createKralMusic() : {
+    unlock() {}, setEnabled() {}, setWorld() {}, setTension() {}, setPaused() {}
+  };
 
   // ---- Helpers ----
   function getWorld(worldId) {
@@ -708,6 +730,7 @@
   // ---- World Environment & Ambient Particles ----
   function applyWorldTheme(world) {
     worldDef = world;
+    music.setWorld(world.key);
     document.body.style.background = world.pageBg;
     document.documentElement.style.setProperty('--world-accent', world.accent);
     document.documentElement.style.setProperty('--world-accent-soft', world.accentSoft);
@@ -788,10 +811,22 @@
     });
   }
 
+  function syncMusicTension() {
+    if (levelStatus !== 'playing') {
+      music.setTension(false);
+      return;
+    }
+    const rescueHigh = Boolean(levelDef.rescue && rescueDanger / levelDef.rescue.maxDanger >= 0.55);
+    const maxM = getEffectiveMaxMoves();
+    const movesLow = Boolean(maxM && (maxM - movesUsed) <= 4);
+    music.setTension(rescueHigh || movesLow);
+  }
+
   function renderRescueBar() {
     if (!levelDef.rescue) {
       rescueBarWrap.classList.add('hidden');
       menuRescuePipEl.classList.add('hidden');
+      syncMusicTension();
       return;
     }
     rescueBarWrap.classList.remove('hidden');
@@ -802,6 +837,7 @@
     rescueFillEl.style.background = worldDef.hazardColor;
     rescueBarWrap.classList.toggle('rescue-critical', ratio >= 0.62);
     menuRescuePipEl.classList.toggle('hidden', ratio < 0.45);
+    syncMusicTension();
   }
 
   function renderNextQueue() {
@@ -845,6 +881,11 @@
     soundBtn.style.opacity = progress.sound ? '1' : '0.78';
   }
 
+  function updateMusicButton() {
+    musicBtn.innerHTML = `${ICONS.music(progress.music, 16)}<span class="txt-outline">${progress.music ? 'Müzik' : 'Müziksiz'}</span>`;
+    musicBtn.style.opacity = progress.music ? '1' : '0.78';
+  }
+
   function getEffectiveMaxMoves() {
     return runMaxMoves;
   }
@@ -853,12 +894,14 @@
     const maxM = getEffectiveMaxMoves();
     if (!maxM) {
       movesCrestEl.classList.add('hidden');
+      syncMusicTension();
       return;
     }
     const left = Math.max(0, maxM - movesUsed);
     movesCrestEl.classList.remove('hidden');
     movesLeftNumEl.textContent = `${left}`;
     movesCrestEl.classList.toggle('moves-low', left <= 4);
+    syncMusicTension();
   }
 
   function renderStreakPlaque() {
@@ -2726,8 +2769,10 @@
       }
       saveProgress();
       renderStreakPlaque();
+      updatePalaceBadges();
     }
 
+    music.setTension(false);
     const maxM = getEffectiveMaxMoves();
     const leftoverMoves = maxM ? Math.max(0, maxM - movesUsed) : 0;
     const bonusBlasts = maxM ? Math.min(5, leftoverMoves) : (stars === 3 ? 3 : 2);
@@ -2760,6 +2805,7 @@
     }
 
     playFanfare(false);
+    music.setTension(false);
     haptic([24, 30, 24]);
     syncKingBoardMood(false);
     setKingBubble(
@@ -2945,11 +2991,199 @@
     initLevelState(def, true);
   }
 
-  // ---- 50-Level Royal Parchment Atlas Modal ----
-  function openMapModal() {
-    let totalStars = 0;
-    Object.values(progress.stars).forEach((s) => { totalStars += s; });
+  // ---- 150-Star Royal Palace Restoration (5 Kingdoms x 3 Monuments = 15 Landmarks) ----
+  const PALACE_RANKS = [
+    'Gezgin',
+    'Çöl Şövalyesi',
+    'Buzul Dükü',
+    'Ejderha Lordu',
+    'Atlantis İmparatoru',
+    'Efsanevi Kral'
+  ];
+
+  const PALACE_MONUMENTS = [
+    { id: 'w1_1', world: 1, name: 'Altın Vaha Çeşmesi',    kind: 'fountain', starsReq: 3,   hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w1_2', world: 1, name: 'Güneş Avlusu Kemeri',   kind: 'arch',     starsReq: 9,   hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w1_3', world: 1, name: 'Zümrüt Kubbe Sarayı',   kind: 'citadel',  starsReq: 18,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Çöl Şövalyesi' },
+
+    { id: 'w2_1', world: 2, name: 'Buzul Kristal Kemeri',  kind: 'arch',     starsReq: 28,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w2_2', world: 2, name: 'Kristal Taht Salonu',   kind: 'throne',   starsReq: 40,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w2_3', world: 2, name: 'Kuzey Işıkları Kulesi', kind: 'tower',    starsReq: 52,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Buzul Dükü' },
+
+    { id: 'w3_1', world: 3, name: 'Obsidyen Ateş Çeşmesi', kind: 'fountain', starsReq: 64,  hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w3_2', world: 3, name: 'Ejderha Kapısı',        kind: 'arch',     starsReq: 76,  hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w3_3', world: 3, name: 'Kor Hazine Tahtı',      kind: 'throne',   starsReq: 88,  hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Ejderha Lordu' },
+
+    { id: 'w4_1', world: 4, name: 'İnci Şelale Çeşmesi',   kind: 'fountain', starsReq: 100, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w4_2', world: 4, name: 'Mercan Gözetleme Kulesi', kind: 'tower',  starsReq: 112, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w4_3', world: 4, name: 'Atlantis Taht Sarayı',  kind: 'citadel',  starsReq: 122, hammer: 1, shuffle: 1, rewardText: '+1 Çekiç, +1 Karıştırıcı · Atlantis İmparatoru' },
+
+    { id: 'w5_1', world: 5, name: 'Gökkuşağı Takı',        kind: 'arch',     starsReq: 130, hammer: 1, shuffle: 0, rewardText: '+1 Altın Çekiç' },
+    { id: 'w5_2', world: 5, name: 'Yıldız Gözlemevi',      kind: 'tower',    starsReq: 138, hammer: 0, shuffle: 1, rewardText: '+1 Karıştırıcı' },
+    { id: 'w5_3', world: 5, name: 'Efsanevi Taç Kalesi',   kind: 'citadel',  starsReq: 146, hammer: 2, shuffle: 2, rewardText: '+2 Çekiç, +2 Karıştırıcı · Efsanevi Kral' }
+  ];
+
+  let activeAtlasTab = 'map';
+
+  function getTotalStars() {
+    let total = 0;
+    Object.values(progress.stars).forEach((s) => { total += s; });
+    return total;
+  }
+
+  function getReadyMonumentCount() {
+    const total = getTotalStars();
+    let ready = 0;
+    for (let i = 0; i < PALACE_MONUMENTS.length; i++) {
+      const m = PALACE_MONUMENTS[i];
+      if (!progress.builtMonuments[m.id] && total >= m.starsReq) ready++;
+    }
+    return ready;
+  }
+
+  function getCompletedPalaceCount() {
+    let done = 0;
+    for (let w = 1; w <= 5; w++) {
+      const wMons = PALACE_MONUMENTS.filter((m) => m.world === w);
+      if (wMons.every((m) => progress.builtMonuments[m.id])) done++;
+    }
+    return done;
+  }
+
+  function getRoyalRankTitle() {
+    const idx = Math.min(PALACE_RANKS.length - 1, getCompletedPalaceCount());
+    return PALACE_RANKS[idx];
+  }
+
+  function updatePalaceBadges() {
+    const ready = getReadyMonumentCount();
+    [menuPalacePipEl, palaceTabPipEl].forEach((el) => {
+      if (!el) return;
+      el.textContent = `${ready}`;
+      el.classList.toggle('hidden', ready <= 0);
+    });
+  }
+
+  function buildMonument(monId) {
+    const m = PALACE_MONUMENTS.find((x) => x.id === monId);
+    if (!m || progress.builtMonuments[m.id]) return;
+    if (getTotalStars() < m.starsReq) return;
+
+    const prevPalaces = getCompletedPalaceCount();
+    progress.builtMonuments[m.id] = true;
+    if (m.hammer) progress.tools.hammer = Math.min(9, progress.tools.hammer + m.hammer);
+    if (m.shuffle) progress.tools.shuffle = Math.min(9, progress.tools.shuffle + m.shuffle);
+    saveProgress();
+
+    renderToolbelt();
+    updatePalaceBadges();
+    renderPalaceTab();
+
+    const newPalaces = getCompletedPalaceCount();
+    playRoyalTrumpet();
+    playCoinShimmer();
+    haptic([18, 26, 36]);
+    spawnKingFx(14);
+    if (newPalaces > prevPalaces) {
+      const rank = getRoyalRankTitle();
+      triggerKingReaction('ecstatic', `Saray tamamlandı! Yeni ünvanın: ${rank}!`, 2600, 16);
+      showToast(`YENİ ÜNVAN: ${rank.toUpperCase()}!`);
+    } else {
+      triggerKingReaction('ecstatic', `Harika! ${m.name} inşa edildi!`, 2200, 12);
+      showToast(`${m.name.toUpperCase()} İNŞA EDİLDİ!`);
+    }
+  }
+
+  function renderPalaceTab() {
+    const totalStars = getTotalStars();
     mapStarsTotalEl.textContent = `${totalStars} / 150`;
+    const builtCount = PALACE_MONUMENTS.filter((m) => progress.builtMonuments[m.id]).length;
+    palaceRankTitleEl.textContent = getRoyalRankTitle();
+    palaceCountPillEl.textContent = `${builtCount} / ${PALACE_MONUMENTS.length} Yapı`;
+
+    palaceContentEl.innerHTML = '';
+    WORLDS.forEach((w) => {
+      const wMons = PALACE_MONUMENTS.filter((m) => m.world === w.id);
+      const wBuilt = wMons.filter((m) => progress.builtMonuments[m.id]).length;
+
+      const card = document.createElement('div');
+      card.className = 'world-card';
+
+      const hdr = document.createElement('div');
+      hdr.className = 'world-banner';
+      hdr.style.backgroundImage = `linear-gradient(90deg, rgba(24,12,5,0.84) 0%, rgba(24,12,5,0.34) 100%), url("${w.bg}")`;
+      hdr.innerHTML = `
+        <div class="world-banner-title txt-outline">${w.id}. ${w.name}</div>
+        <div class="world-banner-range">${wBuilt} / ${wMons.length} Yapı</div>
+      `;
+      card.appendChild(hdr);
+
+      const list = document.createElement('div');
+      list.className = 'palace-monuments-list';
+
+      wMons.forEach((m) => {
+        const isBuilt = Boolean(progress.builtMonuments[m.id]);
+        const isReady = !isBuilt && totalStars >= m.starsReq;
+        const row = document.createElement('div');
+        row.className = `monument-row ${isBuilt ? 'monument-built' : ''} ${isReady ? 'monument-ready' : ''}`;
+
+        const art = document.createElement('div');
+        art.className = 'monument-art';
+        art.innerHTML = ICONS.monument(m.kind, isBuilt, w.accent, 34);
+        row.appendChild(art);
+
+        const info = document.createElement('div');
+        info.className = 'monument-info';
+        info.innerHTML = `
+          <span class="monument-name">${m.name}</span>
+          <span class="monument-reward">${m.rewardText}</span>
+        `;
+        row.appendChild(info);
+
+        if (isBuilt) {
+          const doneTag = document.createElement('span');
+          doneTag.className = 'monument-done-tag';
+          doneTag.innerHTML = `${ICONS.checkBadge(14)}<span>AÇILDI</span>`;
+          row.appendChild(doneTag);
+        } else if (isReady) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'royal-btn btn-green monument-btn txt-outline';
+          btn.textContent = 'İNŞA ET';
+          btn.addEventListener('click', () => buildMonument(m.id));
+          row.appendChild(btn);
+        } else {
+          const costTag = document.createElement('span');
+          costTag.className = 'monument-cost-tag';
+          costTag.innerHTML = `${ICONS.star(true, 13)}<span>${m.starsReq}</span>`;
+          row.appendChild(costTag);
+        }
+
+        list.appendChild(row);
+      });
+
+      card.appendChild(list);
+      palaceContentEl.appendChild(card);
+    });
+  }
+
+  function setAtlasTab(tab) {
+    activeAtlasTab = tab === 'palace' ? 'palace' : 'map';
+    const isPalace = activeAtlasTab === 'palace';
+    atlasTabMapBtn.classList.toggle('active', !isPalace);
+    atlasTabMapBtn.setAttribute('aria-selected', isPalace ? 'false' : 'true');
+    atlasTabPalaceBtn.classList.toggle('active', isPalace);
+    atlasTabPalaceBtn.setAttribute('aria-selected', isPalace ? 'true' : 'false');
+    atlasMapPaneEl.classList.toggle('hidden', isPalace);
+    atlasPalacePaneEl.classList.toggle('hidden', !isPalace);
+    if (isPalace) renderPalaceTab();
+  }
+
+  // ---- 50-Level Royal Parchment Atlas Modal ----
+  function openMapModal(initialTab = 'map') {
+    const totalStars = getTotalStars();
+    mapStarsTotalEl.textContent = `${totalStars} / 150`;
+    updatePalaceBadges();
     exploreToggleBtn.innerHTML = `${ICONS.lock(progress.exploreAll, 15)}<span>${progress.exploreAll ? 'Keşif Modu: Açık' : 'Keşif Modu: Kapalı'}</span>`;
     exploreToggleBtn.classList.toggle('explore-active', progress.exploreAll);
 
@@ -3008,6 +3242,7 @@
       mapContentEl.appendChild(sec);
     });
 
+    setAtlasTab(initialTab);
     mapModalEl.classList.remove('hidden');
   }
 
@@ -3398,7 +3633,10 @@
   stageWrap.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
   // Toolbar & Modal Listeners
-  mapBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal(); });
+  mapBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal('map'); });
+  menuPalaceBtn.addEventListener('click', () => { closeRoyalMenu(); openMapModal('palace'); });
+  atlasTabMapBtn.addEventListener('click', () => setAtlasTab('map'));
+  atlasTabPalaceBtn.addEventListener('click', () => setAtlasTab('palace'));
   mapCloseBtn.addEventListener('click', () => mapModalEl.classList.add('hidden'));
   mapModalEl.addEventListener('click', (e) => {
     if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
@@ -3406,7 +3644,7 @@
   exploreToggleBtn.addEventListener('click', () => {
     progress.exploreAll = !progress.exploreAll;
     saveProgress();
-    openMapModal();
+    openMapModal(activeAtlasTab);
   });
 
   soundBtn.addEventListener('click', () => {
@@ -3415,6 +3653,19 @@
     if (progress.sound) playClearChord(3, 1);
     saveProgress();
   });
+
+  musicBtn.addEventListener('click', () => {
+    progress.music = !progress.music;
+    music.unlock();
+    music.setEnabled(progress.music);
+    updateMusicButton();
+    saveProgress();
+  });
+
+  // Unlock procedural WebAudio music gracefully on first user interaction
+  const unlockMusicOnce = () => { music.unlock(); };
+  document.addEventListener('pointerdown', unlockMusicOnce, { passive: true, once: true });
+  document.addEventListener('keydown', unlockMusicOnce, { passive: true, once: true });
 
   undoBtn.addEventListener('click', () => { closeRoyalMenu(); undoMove(); });
   resetBtn.addEventListener('click', () => {
@@ -3462,6 +3713,7 @@
 
   window.addEventListener('resize', () => renderNow());
   document.addEventListener('visibilitychange', () => {
+    music.setPaused(document.hidden);
     if (!document.hidden) ensureLoop();
   });
   if (typeof ResizeObserver !== 'undefined') {
@@ -3472,6 +3724,7 @@
   menuToggleIconEl.innerHTML = ICONS.menu(17);
   menuCloseBtn.innerHTML = ICONS.close(15);
   menuDailyIconEl.innerHTML = ICONS.daily(18);
+  menuPalaceIconEl.innerHTML = ICONS.castle(18);
   menuStreakIconEl.innerHTML = ICONS.flame(20);
   duelBannerIconEl.innerHTML = ICONS.swords(17);
   duelExitBtn.innerHTML = ICONS.close(12);
@@ -3483,13 +3736,19 @@
   atlasCrownIconEl.innerHTML = ICONS.crown(24);
   atlasStarIconEl.innerHTML = ICONS.star(true, 17);
   atlasDailyIconEl.innerHTML = ICONS.daily(32);
+  atlasTabMapIconEl.innerHTML = ICONS.crown(16);
+  atlasTabPalaceIconEl.innerHTML = ICONS.castle(16);
+  palaceRankCrownEl.innerHTML = ICONS.trophy(30);
   mapCloseBtn.innerHTML = ICONS.close(16);
 
   // ---- Boot ----
   loadProgress();
   renderer.init();
+  music.setEnabled(progress.music);
   updateSoundButton();
+  updateMusicButton();
   renderStreakPlaque();
+  updatePalaceBadges();
   const initialDuel = parseDuelFromUrl();
   if (initialDuel) {
     startDuel(initialDuel);
