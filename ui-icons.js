@@ -765,6 +765,77 @@
         <path d="M10 18L9 10L13.5 13L17 8L20.5 13L25 10L24 18H10Z" fill="#FFFBE0" stroke="#78350F" stroke-width="1.5" stroke-linejoin="round"/>
         <path d="M17 24.5V31M13 28L17 31.5L21 28" stroke="#FFE066" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
+    },
+
+    // Royal Quest Scroll Icon (for Quests Tab & Header!)
+    questScroll(size = 24) {
+      const g1 = uid('qsP'), g2 = uid('qsG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFDF2"/>
+            <stop offset="60%" stop-color="#F6E0A8"/>
+            <stop offset="100%" stop-color="#D4A15A"/>
+          </linearGradient>
+          <linearGradient id="${g2}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF08A"/>
+            <stop offset="100%" stop-color="#D97706"/>
+          </linearGradient>
+        </defs>
+        <rect x="7" y="6" width="22" height="24" rx="4.5" fill="url(#${g1})" stroke="#4D2106" stroke-width="2.4"/>
+        <rect x="4.5" y="4.5" width="27" height="5.5" rx="2.7" fill="url(#${g2})" stroke="#4D2106" stroke-width="2.1"/>
+        <rect x="4.5" y="26" width="27" height="5.5" rx="2.7" fill="url(#${g2})" stroke="#4D2106" stroke-width="2.1"/>
+        <path d="M11.5 15H22.5M11.5 19.5H19.5" stroke="#8C4B16" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="24" cy="21" r="4.6" fill="#E11D38" stroke="#540814" stroke-width="1.8"/>
+        <path d="M22.2 21L23.5 22.3L26 19.6" stroke="#FFFBEB" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    },
+
+    // Animated Royal Reward Chest (closed | ready | opened with golden star burst!)
+    royalChest(opened = false, size = 50) {
+      const gW = uid('rcW'), gG = uid('rcG'), gR = uid('rcR');
+      if (opened) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 58" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gW}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#B85D22"/><stop offset="100%" stop-color="#5E280A"/>
+            </linearGradient>
+            <linearGradient id="${gG}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFF7B3"/><stop offset="50%" stop-color="#F5B82E"/><stop offset="100%" stop-color="#B55D06"/>
+            </linearGradient>
+            <radialGradient id="${gR}" cx="50%" cy="60%" r="55%">
+              <stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#FEF08A"/><stop offset="100%" stop-color="rgba(250,204,21,0)"/>
+            </radialGradient>
+          </defs>
+          <circle cx="32" cy="26" r="24" fill="url(#${gR})"/>
+          <path d="M12 22L16 10C18 7 24 6 32 6C40 6 46 7 48 10L52 22H12Z" fill="#7D3B14" stroke="#3D1705" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M18 26L22 18L28 24L32 14L36 24L42 18L46 26H18Z" fill="url(#${gG})" stroke="#6B3204" stroke-width="1.8" stroke-linejoin="round"/>
+          <rect x="10" y="26" width="44" height="24" rx="6" fill="url(#${gW})" stroke="#3D1705" stroke-width="2.6"/>
+          <rect x="17" y="26" width="6" height="24" fill="url(#${gG})" stroke="#3D1705" stroke-width="1.8"/>
+          <rect x="41" y="26" width="6" height="24" fill="url(#${gG})" stroke="#3D1705" stroke-width="1.8"/>
+          <rect x="27" y="29" width="10" height="10" rx="2.8" fill="url(#${gG})" stroke="#3D1705" stroke-width="2"/>
+          <circle cx="32" cy="34" r="2.6" fill="#E11D38"/>
+          <path d="M32 4L33.8 8.2L38 10L33.8 11.8L32 16L30.2 11.8L26 10L30.2 8.2L32 4Z" fill="#FFFDF0"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 64 58" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gW}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#C96A2A"/><stop offset="55%" stop-color="#8C4116"/><stop offset="100%" stop-color="#542208"/>
+          </linearGradient>
+          <linearGradient id="${gG}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF5A8"/><stop offset="50%" stop-color="#F5B82E"/><stop offset="100%" stop-color="#B85C06"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="32" cy="53" rx="23" ry="3.8" fill="rgba(42,16,5,0.34)"/>
+        <path d="M10 25C10 16 17 12 32 12C47 12 54 16 54 25V44C54 47.5 51.2 50 47.5 50H16.5C12.8 50 10 47.5 10 44V25Z" fill="url(#${gW})" stroke="#3D1705" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M10 28.5H54" stroke="#3D1705" stroke-width="2.8"/>
+        <rect x="17" y="13.5" width="6" height="36" fill="url(#${gG})" stroke="#3D1705" stroke-width="1.8"/>
+        <rect x="41" y="13.5" width="6" height="36" fill="url(#${gG})" stroke="#3D1705" stroke-width="1.8"/>
+        <rect x="26" y="23.5" width="12" height="12" rx="3.2" fill="url(#${gG})" stroke="#3D1705" stroke-width="2.2"/>
+        <path d="M32 26.5L35 29.5L32 32.8L29 29.5L32 26.5Z" fill="#E11D38" stroke="#4D0A14" stroke-width="1.2"/>
+        <path d="M16 18C21 15.5 27 14.8 32 14.8" stroke="#FFF6C8" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+      </svg>`;
     }
   };
 })();

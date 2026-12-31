@@ -137,8 +137,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   max-width: 480px;
 }
 
-/* ---- AMBIENT WORLD PARTICLES ---- */
+/* ---- AMBIENT WORLD PARTICLES (10-WORLD 60FPS CANVAS ENGINE) ---- */
 .ambient-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.ambient-canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
 .ambient-dot { position: absolute; border-radius: 9999px; opacity: 0; }
 .dot-mote { background: radial-gradient(circle, rgba(255, 248, 210, 0.92) 0%, rgba(255, 220, 130, 0) 72%); animation: moteDrift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; }
 .dot-snow { background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(186, 230, 253, 0) 75%); animation: snowFall var(--dur, 6.5s) linear var(--delay, 0s) infinite; }
@@ -432,7 +433,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 .menu-daily-btn,
-.menu-palace-btn {
+.menu-palace-btn,
+.menu-quests-btn,
+.menu-lobby-btn {
   position: relative;
   width: 100%;
   padding: 8px 10px;
@@ -2830,13 +2833,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   color: #FFF2A6;
 }
 
-/* Bottom 4-Tab Clash Royale / Royal Match Navigation Shelf */
+/* Bottom 5-Tab Clash Royale / Royal Match Navigation Shelf */
 .lobby-nav-bar {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-  padding: 7px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  padding: 6px;
   border-radius: 20px;
   background: linear-gradient(180deg, var(--hud-mid) 0%, var(--hud-deep) 100%);
   border: 2.4px solid var(--hud-trim);
@@ -2869,11 +2872,238 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .lobby-nav-lbl {
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 9.2px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: #FFF4CE;
   text-shadow: 0 1.5px 0 var(--outline-dark);
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   ROYAL QUESTS & ANIMATED REWARD CHEST MODAL (ZERO EMOJIS, ZERO BLUR!)
+   ============================================================================ */
+.quests-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(16, 7, 3, 0.78);
+}
+
+.quests-dialog {
+  max-width: 356px;
+  width: calc(100% - 24px);
+  padding: 36px 14px 16px;
+  gap: 10px;
+}
+
+.quests-chest-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #5A2C12 0%, #341607 100%);
+  border: 2.4px solid #E5A926;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), 0 3px 0 #3D1A06;
+  text-align: left;
+}
+
+.quests-chest-box.chest-ready {
+  border-color: #7EF55C;
+  background: linear-gradient(180deg, #6E3814 0%, #3E1C07 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 160, 0.4), 0 0 18px rgba(102, 242, 72, 0.42);
+}
+
+.quests-chest-box.chest-opened {
+  border-color: #FFE066;
+  background: linear-gradient(180deg, #7A4312 0%, #4A2306 100%);
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.48);
+}
+
+.quests-chest-icon {
+  width: 54px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+}
+
+.quests-chest-box.chest-ready .quests-chest-icon {
+  animation: chestBounce 0.9s ease-in-out infinite;
+}
+
+@keyframes chestBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-4px) scale(1.07) rotate(-3deg); }
+  70% { transform: translateY(-2px) scale(1.04) rotate(3deg); }
+}
+
+.quests-chest-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quests-chest-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #FFF4C2;
+  line-height: 1.1;
+}
+
+.quests-chest-sub {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #F4CF8A;
+  line-height: 1.2;
+}
+
+.quests-chest-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 9999px;
+  background: #1C0B04;
+  border: 1.5px solid #8A5820;
+  overflow: hidden;
+}
+
+.quests-chest-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #FACC15 0%, #52E038 100%);
+  transition: width 300ms ease;
+}
+
+.quests-chest-btn {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.quests-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #F4E1BA 100%);
+  border: 2px solid #D1A562;
+  box-shadow: 0 2.5px 0 #B38544;
+  text-align: left;
+}
+
+.quest-row.quest-ready {
+  background: linear-gradient(180deg, #FFFBE0 0%, #F9E39D 100%);
+  border-color: #36C231;
+  box-shadow: 0 2.5px 0 #1B7D19, 0 0 12px rgba(72, 224, 64, 0.28);
+}
+
+.quest-row.quest-claimed {
+  opacity: 0.78;
+  background: linear-gradient(180deg, #F6ECD4 0%, #E7D4AF 100%);
+  border-color: #BEA06E;
+}
+
+.quest-icon-slot {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #5A2E12 0%, #311607 100%);
+  border: 2px solid #D4952A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quest-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quest-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.quest-label {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #462109;
+  line-height: 1.15;
+}
+
+.quest-reward-tag {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  color: #9A4D08;
+  background: #FDE9A8;
+  border: 1.3px solid #D99626;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.quest-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quest-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 9999px;
+  background: #C9AF82;
+  border: 1.2px solid #8F6836;
+  overflow: hidden;
+}
+
+.quest-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #F59E0B 0%, #36C231 100%);
+  transition: width 260ms ease;
+}
+
+.quest-count-txt {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6B3A14;
+  min-width: 34px;
+  text-align: right;
+}
+
+.quest-claim-btn {
+  padding: 6px 11px;
+  font-size: 11.5px;
+  border-radius: 11px;
+  flex-shrink: 0;
 }
 
 /* ============================================================================

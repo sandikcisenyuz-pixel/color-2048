@@ -11,6 +11,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   let pillars = [];   // Descending celestial golden sunbeams
   let rings = [];     // Expanding glowing radial shock-rings & star-flares
   let sparks = [];    // Velocity-streaking incandescent sparks & royal stars
+  let floatTexts = []; // 3D-projected comic floating combo callouts
   let lastTs = 0;
 
   function resize() {
@@ -418,13 +419,50 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(p.x, p.y, 26, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 90, 320, 'star');
   }
 
+  // ---- 9) 3D-PROJECTED FLOATING COMBO CALLOUTS ----
+  function spawnFloatingText(worldX, worldZ, text, theme = 'gold', scale = 1.0) {
+    if (!text) return;
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.95, worldZ);
+    if (!p) return;
+    const { cw, ch } = resize();
+    const clampedX = Math.max(66, Math.min(cw - 66, p.x));
+    const clampedY = Math.max(42, Math.min(ch - 36, p.y - 8));
+    // Nudge vertically if another recent callout is very close
+    let yOff = 0;
+    for (let i = 0; i < floatTexts.length; i++) {
+      const ft = floatTexts[i];
+      if (Math.abs(ft.x - clampedX) < 76 && Math.abs((ft.y + yOff) - clampedY) < 26) {
+        yOff -= 24;
+      }
+    }
+    const themes = {
+      gold:     { top: '#FFFDF0', mid: '#FFE266', bot: '#F59E0B', stroke: '#4A1F04', glow: 'rgba(250, 204, 21, 0.55)' },
+      fire:     { top: '#FFFBEB', mid: '#FDBA74', bot: '#EF4444', stroke: '#4A0D08', glow: 'rgba(249, 115, 22, 0.62)' },
+      electric: { top: '#FFFFFF', mid: '#99F6E4', bot: '#06B6D4', stroke: '#083344', glow: 'rgba(45, 212, 191, 0.62)' },
+      prism:    { top: '#FFFFFF', mid: '#F5D0FE', bot: '#A855F7', stroke: '#3B0764', glow: 'rgba(217, 70, 239, 0.58)' },
+      emerald:  { top: '#FFFFFF', mid: '#BBF7D0', bot: '#22C55E', stroke: '#064E3B', glow: 'rgba(74, 222, 128, 0.55)' }
+    };
+    const pal = themes[theme] || themes.gold;
+    floatTexts.push({
+      x: clampedX,
+      y: Math.max(30, clampedY + yOff),
+      text,
+      pal,
+      scale,
+      start: now,
+      duration: 880
+    });
+    if (floatTexts.length > 6) floatTexts.shift();
+  }
+
   function clear() {
-    bolts = []; comets = []; pillars = []; rings = []; sparks = [];
+    bolts = []; comets = []; pillars = []; rings = []; sparks = []; floatTexts = [];
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
   }
 
   function hasActive() {
-    return bolts.length > 0 || comets.length > 0 || pillars.length > 0 || rings.length > 0 || sparks.length > 0;
+    return bolts.length > 0 || comets.length > 0 || pillars.length > 0 || rings.length > 0 || sparks.length > 0 || floatTexts.length > 0;
   }
 
   function drawPolyline(pts, stroke, width, alpha) {
@@ -453,7 +491,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       (overlays.countdowns && overlays.countdowns.length) ||
       (overlays.bombFuses && overlays.bombFuses.length) ||
       (overlays.electricCubes && overlays.electricCubes.length) ||
-      (overlays.jokerGems && overlays.jokerGems.length)
+      (overlays.jokerGems && overlays.jokerGems.length) ||
+      (overlays.blastPreview && overlays.blastPreview.cells && overlays.blastPreview.cells.length)
     );
     if (!hasActive() && !hasBoardOverlays) { lastTs = now; return; }
 
@@ -640,8 +679,47 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
     ctx.restore();
 
-    // 6) LIVE 3D-PROJECTED BOARD MECHANIC OVERLAYS (PORTALS, RELIC EXIT ARROWS, COUNTDOWN CLOCKS!)
+    // 6) LIVE 3D-PROJECTED BOARD MECHANIC OVERLAYS (BLAST PREVIEW, PORTALS, RELIC EXIT ARROWS, COUNTDOWN CLOCKS!)
     if (overlays) {
+      if (overlays.blastPreview && overlays.blastPreview.cells && overlays.blastPreview.cells.length) {
+        const bp = overlays.blastPreview;
+        const pulse = 0.72 + 0.28 * Math.sin(now * 0.011);
+        const styles = {
+          bomb:     { fill: `rgba(249, 115, 22, ${(0.24 * pulse).toFixed(3)})`, stroke: `rgba(254, 215, 102, ${(0.92 * pulse).toFixed(3)})`, originStroke: '#FFFBEB' },
+          electric: { fill: `rgba(20, 212, 206, ${(0.23 * pulse).toFixed(3)})`, stroke: `rgba(103, 255, 245, ${(0.94 * pulse).toFixed(3)})`, originStroke: '#FFFFFF' },
+          prism:    { fill: `rgba(192, 132, 252, ${(0.25 * pulse).toFixed(3)})`, stroke: `rgba(253, 224, 71, ${(0.94 * pulse).toFixed(3)})`, originStroke: '#FFFFFF' }
+        };
+        const st = styles[bp.theme] || styles.bomb;
+        const pad = 0.48;
+        ctx.save();
+        bp.cells.forEach((cell) => {
+          const c0 = projectWorldPoint(cell.x - pad, 0.05, cell.z - pad);
+          const c1 = projectWorldPoint(cell.x + pad, 0.05, cell.z - pad);
+          const c2 = projectWorldPoint(cell.x + pad, 0.05, cell.z + pad);
+          const c3 = projectWorldPoint(cell.x - pad, 0.05, cell.z + pad);
+          if (!c0 || !c1 || !c2 || !c3) return;
+          ctx.beginPath();
+          ctx.moveTo(c0.x, c0.y);
+          ctx.lineTo(c1.x, c1.y);
+          ctx.lineTo(c2.x, c2.y);
+          ctx.lineTo(c3.x, c3.y);
+          ctx.closePath();
+          ctx.fillStyle = st.fill;
+          ctx.fill();
+          ctx.strokeStyle = cell.isOrigin ? st.originStroke : st.stroke;
+          ctx.lineWidth = cell.isOrigin ? 3.0 : 2.1;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+
+          // Subtle luminous corner crosshairs on target cells
+          if (!cell.isOrigin) {
+            const pCen = projectWorldPoint(cell.x, 0.07, cell.z);
+            if (pCen) drawStar4(pCen.x, pCen.y, 6.5 * pulse, 1.8, now * 0.004, st.originStroke, 0.65 * pulse);
+          }
+        });
+        ctx.restore();
+      }
+
       if (overlays.portals && overlays.portals.length) {
         overlays.portals.forEach((pt, idx) => {
           const p = projectWorldPoint(pt.x, 0.04, pt.z);
@@ -938,6 +1016,61 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
         });
       }
     }
+
+    // 7) 3D-PROJECTED COMIC FLOATING COMBO CALLOUTS (Rendered last for razor-sharp readability!)
+    if (floatTexts.length) {
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        const u = (now - ft.start) / ft.duration;
+        if (u >= 1) { floatTexts.splice(i, 1); continue; }
+
+        // Elastic comic pop-in (0..0.18), steady hover, gentle upward float & fade out (0.66..1.0)
+        let sc = ft.scale;
+        if (u < 0.14) {
+          const k = u / 0.14;
+          sc *= 0.35 + k * 0.90;
+        } else if (u < 0.28) {
+          const k = (u - 0.14) / 0.14;
+          sc *= 1.25 - k * 0.25;
+        } else {
+          sc *= 1.0 + Math.sin((u - 0.28) * Math.PI) * 0.04;
+        }
+        const alpha = u < 0.68 ? 1 : Math.max(0, 1 - (u - 0.68) / 0.32);
+        const riseY = -44 * (1 - Math.pow(1 - u, 2.2));
+        const fontSize = Math.round(Math.max(17, Math.min(25, cw * 0.062)));
+
+        ctx.save();
+        ctx.translate(ft.x, ft.y + riseY);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = alpha;
+        ctx.font = `700 ${fontSize}px Fredoka, Nunito, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+
+        // Crisp offset shadow
+        ctx.fillStyle = 'rgba(20, 8, 2, 0.55)';
+        ctx.fillText(ft.text, 0, 3.5);
+
+        // Thick hand-crafted dark game outline
+        ctx.strokeStyle = ft.pal.stroke;
+        ctx.lineWidth = 6.2;
+        ctx.strokeText(ft.text, 0, 0);
+
+        // Glossy vertical enamel fill gradient
+        const tg = ctx.createLinearGradient(0, -fontSize * 0.55, 0, fontSize * 0.55);
+        tg.addColorStop(0, ft.pal.top);
+        tg.addColorStop(0.48, ft.pal.mid);
+        tg.addColorStop(1, ft.pal.bot);
+        ctx.fillStyle = tg;
+        ctx.fillText(ft.text, 0, 0);
+
+        // Delicate specular highlight along top edge
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        ctx.fillText(ft.text, 0, -1.2);
+        ctx.restore();
+      }
+    }
   }
 
   return {
@@ -954,6 +1087,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnChainBreak,
     spawnVineBurst,
     spawnRelicEscape,
+    spawnFloatingText,
     updateAndRender,
     hasActive,
     clear

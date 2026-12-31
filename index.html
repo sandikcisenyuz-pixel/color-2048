@@ -17,8 +17,10 @@
 <body>
   <div class="page-shell">
     <div id="worldScene" class="world-scene">
-      <!-- Dynamic World Ambient Particles -->
-      <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
+      <!-- Dynamic 10-World 60fps Atmospheric Particle Engine -->
+      <div id="ambientParticles" class="ambient-particles" aria-hidden="true">
+        <canvas id="ambientCanvas" class="ambient-canvas"></canvas>
+      </div>
 
       <!-- Dynamic World-Themed Sculpted Royal Top Arch HUD -->
       <div class="scene-layer menu-anchor top-royal-arch">
@@ -94,7 +96,7 @@
             </button>
           </div>
 
-          <!-- 1-Tap Daily Seeded Challenge + Palace Restoration + Home Lobby inside Menu -->
+          <!-- 1-Tap Daily Seeded Challenge + Palace Restoration + Royal Quests + Home Lobby inside Menu -->
           <div class="menu-modes-row">
             <button id="menuDailyBtn" type="button" class="royal-btn btn-gold menu-daily-btn">
               <span id="menuDailyIcon"></span>
@@ -104,6 +106,11 @@
               <span id="menuPalaceIcon"></span>
               <span class="txt-outline">Saraylar</span>
               <span id="menuPalacePip" class="palace-ready-pip hidden">1</span>
+            </button>
+            <button id="menuQuestsBtn" type="button" class="royal-btn btn-gold menu-quests-btn">
+              <span id="menuQuestsIcon"></span>
+              <span class="txt-outline">Görevler</span>
+              <span id="menuQuestsPip" class="palace-ready-pip hidden">1</span>
             </button>
             <button id="menuLobbyBtn" type="button" class="royal-btn btn-blue menu-lobby-btn" title="Ana Lobiye Dön">
               <span class="txt-outline">Lobi</span>
@@ -305,6 +312,11 @@
                 <span id="lobbyNavPalacePip" class="palace-ready-pip hidden">1</span>
                 <span class="lobby-nav-lbl">SARAYLAR</span>
               </button>
+              <button id="lobbyNavQuests" type="button" class="lobby-nav-btn">
+                <span id="lobbyNavQuestsIcon" class="lobby-nav-icon"></span>
+                <span id="lobbyNavQuestsPip" class="palace-ready-pip hidden">1</span>
+                <span class="lobby-nav-lbl">GÖREVLER</span>
+              </button>
               <button id="lobbyNavDaily" type="button" class="lobby-nav-btn">
                 <span id="lobbyNavDailyIcon" class="lobby-nav-icon"></span>
                 <span class="lobby-nav-lbl">GÜNLÜK</span>
@@ -482,11 +494,32 @@
     </div>
   </div>
 
+  <!-- Royal Quests & Animated Reward Chest Modal -->
+  <div id="questsModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Kraliyet Görevleri ve Hazine Sandığı">
+    <div class="royal-dialog quests-dialog">
+      <button id="questsCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+      <div id="questsWaveRibbon" class="dialog-ribbon ribbon-boss txt-outline">KRALİYET GÖREVLERİ · TUR 1</div>
+
+      <div id="questsChestBox" class="quests-chest-box">
+        <div id="questsChestIcon" class="quests-chest-icon"></div>
+        <div class="quests-chest-info">
+          <div id="questsChestTitle" class="quests-chest-title">Kraliyet Hazine Sandığı</div>
+          <div id="questsChestSub" class="quests-chest-sub">+2 Çekiç · +2 Karıştırıcı · +3 Yıldız</div>
+          <div class="quests-chest-track"><div id="questsChestFill" class="quests-chest-fill"></div></div>
+        </div>
+        <button id="questsChestBtn" type="button" class="royal-btn btn-green quests-chest-btn hidden txt-outline">AÇ!</button>
+      </div>
+
+      <div id="questsList" class="quests-list"></div>
+    </div>
+  </div>
+
   <script src="ui-icons.js"></script>
   <script src="levels.js"></script>
   <script src="materials.js"></script>
   <script src="renderer.js"></script>
   <script src="vfx.js"></script>
+  <script src="ambient.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

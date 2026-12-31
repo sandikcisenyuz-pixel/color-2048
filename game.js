@@ -31,7 +31,7 @@
 
   // ---- DOM References ----
   const sceneEl = document.getElementById('worldScene');
-  const particlesEl = document.getElementById('ambientParticles');
+  const ambientCanvas = document.getElementById('ambientCanvas');
   const stageWrap = document.getElementById('stageWrap');
   let canvas = document.getElementById('glCanvas');
   const fxCanvas = document.getElementById('fxCanvas');
@@ -54,6 +54,9 @@
   const menuPalaceBtn = document.getElementById('menuPalaceBtn');
   const menuPalaceIconEl = document.getElementById('menuPalaceIcon');
   const menuPalacePipEl = document.getElementById('menuPalacePip');
+  const menuQuestsBtn = document.getElementById('menuQuestsBtn');
+  const menuQuestsIconEl = document.getElementById('menuQuestsIcon');
+  const menuQuestsPipEl = document.getElementById('menuQuestsPip');
   const menuLobbyBtn = document.getElementById('menuLobbyBtn');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
@@ -179,10 +182,25 @@
   const lobbyNavPalaceBtn = document.getElementById('lobbyNavPalace');
   const lobbyNavPalaceIconEl = document.getElementById('lobbyNavPalaceIcon');
   const lobbyNavPalacePipEl = document.getElementById('lobbyNavPalacePip');
+  const lobbyNavQuestsBtn = document.getElementById('lobbyNavQuests');
+  const lobbyNavQuestsIconEl = document.getElementById('lobbyNavQuestsIcon');
+  const lobbyNavQuestsPipEl = document.getElementById('lobbyNavQuestsPip');
   const lobbyNavDailyBtn = document.getElementById('lobbyNavDaily');
   const lobbyNavDailyIconEl = document.getElementById('lobbyNavDailyIcon');
   const lobbyNavDuelBtn = document.getElementById('lobbyNavDuel');
   const lobbyNavDuelIconEl = document.getElementById('lobbyNavDuelIcon');
+
+  // Royal Quests & Reward Chest Modal DOM
+  const questsModalEl = document.getElementById('questsModal');
+  const questsCloseBtn = document.getElementById('questsCloseBtn');
+  const questsWaveRibbonEl = document.getElementById('questsWaveRibbon');
+  const questsChestBoxEl = document.getElementById('questsChestBox');
+  const questsChestIconEl = document.getElementById('questsChestIcon');
+  const questsChestTitleEl = document.getElementById('questsChestTitle');
+  const questsChestSubEl = document.getElementById('questsChestSub');
+  const questsChestFillEl = document.getElementById('questsChestFill');
+  const questsChestBtnEl = document.getElementById('questsChestBtn');
+  const questsListEl = document.getElementById('questsList');
 
   const preLevelOverlayEl = document.getElementById('preLevelOverlay');
   const preLevelCloseBtn = document.getElementById('preLevelCloseBtn');
@@ -226,7 +244,8 @@
     winStreak: 0,
     tools: { hammer: 2, shuffle: 2 },
     rewardedLevels: {},
-    builtMonuments: {}  // { "w1_1": true, ... }
+    builtMonuments: {}, // { "w1_1": true, ... }
+    quests: null        // { wave: 1, items: [...], chestClaimed: false, bonusStars: 0 }
   };
 
   function loadProgress() {
@@ -249,6 +268,9 @@
         }
         if (d.rewardedLevels && typeof d.rewardedLevels === 'object') progress.rewardedLevels = d.rewardedLevels;
         if (d.builtMonuments && typeof d.builtMonuments === 'object') progress.builtMonuments = d.builtMonuments;
+        if (d.quests && typeof d.quests === 'object' && Array.isArray(d.quests.items) && d.quests.items.length === 3) {
+          progress.quests = d.quests;
+        }
       }
     } catch (_) {}
   }
@@ -327,13 +349,15 @@
   let delayedActions = [];
   let pendingPostMoveCheck = false;
 
-  // Camera Tilt & Shake
+  // Camera Tilt, Shake, Micro Hit-Stop & 3D Blast Preview
   let tiltX = 0, tiltZ = 0, targetTiltX = 0, targetTiltZ = 0;
   let shakeAmp = 0, shakeX = 0, shakeY = 0;
+  let hitStopRemain = 0;
+  let previewBooster = null;
   let rafId = null;
   let lastFrameTs = 0;
 
-  // Renderer & Cinematic Magic VFX Instances
+  // Renderer, Cinematic Magic VFX & 10-World Ambient Engine Instances
   const renderer = window.createKralRenderer(
     stageWrap,
     () => canvas,
@@ -341,6 +365,7 @@
     { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
   );
   const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint);
+  const ambient = window.createKralAmbient ? window.createKralAmbient(ambientCanvas) : { setWorld() {} };
 
   // ---- Helpers ----
   function getWorld(worldId) {
@@ -384,8 +409,65 @@
     ensureLoop();
   }
 
-  // ---- WebAudio Sound Synthesizer ----
+  function triggerHitStop(ms = 44) {
+    hitStopRemain = Math.max(hitStopRemain, Math.min(0.065, ms / 1000));
+    ensureLoop();
+  }
+
+  function computeBlastPreview(pb) {
+    if (!pb || levelStatus !== 'playing' || hammerMode) return null;
+    if (!grid[pb.r] || !grid[pb.r][pb.c]) return null;
+    const t = grid[pb.r][pb.c];
+    if (!isBooster(t)) return null;
+    const cells = [];
+    const addCell = (rr, cc) => {
+      if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE) return;
+      const p = cellXZ(rr, cc);
+      cells.push({ x: p.x, z: p.z, isOrigin: rr === pb.r && cc === pb.c });
+    };
+    if (t.kind === 'bomb') {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) addCell(pb.r + dr, pb.c + dc);
+      return { cells, theme: 'bomb' };
+    }
+    if (t.kind === 'beam_h') {
+      for (let cc = 0; cc < SIZE; cc++) addCell(pb.r, cc);
+      return { cells, theme: 'electric' };
+    }
+    if (t.kind === 'beam_v') {
+      for (let rr = 0; rr < SIZE; rr++) addCell(rr, pb.c);
+      return { cells, theme: 'electric' };
+    }
+    if (t.kind === 'joker') {
+      const targetCol = pickTopObjectiveColorOnBoard();
+      addCell(pb.r, pb.c);
+      for (let rr = 0; rr < SIZE; rr++) {
+        for (let cc = 0; cc < SIZE; cc++) {
+          if (rr === pb.r && cc === pb.c) continue;
+          const cell = grid[rr][cc];
+          if (cell && cell.kind === 'gem' && cell.color === targetCol) addCell(rr, cc);
+        }
+      }
+      return { cells, theme: 'prism' };
+    }
+    return null;
+  }
+
+  // ---- 10-World Material-Specific WebAudio Foley Synthesizer ----
+  const WORLD_AUDIO_PROFILES = {
+    1:  { rollWave: 'triangle', rollBase: 148, rollDrop: 0.56, rollFilter: 920,  clearA: 'triangle', clearB: 'sine',     pitch: 0.94, tail: 0.19, shimmer: 0,    crackFreq: 460 }, // Desert warm stone/marimba
+    2:  { rollWave: 'sine',     rollBase: 320, rollDrop: 0.84, rollFilter: 3200, clearA: 'sine',     clearB: 'sine',     pitch: 1.26, tail: 0.25, shimmer: 2.0,  crackFreq: 980 }, // Glacier crisp crystal ice chime
+    3:  { rollWave: 'sawtooth', rollBase: 112, rollDrop: 0.44, rollFilter: 520,  clearA: 'triangle', clearB: 'sawtooth', pitch: 0.78, tail: 0.21, shimmer: 0,    crackFreq: 310 }, // Volcano deep obsidian rumble
+    4:  { rollWave: 'sine',     rollBase: 210, rollDrop: 1.24, rollFilter: 1800, clearA: 'sine',     clearB: 'triangle', pitch: 1.08, tail: 0.24, shimmer: 1.5,  crackFreq: 640 }, // Atlantis liquid bubble-harp
+    5:  { rollWave: 'sine',     rollBase: 290, rollDrop: 0.92, rollFilter: 3000, clearA: 'sine',     clearB: 'sine',     pitch: 1.32, tail: 0.28, shimmer: 2.0,  crackFreq: 860 }, // Sky Citadel celestial bell
+    6:  { rollWave: 'triangle', rollBase: 245, rollDrop: 1.15, rollFilter: 2200, clearA: 'sine',     clearB: 'triangle', pitch: 1.16, tail: 0.18, shimmer: 1.5,  crackFreq: 720 }, // Moonlight glossy candy-pop
+    7:  { rollWave: 'triangle', rollBase: 188, rollDrop: 0.68, rollFilter: 1350, clearA: 'triangle', clearB: 'sine',     pitch: 1.02, tail: 0.20, shimmer: 0,    crackFreq: 540 }, // Emerald Forest bamboo wood-block
+    8:  { rollWave: 'square',   rollBase: 270, rollDrop: 0.72, rollFilter: 1650, clearA: 'triangle', clearB: 'square',   pitch: 1.10, tail: 0.16, shimmer: 0,    crackFreq: 790 }, // Clockwork crisp brass click
+    9:  { rollWave: 'sine',     rollBase: 360, rollDrop: 0.90, rollFilter: 3800, clearA: 'sine',     clearB: 'sine',     pitch: 1.36, tail: 0.29, shimmer: 2.5,  crackFreq: 1120 }, // Crystal Cavern resonant glass chord
+    10: { rollWave: 'sine',     rollBase: 260, rollDrop: 1.08, rollFilter: 2800, clearA: 'sine',     clearB: 'triangle', pitch: 1.22, tail: 0.30, shimmer: 2.0,  crackFreq: 900 }  // Eternal Cosmos starlight shimmer
+  };
+
   let audioCtx = null;
+  let noiseBufCache = null;
   function getAudio() {
     if (!progress.sound) return null;
     if (!audioCtx) {
@@ -396,23 +478,43 @@
     return audioCtx;
   }
 
+  function getNoiseBuffer(ctx) {
+    if (noiseBufCache && noiseBufCache.sampleRate === ctx.sampleRate) return noiseBufCache;
+    const len = Math.floor(ctx.sampleRate * 0.35);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    noiseBufCache = buf;
+    return buf;
+  }
+
+  function getWorldAudio() {
+    return WORLD_AUDIO_PROFILES[(worldDef && worldDef.id) || 1] || WORLD_AUDIO_PROFILES[1];
+  }
+
   function playRollSound(count) {
     const ctx = getAudio();
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
+      const wa = getWorldAudio();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(wa.rollFilter, now);
+      filter.connect(ctx.destination);
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      const base = 165 + Math.min(count, 6) * 14;
+      osc.type = wa.rollWave;
+      const base = wa.rollBase + Math.min(count, 6) * 14;
       osc.frequency.setValueAtTime(base, now);
-      osc.frequency.exponentialRampToValueAtTime(base * 0.56, now + 0.08);
-      gain.gain.setValueAtTime(0.065, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(45, base * wa.rollDrop), now + 0.082);
+      gain.gain.setValueAtTime(wa.rollWave === 'square' || wa.rollWave === 'sawtooth' ? 0.045 : 0.068, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.088);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(filter);
       osc.start(now);
-      osc.stop(now + 0.09);
+      osc.stop(now + 0.095);
     } catch (_) {}
   }
 
@@ -421,6 +523,7 @@
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
+      const wa = getWorldAudio();
       const rootIdx = Math.min(
         CLEAR_NOTES.length - 1,
         Math.max(0, clearedCount - 2 + (groupCount - 1) + Math.min(4, streakBoost))
@@ -429,19 +532,34 @@
       if (clearedCount >= 4 || groupCount >= 2 || streakBoost >= 2) {
         notes.push(CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 4)]);
       }
-      notes.forEach((freq, idx) => {
+      notes.forEach((rawFreq, idx) => {
+        const freq = rawFreq * wa.pitch;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.type = idx === 0 ? wa.clearA : wa.clearB;
         const t = now + idx * 0.036;
         osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.03, t + 0.16);
-        gain.gain.setValueAtTime(0.075 / (idx * 0.4 + 1), t);
-        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.19);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.025, t + wa.tail * 0.85);
+        const vol = (osc.type === 'sawtooth' || osc.type === 'square' ? 0.045 : 0.074) / (idx * 0.4 + 1);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + wa.tail);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(t);
-        osc.stop(t + 0.21);
+        osc.stop(t + wa.tail + 0.02);
+
+        if (wa.shimmer > 0 && idx === 0) {
+          const ov = ctx.createOscillator();
+          const og = ctx.createGain();
+          ov.type = 'sine';
+          ov.frequency.setValueAtTime(freq * wa.shimmer, t);
+          og.gain.setValueAtTime(0.026, t);
+          og.gain.exponentialRampToValueAtTime(0.0006, t + wa.tail * 1.15);
+          ov.connect(og);
+          og.connect(ctx.destination);
+          ov.start(t);
+          ov.stop(t + wa.tail * 1.18);
+        }
       });
     } catch (_) {}
   }
@@ -474,17 +592,36 @@
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(big ? 150 : 120, now);
-      osc.frequency.exponentialRampToValueAtTime(34, now + (big ? 0.32 : 0.22));
-      gain.gain.setValueAtTime(big ? 0.14 : 0.10, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (big ? 0.34 : 0.24));
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.35);
+      const dur = big ? 0.36 : 0.25;
+      // 1) Deep sub-bass punch
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(big ? 138 : 118, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + dur);
+      subG.gain.setValueAtTime(big ? 0.18 : 0.13, now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
+      sub.connect(subG);
+      subG.connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + dur + 0.03);
+
+      // 2) Filtered blast crunch + metallic scatter noise burst
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(big ? 620 : 840, now);
+      bp.frequency.exponentialRampToValueAtTime(180, now + dur * 0.85);
+      bp.Q.value = 0.85;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(big ? 0.14 : 0.095, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.9);
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur);
     } catch (_) {}
   }
 
@@ -493,17 +630,18 @@
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
+      const wa = getWorldAudio();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(190, now + 0.07);
+      osc.type = wa.pitch > 1.2 ? 'triangle' : 'square';
+      osc.frequency.setValueAtTime(wa.crackFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(wa.crackFreq * 0.36, now + 0.075);
       gain.gain.setValueAtTime(0.055, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.085);
+      osc.stop(now + 0.09);
     } catch (_) {}
   }
 
@@ -553,19 +691,76 @@
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
-      // Sharp crackling high-voltage pitch sweep + harmonic sizzle
-      [880, 1420].forEach((startFreq, idx) => {
+      // Sharp Tesla high-voltage pitch sweep + filtered plasma sizzle
+      [960, 1580].forEach((startFreq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = idx === 0 ? 'sawtooth' : 'square';
         osc.frequency.setValueAtTime(startFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 140 : 320, now + 0.22);
-        gain.gain.setValueAtTime(idx === 0 ? 0.095 : 0.045, now);
+        osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 150 : 380, now + 0.22);
+        gain.gain.setValueAtTime(idx === 0 ? 0.085 : 0.042, now);
         gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.25);
+      });
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2400, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.068, now);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+      src.connect(hp);
+      hp.connect(ng);
+      ng.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 0.18);
+    } catch (_) {}
+  }
+
+  function playPrismHarp() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const arp = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+      arp.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        const t = now + idx * 0.044;
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.015, t + 0.28);
+        gain.gain.setValueAtTime(0.065 / (idx * 0.12 + 1), t);
+        gain.gain.exponentialRampToValueAtTime(0.0007, t + 0.30);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      });
+    } catch (_) {}
+  }
+
+  function playQuestClaim() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [659.25, 880.0, 1046.5, 1318.5].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + idx * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.072, t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
       });
     } catch (_) {}
   }
@@ -800,7 +995,7 @@
     setTimeout(() => el.remove(), 820);
   }
 
-  // ---- World Environment & Ambient Particles ----
+  // ---- World Environment & 10-World Live 60fps Atmospheric Particles ----
   function applyWorldTheme(world) {
     worldDef = world;
     sceneEl.dataset.world = `${world.id}`;
@@ -809,26 +1004,7 @@
     document.documentElement.style.setProperty('--world-accent-soft', world.accentSoft);
     sceneEl.style.backgroundImage = `linear-gradient(180deg, rgba(16, 12, 10, 0.42) 0%, rgba(16, 12, 10, 0.05) 22%, rgba(16, 12, 10, 0.04) 76%, rgba(16, 12, 10, 0.44) 100%), url("${world.bg}")`;
     worldNameEl.textContent = world.shortName;
-
-    // Rebuild ambient world particles
-    particlesEl.innerHTML = '';
-    const positions = [
-      [11, 20, 6, 6.2, 0], [32, 15, 5, 7.6, 1.3], [58, 26, 6, 6.8, 2.5],
-      [81, 18, 7, 7.2, 0.8], [22, 62, 5, 8.0, 3.1], [74, 56, 5, 6.6, 4.0],
-      [45, 42, 4, 7.4, 2.0], [90, 44, 6, 6.9, 1.7]
-    ];
-    for (let i = 0; i < positions.length; i++) {
-      const [l, t, sz, dur, del] = positions[i];
-      const sp = document.createElement('span');
-      sp.className = `ambient-dot dot-${world.particleType}`;
-      sp.style.left = `${l}%`;
-      sp.style.top = `${t}%`;
-      sp.style.width = `${sz}px`;
-      sp.style.height = `${sz}px`;
-      sp.style.setProperty('--dur', `${dur}s`);
-      sp.style.setProperty('--delay', `${del}s`);
-      particlesEl.appendChild(sp);
-    }
+    ambient.setWorld(world.id);
   }
 
   // ---- HUD Rendering (Handcrafted Royal Match Plaques & Vector Icons!) ----
@@ -1238,6 +1414,7 @@
     if (!t || t.kind !== 'gem' || !t.shell || t.shell <= 0) return false;
     t.shell -= 1;
     recordObjective('shell', 0, 1, r, c);
+    recordQuest('obstacle', 1);
     addKingCharge(t.color, 1);
     playCrackSound();
     haptic(16);
@@ -1251,6 +1428,7 @@
     if (!t || t.kind !== 'gem' || !t.chained) return false;
     t.chained = false;
     recordObjective('chain', 0, 1, r, c);
+    recordQuest('obstacle', 1);
     addKingCharge(t.color, 1);
     playCrackSound();
     haptic(16);
@@ -1268,6 +1446,7 @@
     grid[r][c] = null;
     vineClearedThisTurn = true;
     recordObjective('vine', 0, 1, r, c);
+    recordQuest('obstacle', 1);
     addKingCharge(5, 1);
     playCrackSound();
     haptic(14);
@@ -1334,6 +1513,7 @@
     if (t.hp <= 0) {
       // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
       recordObjective('chest', 0, 1, r, c);
+      recordQuest('obstacle', 1);
       addKingCharge(1, 2);
       playFanfare(true);
       playCoinShimmer();
@@ -1440,12 +1620,14 @@
     grid[r][c] = null;
     recordObjective('gem', t.color, 1, r, c);
     recordSpecialGemClear(t, r, c);
+    recordQuest('clear', 1);
     addKingCharge(t.color, 1);
     spawnShatterFX(r, c, getColorDef(t.color).rgb, 8, 1.85);
     impactCounter.count += 1;
   }
 
   function executeBoosterChain(initialEntries, isUserAction = true) {
+    previewBooster = null;
     const processedIds = new Set();
     const queue = initialEntries.slice();
     const impact = { count: 0 };
@@ -1466,6 +1648,7 @@
         grid[r][c] = null;
       }
       recordObjective('booster', 0, 1, r, c);
+      recordQuest('booster', 1);
       impact.count += 2;
 
       const kind = comboKind || tile.kind;
@@ -1475,8 +1658,10 @@
         playBoomSound(true);
         haptic([24, 28, 42]);
         triggerShake(0.32);
+        triggerHitStop(58);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, true);
+        vfx.spawnFloatingText(bp.x, bp.z, 'MEGA PATLAMA!', 'fire', 1.20);
         spawnShatterFX(r, c, [1.0, 0.80, 0.22], 20, 3.6);
         showToast('MEGA GÜNEŞ PATLAMASI!');
         triggerKingReaction('ecstatic', 'bomb', 1700, 12);
@@ -1486,8 +1671,11 @@
       } else if (kind === 'mega_cross') {
         haptic([24, 28, 42]);
         triggerShake(0.28);
+        triggerHitStop(54);
+        const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'h');
         spawnBeamFX(r, c, 'v');
+        vfx.spawnFloatingText(bp.x, bp.z, 'SÜPER KOMBO!', 'electric', 1.18);
         spawnShatterFX(r, c, [0.45, 0.92, 1.0], 16, 2.8);
         showToast('ÇAPRAZ SÜPER IŞIN!');
         triggerKingReaction('ecstatic', 'beam', 1600, 10);
@@ -1499,10 +1687,12 @@
         playBoomSound(false);
         haptic([24, 28, 42]);
         triggerShake(0.24);
+        triggerHitStop(46);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, false);
         spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
         if (stepIndex === 0) {
+          vfx.spawnFloatingText(bp.x, bp.z, 'BOMBA!', 'fire', 1.12);
           showToast('GÜNEŞ BOMBASI!');
           triggerKingReaction('cheer', 'bomb', 1450, 7);
         }
@@ -1512,8 +1702,11 @@
       } else if (kind === 'beam_h') {
         haptic([18, 22, 26]);
         triggerShake(0.18);
+        triggerHitStop(44);
+        const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'h');
         if (stepIndex === 0) {
+          vfx.spawnFloatingText(bp.x, bp.z, 'TESLA ŞİMŞEĞİ!', 'electric', 1.06);
           showToast('YATAY YILDIRIM!');
           triggerKingReaction('cheer', 'beam', 1400, 6);
         }
@@ -1521,8 +1714,11 @@
       } else if (kind === 'beam_v') {
         haptic([18, 22, 26]);
         triggerShake(0.18);
+        triggerHitStop(44);
+        const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'v');
         if (stepIndex === 0) {
+          vfx.spawnFloatingText(bp.x, bp.z, 'TESLA ŞİMŞEĞİ!', 'electric', 1.06);
           showToast('DİKEY YILDIRIM!');
           triggerKingReaction('cheer', 'beam', 1400, 6);
         }
@@ -1532,9 +1728,11 @@
         const targetRgb = getColorDef(targetColor).rgb;
         const originP = cellXZ(r, c);
         const ribbonHue = `rgba(${Math.round(targetRgb[0]*255)},${Math.round(targetRgb[1]*255)},${Math.round(targetRgb[2]*255)},0.82)`;
-        playFanfare(true);
+        playPrismHarp();
         haptic([18, 22, 26]);
         triggerShake(0.22);
+        triggerHitStop(48);
+        vfx.spawnFloatingText(originP.x, originP.z, 'ELMAS PRİZMA!', 'prism', 1.14);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
         showToast('GÖKKUŞAĞI PATLAMASI!');
         triggerKingReaction('ecstatic', 'joker', 1650, 10);
@@ -1555,6 +1753,7 @@
                 grid[rr][cc] = null;
                 recordObjective('gem', targetColor, 1, rr, cc);
                 recordSpecialGemClear(cell, rr, cc);
+                recordQuest('clear', 1);
                 addKingCharge(targetColor, 1);
                 spawnShatterFX(rr, cc, targetRgb, 8, 1.9);
                 clearedPos.push([rr, cc]);
@@ -1596,6 +1795,7 @@
 
     triggerKingReaction('ecstatic', 'scepter', 2000, 14);
     showToast('KRALIN ALTIN ASASI!');
+    recordQuest('scepter', 1);
     playScepterChime(0);
     haptic([15, 25, 20]);
 
@@ -1630,6 +1830,7 @@
     // Launch blazing golden royal comet from King's hand to the first strike (or board center)
     const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
     vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 230);
+    vfx.spawnFloatingText(firstTarget.x, firstTarget.z, 'ALTIN ASA!', 'gold', 1.16);
 
     const now = performance.now();
     const clearedGemCells = [];
@@ -1659,6 +1860,7 @@
             grid[st.r][st.c] = null;
             recordObjective('gem', cur.color, 1, st.r, st.c);
             recordSpecialGemClear(cur, st.r, st.c);
+            recordQuest('clear', 1);
             spawnShatterFX(st.r, st.c, [1.0, 0.86, 0.30], 10, 2.0);
             clearedGemCells.push([st.r, st.c]);
           }
@@ -1752,6 +1954,7 @@
       grid[r][c] = null;
       recordObjective('gem', t.color, 1, r, c);
       recordSpecialGemClear(t, r, c);
+      recordQuest('clear', 1);
       spawnShatterFX(r, c, getColorDef(t.color).rgb, 12, 2.2);
       showToast('ALTIN ÇEKİÇ!');
       triggerKingReaction('cheer', 'Tam isabet! Tertemiz kırdık!', 1300, 6);
@@ -2100,6 +2303,8 @@
     beamAnims = [];
     delayedActions = [];
     pendingPostMoveCheck = false;
+    hitStopRemain = 0;
+    previewBooster = null;
     vfx.clear();
   }
 
@@ -2123,6 +2328,7 @@
   function move(dir) {
     if (levelStatus !== 'playing') return;
     if (!tutorialOverlayEl.classList.contains('hidden')) return;
+    previewBooster = null;
     if (hammerMode) setHammerMode(false);
     flushInstantAnims();
     if (levelStatus !== 'playing') return;
@@ -2310,8 +2516,14 @@
                         recordSpecialGemClear(gt, tr, tc);
                       }
                     });
-                    if (gemHits > 0) recordObjective('gem', groupColor, gemHits, tr, tc);
-                    if (jokerHits > 0) recordObjective('booster', 0, jokerHits, tr, tc);
+                    if (gemHits > 0) {
+                      recordObjective('gem', groupColor, gemHits, tr, tc);
+                      recordQuest('clear', gemHits);
+                    }
+                    if (jokerHits > 0) {
+                      recordObjective('booster', 0, jokerHits, tr, tc);
+                      recordQuest('booster', jokerHits);
+                    }
                     // Combo-Focused Scepter Economy (Active from Level 1!):
                     // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5!
                     if (runLen >= 3) {
@@ -2420,18 +2632,29 @@
           if (groupCount >= 2) {
             addKingCharge(1, 2);
           }
+          const focusCell = turnClearedCells[0];
+          const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
           if (largestGroup >= 4) {
             triggerShake(0.16);
+            triggerHitStop(48);
+            vfx.spawnFloatingText(fp.x, fp.z, 'EFSANE x4!', 'fire', 1.16);
             showToast('DÖRTLÜ! GÜNEŞ BOMBASI!');
             triggerKingReaction('ecstatic', 'clear4', 1550, 9);
           } else if (groupCount >= 2 || totalClearedGems >= 5) {
             triggerShake(0.14);
+            triggerHitStop(46);
+            vfx.spawnFloatingText(fp.x, fp.z, 'MUHTEŞEM!', 'prism', 1.12);
             showToast(totalClearedGems >= 6 ? 'MEGA KOMBO! JOKER!' : 'ÇİFTE KOMBO! YILDIRIM!');
             triggerKingReaction('ecstatic', 'combo', 1500, 8);
           } else if (largestGroup === 3) {
+            triggerHitStop(36);
+            vfx.spawnFloatingText(fp.x, fp.z, comboStreak >= 2 ? `SÜPER x${comboStreak + 1}!` : 'HARİKA!', comboStreak >= 2 ? 'fire' : 'gold', comboStreak >= 2 ? 1.06 : 0.96);
             showToast('ÜÇLÜ PATLAMA!');
             triggerKingReaction('cheer', 'clear3', 1200, 5);
           } else {
+            if (comboStreak >= 2) {
+              vfx.spawnFloatingText(fp.x, fp.z, `KOMBO x${comboStreak + 1}!`, 'gold', 0.92);
+            }
             triggerKingReaction('cheer', 'clear2', 950, 3);
           }
           // Treasure Chests require 3+/4-match or double-combo (NOT blind 2-matches!)
@@ -3075,8 +3298,10 @@
   function handleLevelWin() {
     if (levelStatus !== 'playing') return;
     hammerMode = false;
+    previewBooster = null;
     lastRewardNotice = '';
     lostStreakBackup = 0;
+    recordQuest('win', 1);
 
     const stars = movesUsed <= levelDef.parMoves ? 3
       : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
@@ -3389,6 +3614,7 @@
       }
     }
     updatePalaceBadges();
+    updateQuestBadges();
     updateSoundButton();
   }
 
@@ -3555,6 +3781,9 @@
   function getTotalStars() {
     let total = 0;
     Object.values(progress.stars).forEach((s) => { total += s; });
+    if (progress.quests && typeof progress.quests.bonusStars === 'number') {
+      total += progress.quests.bonusStars;
+    }
     return total;
   }
 
@@ -3589,6 +3818,256 @@
       el.textContent = el === palaceTabPipEl ? '!' : `${ready}`;
       el.classList.toggle('hidden', ready <= 0);
     });
+  }
+
+  // ---- Royal Quests & Animated Reward Chest ("Kraliyet Görevleri") ----
+  function buildQuestWave(waveNum) {
+    const w = Math.max(1, Number(waveNum) || 1);
+    if (w === 1) {
+      return [
+        { id: 'w1_clear',   type: 'clear',   label: '16 Mücevher Patlat', cur: 0, target: 16, claimed: false, reward: 'hammer',  rewardLabel: '+1 Çekiç' },
+        { id: 'w1_booster', type: 'booster', label: '2 Güç Küpü Patlat',  cur: 0, target: 2,  claimed: false, reward: 'shuffle', rewardLabel: '+1 Karıştırıcı' },
+        { id: 'w1_win',     type: 'win',     label: '1 Bölüm Geç',        cur: 0, target: 1,  claimed: false, reward: 'star',    rewardLabel: '+1 Yıldız' }
+      ];
+    }
+    const clearT = 18 + Math.min(36, (w - 1) * 6);
+    const boostT = 2 + Math.min(5, Math.floor(w / 2));
+    const obstT  = 3 + Math.min(8, w);
+    const scepT  = w >= 4 ? 2 : 1;
+    const winT   = w >= 3 ? 2 : 1;
+
+    const midQuest = (w % 3 === 2)
+      ? { id: `w${w}_obst`, type: 'obstacle', label: `${obstT} Engel / Sandık Kır`, cur: 0, target: obstT, claimed: false, reward: 'shuffle', rewardLabel: '+1 Karıştırıcı' }
+      : (w % 3 === 0)
+        ? { id: `w${w}_scep`, type: 'scepter', label: `${scepT} Kez Altın Asa Kullan`, cur: 0, target: scepT, claimed: false, reward: 'shuffle', rewardLabel: '+1 Karıştırıcı' }
+        : { id: `w${w}_boost`, type: 'booster', label: `${boostT} Güç Küpü Patlat`, cur: 0, target: boostT, claimed: false, reward: 'shuffle', rewardLabel: '+1 Karıştırıcı' };
+
+    return [
+      { id: `w${w}_clear`, type: 'clear', label: `${clearT} Mücevher Patlat`, cur: 0, target: clearT, claimed: false, reward: 'hammer', rewardLabel: '+1 Çekiç' },
+      midQuest,
+      { id: `w${w}_win`,   type: 'win',   label: `${winT} Bölüm Geç`,         cur: 0, target: winT,   claimed: false, reward: 'star',   rewardLabel: '+1 Yıldız' }
+    ];
+  }
+
+  function ensureQuestsState() {
+    if (!progress.quests || !Array.isArray(progress.quests.items) || progress.quests.items.length !== 3) {
+      progress.quests = {
+        wave: 1,
+        items: buildQuestWave(1),
+        chestClaimed: false,
+        bonusStars: (progress.quests && progress.quests.bonusStars) || 0
+      };
+    }
+    return progress.quests;
+  }
+
+  function getClaimableQuestCount() {
+    const q = ensureQuestsState();
+    let ready = 0;
+    let claimedCount = 0;
+    q.items.forEach((it) => {
+      if (it.claimed) claimedCount++;
+      else if (it.cur >= it.target) ready++;
+    });
+    if (claimedCount >= 3 && !q.chestClaimed) ready++;
+    return ready;
+  }
+
+  function updateQuestBadges() {
+    const ready = getClaimableQuestCount();
+    [menuQuestsPipEl, lobbyNavQuestsPipEl].forEach((el) => {
+      if (!el) return;
+      el.textContent = `${ready}`;
+      el.classList.toggle('hidden', ready <= 0);
+    });
+  }
+
+  function recordQuest(type, amount = 1) {
+    if (!amount || amount <= 0) return;
+    const q = ensureQuestsState();
+    let changed = false;
+    let newlyDone = false;
+    for (let i = 0; i < q.items.length; i++) {
+      const it = q.items[i];
+      if (it.type === type && !it.claimed && it.cur < it.target) {
+        it.cur = Math.min(it.target, it.cur + amount);
+        changed = true;
+        if (it.cur >= it.target) newlyDone = true;
+      }
+    }
+    if (changed) {
+      saveProgress();
+      updateQuestBadges();
+      if (newlyDone) {
+        playQuestClaim();
+        showToast('GÖREV TAMAMLANDI! ÖDÜLÜNÜ AL!');
+      }
+      if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
+        renderQuestsModal();
+      }
+    }
+  }
+
+  function claimQuest(questId) {
+    const q = ensureQuestsState();
+    const it = q.items.find((x) => x.id === questId);
+    if (!it || it.claimed || it.cur < it.target) return;
+    it.claimed = true;
+    if (it.reward === 'hammer') {
+      progress.tools.hammer = Math.min(9, progress.tools.hammer + 1);
+    } else if (it.reward === 'shuffle') {
+      progress.tools.shuffle = Math.min(9, progress.tools.shuffle + 1);
+    } else if (it.reward === 'star') {
+      q.bonusStars = (q.bonusStars || 0) + 1;
+    }
+    saveProgress();
+    playQuestClaim();
+    haptic([14, 18, 24]);
+    renderToolbelt();
+    updatePalaceBadges();
+    updateQuestBadges();
+    renderQuestsModal();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+    showToast(`GÖREV ÖDÜLÜ: ${it.rewardLabel.toUpperCase()}!`);
+  }
+
+  function openQuestChest() {
+    const q = ensureQuestsState();
+    const claimedCount = q.items.filter((x) => x.claimed).length;
+    if (q.chestClaimed || claimedCount < 3) return;
+    q.chestClaimed = true;
+    progress.tools.hammer = Math.min(9, progress.tools.hammer + 2);
+    progress.tools.shuffle = Math.min(9, progress.tools.shuffle + 2);
+    q.bonusStars = (q.bonusStars || 0) + 3;
+    saveProgress();
+
+    playRoyalTrumpet();
+    playQuestClaim();
+    haptic([20, 30, 45]);
+    spawnKingFx(14);
+    renderToolbelt();
+    updatePalaceBadges();
+    updateQuestBadges();
+    renderQuestsModal();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+    showToast('KRALİYET SANDIĞI! +2 ÇEKİÇ · +2 KARIŞTIRICI · +3 YILDIZ!');
+  }
+
+  function startNextQuestWave() {
+    const q = ensureQuestsState();
+    q.wave = (q.wave || 1) + 1;
+    q.items = buildQuestWave(q.wave);
+    q.chestClaimed = false;
+    saveProgress();
+    playScepterChime(2);
+    updateQuestBadges();
+    renderQuestsModal();
+  }
+
+  function getQuestIconSvg(type) {
+    if (type === 'clear') return ICONS.anyGem(24);
+    if (type === 'booster') return ICONS.booster(24);
+    if (type === 'obstacle') return ICONS.chest(24);
+    if (type === 'scepter') return ICONS.scepter(24);
+    return ICONS.crown(24);
+  }
+
+  function renderQuestsModal() {
+    if (!questsModalEl) return;
+    const q = ensureQuestsState();
+    const claimedCount = q.items.filter((x) => x.claimed).length;
+    const chestReady = claimedCount >= 3 && !q.chestClaimed;
+
+    if (questsWaveRibbonEl) questsWaveRibbonEl.textContent = `KRALİYET GÖREVLERİ · TUR ${q.wave}`;
+    if (questsChestIconEl) questsChestIconEl.innerHTML = ICONS.royalChest(q.chestClaimed, 50);
+    if (questsChestBoxEl) {
+      questsChestBoxEl.classList.toggle('chest-ready', chestReady);
+      questsChestBoxEl.classList.toggle('chest-opened', q.chestClaimed);
+    }
+    if (questsChestTitleEl) {
+      questsChestTitleEl.textContent = q.chestClaimed
+        ? 'Hazine Sandığı Açıldı!'
+        : chestReady
+          ? 'Sandık Açılmaya Hazır!'
+          : `Kraliyet Hazine Sandığı (${claimedCount}/3)`;
+    }
+    if (questsChestSubEl) {
+      questsChestSubEl.textContent = q.chestClaimed
+        ? '+2 Çekiç, +2 Karıştırıcı, +3 Yıldız eklendi!'
+        : '+2 Çekiç · +2 Karıştırıcı · +3 Yıldız';
+    }
+    if (questsChestFillEl) {
+      questsChestFillEl.style.width = `${Math.round((claimedCount / 3) * 100)}%`;
+    }
+    if (questsChestBtnEl) {
+      if (chestReady) {
+        questsChestBtnEl.className = 'royal-btn btn-green quests-chest-btn txt-outline';
+        questsChestBtnEl.textContent = 'AÇ!';
+        questsChestBtnEl.onclick = () => openQuestChest();
+      } else if (q.chestClaimed) {
+        questsChestBtnEl.className = 'royal-btn btn-gold quests-chest-btn txt-outline';
+        questsChestBtnEl.textContent = 'YENİ TUR!';
+        questsChestBtnEl.onclick = () => startNextQuestWave();
+      } else {
+        questsChestBtnEl.className = 'royal-btn btn-green quests-chest-btn hidden txt-outline';
+        questsChestBtnEl.onclick = null;
+      }
+    }
+
+    if (questsListEl) {
+      questsListEl.innerHTML = '';
+      q.items.forEach((it) => {
+        const isReady = !it.claimed && it.cur >= it.target;
+        const pct = Math.min(100, Math.round((it.cur / Math.max(1, it.target)) * 100));
+        const row = document.createElement('div');
+        row.className = `quest-row ${isReady ? 'quest-ready' : ''} ${it.claimed ? 'quest-claimed' : ''}`;
+
+        const ico = document.createElement('div');
+        ico.className = 'quest-icon-slot';
+        ico.innerHTML = getQuestIconSvg(it.type);
+        row.appendChild(ico);
+
+        const body = document.createElement('div');
+        body.className = 'quest-body';
+        body.innerHTML = `
+          <div class="quest-title-row">
+            <span class="quest-label">${it.label}</span>
+            <span class="quest-reward-tag">${it.rewardLabel}</span>
+          </div>
+          <div class="quest-bar-wrap">
+            <div class="quest-bar-track"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
+            <span class="quest-count-txt">${Math.min(it.cur, it.target)}/${it.target}</span>
+          </div>
+        `;
+        row.appendChild(body);
+
+        if (it.claimed) {
+          const tag = document.createElement('span');
+          tag.className = 'monument-done-tag';
+          tag.innerHTML = `${ICONS.checkBadge(14)}<span>TAMAM</span>`;
+          row.appendChild(tag);
+        } else if (isReady) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'royal-btn btn-green quest-claim-btn txt-outline';
+          btn.textContent = 'AL!';
+          btn.addEventListener('click', () => claimQuest(it.id));
+          row.appendChild(btn);
+        }
+        questsListEl.appendChild(row);
+      });
+    }
+  }
+
+  function openQuestsModal() {
+    closeRoyalMenu();
+    renderQuestsModal();
+    if (questsModalEl) questsModalEl.classList.remove('hidden');
+  }
+
+  function closeQuestsModal() {
+    if (questsModalEl) questsModalEl.classList.add('hidden');
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
   }
 
   function buildMonument(monId) {
@@ -4096,7 +4575,8 @@
         });
       }
     }
-    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses, electricCubes, jokerGems });
+    const blastPreview = computeBlastPreview(previewBooster);
+    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses, electricCubes, jokerGems, blastPreview });
   }
 
   function ensureLoop() {
@@ -4108,6 +4588,29 @@
   function tick(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
     lastFrameTs = now;
+
+    // 0) 45ms Micro Hit-Stop (punchy impact freeze-frame on big combos & power blasts!)
+    if (hitStopRemain > 0) {
+      const step = Math.min(dt, hitStopRemain);
+      hitStopRemain = Math.max(0, hitStopRemain - step);
+      const shiftMs = step * 1000;
+      for (let i = 0; i < rollAnims.length; i++) rollAnims[i].start += shiftMs;
+      for (let i = 0; i < vanishAnims.length; i++) vanishAnims[i].start += shiftMs;
+      for (let i = 0; i < spawnAnims.length; i++) spawnAnims[i].start += shiftMs;
+      for (let i = 0; i < hopAnims.length; i++) hopAnims[i].start += shiftMs;
+      for (let i = 0; i < shardAnims.length; i++) shardAnims[i].start += shiftMs;
+      for (let i = 0; i < ringAnims.length; i++) ringAnims[i].start += shiftMs;
+      for (let i = 0; i < beamAnims.length; i++) beamAnims[i].start += shiftMs;
+      for (let i = 0; i < pendingClears.length; i++) pendingClears[i].at += shiftMs;
+      for (let i = 0; i < delayedActions.length; i++) delayedActions[i].at += shiftMs;
+      if (shakeAmp > 0.002) {
+        shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
+        shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
+      }
+      renderNow(now);
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
 
     // 1) Delayed Actions
     if (delayedActions.length) {
@@ -4294,6 +4797,8 @@
 
     const active = !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
       || vfx.hasActive()
+      || Boolean(previewBooster)
+      || hitStopRemain > 0
       || shakeAmp > 0.002
       || Math.abs(tiltX - targetTiltX) > 0.001
       || Math.abs(tiltZ - targetTiltZ) > 0.001
@@ -4329,6 +4834,10 @@
 
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
+    if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeQuestsModal();
+      return;
+    }
     if (!tutorialOverlayEl.classList.contains('hidden')) {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -4389,17 +4898,51 @@
     if (!overlayEl.classList.contains('hidden') || !tutorialOverlayEl.classList.contains('hidden')) return;
     stageWrap.focus({ preventScroll: true });
     swipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (levelStatus === 'playing' && !hammerMode) {
+      const cell = renderer.pickCellAtClientPos(e.clientX, e.clientY, cellXZ);
+      if (cell && grid[cell.r] && isBooster(grid[cell.r][cell.c])) {
+        previewBooster = { r: cell.r, c: cell.c, kind: grid[cell.r][cell.c].kind };
+        ensureLoop();
+      }
+    }
     try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
   stageWrap.addEventListener('pointermove', (e) => {
-    if (!swipeStart || swipeStart.id !== e.pointerId) return;
+    if (!swipeStart) {
+      // Desktop hover live 3D booster blast-zone preview!
+      if (e.pointerType === 'mouse' && levelStatus === 'playing' && !hammerMode && overlayEl.classList.contains('hidden') && tutorialOverlayEl.classList.contains('hidden')) {
+        const cell = renderer.pickCellAtClientPos(e.clientX, e.clientY, cellXZ);
+        if (cell && grid[cell.r] && isBooster(grid[cell.r][cell.c])) {
+          const t = grid[cell.r][cell.c];
+          if (!previewBooster || previewBooster.r !== cell.r || previewBooster.c !== cell.c || previewBooster.kind !== t.kind) {
+            previewBooster = { r: cell.r, c: cell.c, kind: t.kind };
+            ensureLoop();
+          }
+        } else if (previewBooster) {
+          previewBooster = null;
+          renderNow();
+        }
+      }
+      return;
+    }
+    if (swipeStart.id !== e.pointerId) return;
     const dx = e.clientX - swipeStart.x;
     const dy = e.clientY - swipeStart.y;
+    if (previewBooster && Math.max(Math.abs(dx), Math.abs(dy)) > 14) {
+      previewBooster = null;
+    }
     targetTiltZ = Math.max(-0.085, Math.min(0.085, -dx * 0.0014));
     targetTiltX = Math.max(-0.070, Math.min(0.070, dy * 0.0012));
     setKingLook(dx * 0.05, dy * 0.04, Math.max(-6, Math.min(6, dx * 0.08)));
     ensureLoop();
+  });
+
+  stageWrap.addEventListener('pointerleave', () => {
+    if (!swipeStart && previewBooster) {
+      previewBooster = null;
+      renderNow();
+    }
   });
 
   function endSwipe(e, cancelled) {
@@ -4409,6 +4952,7 @@
     const endX = e ? e.clientX : swipeStart.x;
     const endY = e ? e.clientY : swipeStart.y;
     swipeStart = null;
+    previewBooster = null;
     targetTiltX = 0;
     targetTiltZ = 0;
     ensureLoop();
@@ -4457,6 +5001,20 @@
   }
   if (menuLobbyBtn) {
     menuLobbyBtn.addEventListener('click', () => showHomeLobby());
+  }
+  if (menuQuestsBtn) {
+    menuQuestsBtn.addEventListener('click', () => openQuestsModal());
+  }
+  if (lobbyNavQuestsBtn) {
+    lobbyNavQuestsBtn.addEventListener('click', () => openQuestsModal());
+  }
+  if (questsCloseBtn) {
+    questsCloseBtn.addEventListener('click', () => closeQuestsModal());
+  }
+  if (questsModalEl) {
+    questsModalEl.addEventListener('click', (e) => {
+      if (e.target === questsModalEl) closeQuestsModal();
+    });
   }
   if (lobbyPlayBtn) {
     lobbyPlayBtn.addEventListener('click', () => openPreLevelBriefing(progress.currentLevel || 1));
@@ -4622,6 +5180,7 @@
   menuCloseBtn.innerHTML = ICONS.close(15);
   menuDailyIconEl.innerHTML = ICONS.daily(18);
   menuPalaceIconEl.innerHTML = ICONS.castle(18);
+  if (menuQuestsIconEl) menuQuestsIconEl.innerHTML = ICONS.questScroll(18);
   menuStreakIconEl.innerHTML = ICONS.flame(20);
   duelBannerIconEl.innerHTML = ICONS.swords(17);
   duelExitBtn.innerHTML = ICONS.close(12);
@@ -4632,10 +5191,12 @@
   if (lobbyFlameIconEl) lobbyFlameIconEl.innerHTML = ICONS.flame(16);
   if (lobbyHammerIconEl) lobbyHammerIconEl.innerHTML = ICONS.hammer(16);
   if (lobbyCrownEmblemEl) lobbyCrownEmblemEl.innerHTML = ICONS.crown(46);
-  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(28);
-  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(28);
-  if (lobbyNavDailyIconEl) lobbyNavDailyIconEl.innerHTML = ICONS.daily(28);
-  if (lobbyNavDuelIconEl) lobbyNavDuelIconEl.innerHTML = ICONS.swords(26);
+  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(26);
+  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(26);
+  if (lobbyNavQuestsIconEl) lobbyNavQuestsIconEl.innerHTML = ICONS.questScroll(26);
+  if (lobbyNavDailyIconEl) lobbyNavDailyIconEl.innerHTML = ICONS.daily(26);
+  if (lobbyNavDuelIconEl) lobbyNavDuelIconEl.innerHTML = ICONS.swords(24);
+  if (questsCloseBtn) questsCloseBtn.innerHTML = ICONS.close(14);
   if (preLevelCloseBtn) preLevelCloseBtn.innerHTML = ICONS.close(14);
   hammerIconEl.innerHTML = ICONS.hammer(18);
   shuffleIconEl.innerHTML = ICONS.shuffle(18);
@@ -4653,10 +5214,12 @@
 
   // ---- Boot ----
   loadProgress();
+  ensureQuestsState();
   renderer.init();
   updateSoundButton();
   renderStreakPlaque();
   updatePalaceBadges();
+  updateQuestBadges();
   const initialDuel = parseDuelFromUrl();
   if (initialDuel) {
     hideHomeLobby();
