@@ -59,6 +59,8 @@
   const menuQuestsPipEl = document.getElementById('menuQuestsPip');
   const menuWardrobeBtn = document.getElementById('menuWardrobeBtn');
   const menuWardrobeIconEl = document.getElementById('menuWardrobeIcon');
+  const menuEndlessBtn = document.getElementById('menuEndlessBtn');
+  const menuEndlessIconEl = document.getElementById('menuEndlessIcon');
   const menuLobbyBtn = document.getElementById('menuLobbyBtn');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
@@ -190,6 +192,9 @@
   const lobbyPlayDiffTagEl = document.getElementById('lobbyPlayDiffTag');
   const lobbyPlayBtn = document.getElementById('lobbyPlayBtn');
   const lobbyPlayLabelEl = document.getElementById('lobbyPlayLabel');
+  const lobbyEndlessBtn = document.getElementById('lobbyEndlessBtn');
+  const lobbyEndlessIconEl = document.getElementById('lobbyEndlessIcon');
+  const lobbyEndlessBestEl = document.getElementById('lobbyEndlessBest');
   const lobbyStreakGiftHintEl = document.getElementById('lobbyStreakGiftHint');
   const lobbyNavBookBtn = document.getElementById('lobbyNavBook');
   const lobbyNavBookIconEl = document.getElementById('lobbyNavBookIcon');
@@ -268,7 +273,9 @@
     rewardedLevels: {},
     builtMonuments: {}, // { "w1_1": true, ... }
     quests: null,       // { wave: 1, items: [...], chestClaimed: false, bonusStars: 0 }
-    foxSkin: 'royal'    // 'royal' | 'glacier' | 'volcano' | 'cosmos'
+    foxSkin: 'royal',   // 'royal' | 'glacier' | 'volcano' | 'cosmos'
+    endlessBest: 0,
+    endlessBestWorld: 1
   };
 
   function loadProgress() {
@@ -296,6 +303,12 @@
         }
         if (typeof d.foxSkin === 'string' && ['royal', 'glacier', 'volcano', 'cosmos'].includes(d.foxSkin)) {
           progress.foxSkin = d.foxSkin;
+        }
+        if (typeof d.endlessBest === 'number' && d.endlessBest >= 0) {
+          progress.endlessBest = Math.floor(d.endlessBest);
+        }
+        if (typeof d.endlessBestWorld === 'number' && d.endlessBestWorld >= 1) {
+          progress.endlessBestWorld = Math.floor(d.endlessBestWorld);
         }
       }
     } catch (_) {}
@@ -333,13 +346,19 @@
   let lastRewardNotice = '';
   let boardLockHintShown = false;
   let bossState = null;        // { active, worldId, name, curse, hp, maxHp, atkEvery, atkLeft }
+  let isEndlessMode = false;
+  let endlessScore = 0;
+  let endlessWorldStep = 1;
+  let endlessNextWorldAt = 1500;
+  let endlessNewBestRun = false;
+  let feverTurnsLeft = 0;      // Ateş Modu (Fever Time x2!) active turns remaining
 
   function isSeededRun() {
     return isDailyMode || Boolean(duelTarget);
   }
 
   function getActiveTools() {
-    return isSeededRun() ? runTools : progress.tools;
+    return (isSeededRun() || isEndlessMode) ? runTools : progress.tools;
   }
 
   function nextSeededRand() {
@@ -1088,6 +1107,35 @@
 
   // ---- HUD Rendering (Handcrafted Royal Match Plaques & Vector Icons!) ----
   function renderObjectives(popIndices = null) {
+    if (isEndlessMode) {
+      const bestShown = Math.max(endlessScore, progress.endlessBest || 0);
+      const prevThreshold = endlessWorldStep <= 1 ? 0 : (endlessNextWorldAt - (1500 + (endlessWorldStep - 2) * 350));
+      const span = Math.max(1, endlessNextWorldAt - prevThreshold);
+      const pct = Math.max(0, Math.min(100, Math.round(((endlessScore - prevThreshold) / span) * 100)));
+      const nextWorldNum = (endlessWorldStep % WORLDS.length) + 1;
+      const scoreFmt = endlessScore.toLocaleString('tr-TR');
+      const bestFmt = bestShown.toLocaleString('tr-TR');
+      objectivesBarEl.innerHTML = `<span class="well-label">MARATON</span><span class="txt-outline" style="color:#FFE878;font-size:14px;">${scoreFmt} PUAN · REKOR: ${bestFmt}</span>`;
+      miniObjectivesEl.innerHTML = `
+        <div class="endless-hud-cluster">
+          <div class="endless-stat-col">
+            <span class="endless-stat-kicker">SKOR</span>
+            <span class="endless-stat-val txt-outline ${endlessNewBestRun ? 'is-new-best' : ''}">${scoreFmt}</span>
+          </div>
+          <span class="endless-divider"></span>
+          <div class="endless-stat-col">
+            <span class="endless-stat-kicker">REKOR</span>
+            <span class="endless-stat-val txt-outline">${bestFmt}</span>
+          </div>
+          <span class="endless-divider"></span>
+          <div class="endless-next-col">
+            <span class="endless-stat-kicker">D${nextWorldNum}</span>
+            <div class="endless-next-track"><div class="endless-next-fill" style="width:${pct}%"></div></div>
+          </div>
+        </div>
+      `;
+      return;
+    }
     objectivesBarEl.innerHTML = '<span class="well-label">HEDEF</span>';
     miniObjectivesEl.innerHTML = '';
     levelDef.objectives.forEach((obj, idx) => {
@@ -1211,6 +1259,13 @@
   }
 
   function renderMovesCrest() {
+    if (isEndlessMode) {
+      movesCrestEl.classList.remove('hidden', 'moves-low');
+      movesCrestEl.classList.add('moves-unlimited');
+      if (movesCrestLabelEl) movesCrestLabelEl.textContent = 'DÜNYA';
+      movesLeftNumEl.textContent = `${endlessWorldStep}`;
+      return;
+    }
     const maxM = getEffectiveMaxMoves();
     movesCrestEl.classList.remove('hidden');
     if (!maxM) {
@@ -1254,6 +1309,19 @@
   }
 
   function renderComboFlame(pop = false) {
+    if (stageWrap) stageWrap.classList.toggle('fever-active', feverTurnsLeft > 0);
+    if (feverTurnsLeft > 0) {
+      comboFlameBadgeEl.classList.remove('hidden');
+      comboFlameBadgeEl.classList.add('flame-hot', 'fever-super');
+      comboFlameTextEl.textContent = `ATEŞ x2 · ${feverTurnsLeft}`;
+      if (pop) {
+        comboFlameBadgeEl.style.animation = 'none';
+        void comboFlameBadgeEl.offsetWidth;
+        comboFlameBadgeEl.style.animation = '';
+      }
+      return;
+    }
+    comboFlameBadgeEl.classList.remove('fever-super');
     if (comboStreak < 2) {
       comboFlameBadgeEl.classList.add('hidden');
       return;
@@ -1267,6 +1335,83 @@
       void comboFlameBadgeEl.offsetWidth;
       comboFlameBadgeEl.style.animation = '';
     }
+  }
+
+  function activateFeverMode(turns = 3) {
+    feverTurnsLeft = Math.max(feverTurnsLeft, turns);
+    renderComboFlame(true);
+    vfx.spawnFeverBurst();
+    vfx.spawnFloatingText(0, 0, 'ATEŞ MODU x2!', 'fire', 1.24);
+    playRoyalTrumpet();
+    triggerShake(0.20);
+    haptic([18, 22, 30]);
+    showToast(`ATEŞ MODU! ${feverTurnsLeft} HAMLE x2 GÜÇ!`);
+    triggerKingReaction('ecstatic', 'ATEŞ MODU AÇILDI! 3 hamle boyunca 2x hasar, 2x asa ve 2x skor!', 1900, 12);
+  }
+
+  function addEndlessScore(basePoints) {
+    if (!isEndlessMode || !basePoints || basePoints <= 0) return;
+    const mult = feverTurnsLeft > 0 ? 2 : 1;
+    const gained = Math.round(basePoints * mult);
+    endlessScore += gained;
+
+    if (endlessScore > (progress.endlessBest || 0)) {
+      const wasFirstBreak = !endlessNewBestRun && (progress.endlessBest || 0) > 0;
+      progress.endlessBest = endlessScore;
+      endlessNewBestRun = true;
+      saveProgress();
+      if (wasFirstBreak) {
+        playQuestClaim();
+        showToast('YENİ MARATON REKORU!');
+      }
+    }
+
+    // Live World Transition every threshold (1500, 3350, 5550, ...)
+    while (endlessScore >= endlessNextWorldAt) {
+      endlessWorldStep++;
+      const stepDelta = 1500 + (endlessWorldStep - 2) * 350;
+      endlessNextWorldAt += stepDelta;
+      if (endlessWorldStep > (progress.endlessBestWorld || 1)) {
+        progress.endlessBestWorld = endlessWorldStep;
+        saveProgress();
+      }
+      const nextW = WORLDS[(endlessWorldStep - 1) % WORLDS.length];
+      levelDef.world = nextW.id;
+      if (endlessWorldStep >= 4) {
+        levelDef.colorCount = 5;
+        levelDef.colors = [1, 2, 3, 4, 5];
+      }
+      applyWorldTheme(nextW);
+
+      // Award +1 Hammer or +1 Shuffle on every new World milestone!
+      if (endlessWorldStep % 2 === 0) {
+        runTools.hammer = Math.min(9, runTools.hammer + 1);
+      } else {
+        runTools.shuffle = Math.min(9, runTools.shuffle + 1);
+      }
+      renderToolbelt();
+
+      // Drop a surprise Treasure Chest every 2nd world shift for bonus Rainbow Jokers!
+      if (endlessWorldStep % 2 === 1) {
+        const empty = getEmptyCells();
+        if (empty.length > 0) {
+          const slot = empty[Math.floor(Math.random() * empty.length)];
+          const chest = { id: nextTileId++, kind: 'chest', color: 0, shell: 0, hp: 2, row: slot.r, col: slot.c };
+          grid[slot.r][slot.c] = chest;
+          spawnHopAnim(chest, slot.r, slot.c, 90);
+        }
+      }
+
+      vfx.spawnShuffleSwirl();
+      vfx.spawnFloatingText(0, 0, `${nextW.shortName.toUpperCase()}!`, 'gold', 1.20);
+      playRoyalTrumpet();
+      haptic([18, 26, 36]);
+      showToast(`DÜNYA ${endlessWorldStep}: ${nextW.shortName.toUpperCase()}! +1 ARAÇ!`);
+      triggerKingReaction('ecstatic', `${nextW.name} diyarına ulaştık! +1 araç kazandın!`, 1850, 10);
+    }
+
+    renderObjectives();
+    renderMovesCrest();
   }
 
   function updateUndoButton() {
@@ -1315,8 +1460,9 @@
 
   function addKingCharge(colorId, amount) {
     if (kingReady) return false;
+    const effAmount = feverTurnsLeft > 0 ? amount * 2 : amount;
     let justReady = false;
-    for (let i = 0; i < amount; i++) {
+    for (let i = 0; i < effAmount; i++) {
       kingCharge = Math.min(KING_CHARGE_MAX, kingCharge + 1);
       kingChargeColors.push(colorId || 1);
       if (kingCharge >= KING_CHARGE_MAX && !kingReady) {
@@ -1334,6 +1480,7 @@
   }
 
   function allObjectivesMet() {
+    if (isEndlessMode) return false;
     return levelDef.objectives.every((obj, idx) => (objProgress[idx] || 0) >= obj.count);
   }
 
@@ -1494,6 +1641,7 @@
     t.shell -= 1;
     recordObjective('shell', 0, 1, r, c);
     recordQuest('obstacle', 1);
+    addEndlessScore(110);
     addKingCharge(t.color, 1);
     playCrackSound();
     haptic(16);
@@ -1593,6 +1741,7 @@
       // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
       recordObjective('chest', 0, 1, r, c);
       recordQuest('obstacle', 1);
+      addEndlessScore(260);
       addKingCharge(1, 2);
       playFanfare(true);
       playCoinShimmer();
@@ -1709,7 +1858,9 @@
 
   function damageBoss(amount, fromR = 1, fromC = 1, colorCss = null) {
     if (!bossState || !bossState.active || bossState.hp <= 0 || amount <= 0) return;
-    bossState.hp = Math.max(0, bossState.hp - amount);
+    const isFever = feverTurnsLeft > 0;
+    const effDmg = isFever ? amount * 2 : amount;
+    bossState.hp = Math.max(0, bossState.hp - effDmg);
     const p = cellXZ(fromR, fromC);
     vfx.spawnBossHitBolt(p.x, p.z, bossBarWrap, colorCss || bossState.color);
     renderBossBar();
@@ -1719,7 +1870,7 @@
       bossBarWrap.classList.add('boss-hit');
       const pop = document.createElement('span');
       pop.className = 'boss-dmg-float';
-      pop.textContent = `-${amount}`;
+      pop.textContent = isFever ? `-${effDmg} x2!` : `-${effDmg}`;
       bossBarWrap.appendChild(pop);
       setTimeout(() => pop.remove(), 780);
     }
@@ -1816,6 +1967,7 @@
           });
           recordObjective('gem', colId, 4, r, c);
           recordQuest('clear', 4);
+          addEndlessScore(220);
           addKingCharge(colId, 4);
           const seekerTile = { id: nextTileId++, kind: 'seeker', color: 0, shell: 0, row: r, col: c };
           grid[r][c] = seekerTile;
@@ -1886,6 +2038,7 @@
     recordObjective('gem', t.color, 1, r, c);
     recordSpecialGemClear(t, r, c);
     recordQuest('clear', 1);
+    addEndlessScore(35);
     addKingCharge(t.color, 1);
     spawnShatterFX(r, c, getColorDef(t.color).rgb, 8, 1.85);
     impactCounter.count += 1;
@@ -1914,6 +2067,7 @@
       }
       recordObjective('booster', 0, 1, r, c);
       recordQuest('booster', 1);
+      addEndlessScore(comboKind ? 380 : 140);
       impact.count += 2;
 
       const kind = comboKind || tile.kind;
@@ -2434,6 +2588,10 @@
       rescueDanger,
       dailyRngState,
       comboStreak,
+      feverTurnsLeft,
+      endlessScore,
+      endlessWorldStep,
+      endlessNextWorldAt,
       bossSnap: bossState ? { ...bossState } : null,
       toolsSnap: { hammer: tools.hammer, shuffle: tools.shuffle }
     });
@@ -2462,6 +2620,13 @@
     rescueDanger = snap.rescueDanger;
     if (typeof snap.dailyRngState === 'number') dailyRngState = snap.dailyRngState;
     comboStreak = snap.comboStreak || 0;
+    feverTurnsLeft = snap.feverTurnsLeft || 0;
+    if (isEndlessMode && typeof snap.endlessScore === 'number') {
+      endlessScore = snap.endlessScore;
+      endlessWorldStep = snap.endlessWorldStep || 1;
+      endlessNextWorldAt = snap.endlessNextWorldAt || 1500;
+      applyWorldTheme(WORLDS[(endlessWorldStep - 1) % WORLDS.length]);
+    }
     bossState = snap.bossSnap ? { ...snap.bossSnap } : null;
     renderBossBar();
     if (snap.toolsSnap) {
@@ -2572,19 +2737,22 @@
     vineClearedThisTurn = false;
     renderMovesCrest();
 
-    // Consecutive Match Combo Chain ("Alev Modu" — x2, x3, x4...)
+    // Consecutive Match Combo Chain & Ateş Modu (Fever Time x2!)
+    const hadFever = feverTurnsLeft > 0;
+    if (feverTurnsLeft > 0) {
+      feverTurnsLeft = Math.max(0, feverTurnsLeft - 1);
+    }
     if (impactCount > 0) {
       comboStreak++;
-      renderComboFlame(true);
-      if (comboStreak >= 3) {
-        const bonusCol = getAllowedColors()[comboStreak % getAllowedColors().length];
-        addKingCharge(bonusCol, 1);
-        if (comboStreak === 3) {
-          showToast('ALEV MODU x3! +ASA HIZI!');
+      if (comboStreak >= 4 && comboStreak % 4 === 0) {
+        activateFeverMode(3);
+      } else {
+        renderComboFlame(true);
+        if (comboStreak === 3 && !hadFever) {
+          const bonusCol = getAllowedColors()[comboStreak % getAllowedColors().length];
+          addKingCharge(bonusCol, 1);
+          showToast('ALEV MODU x3! 1 KOMBO DAHA: ATEŞ MODU x2!');
           spawnKingFx(8);
-        } else if (comboStreak >= 5 && comboStreak % 2 === 1) {
-          showToast(`DURDURULAMAZ x${comboStreak}!`);
-          spawnKingFx(10);
         }
       }
     } else {
@@ -2748,6 +2916,10 @@
       rescueDanger,
       dailyRngState,
       comboStreak,
+      feverTurnsLeft,
+      endlessScore,
+      endlessWorldStep,
+      endlessNextWorldAt,
       bossSnap: bossState ? { ...bossState } : null,
       toolsSnap: { hammer: tools.hammer, shuffle: tools.shuffle }
     };
@@ -2921,6 +3093,7 @@
                     if (gemHits > 0) {
                       recordObjective('gem', groupColor, gemHits, tr, tc);
                       recordQuest('clear', gemHits);
+                      addEndlessScore(Math.round(gemHits * 30 * (1 + comboStreak * 0.25) + (runLen >= 4 ? 140 : runLen === 3 ? 60 : 0)));
                     }
                     if (jokerHits > 0) {
                       recordObjective('booster', 0, jokerHits, tr, tc);
@@ -3775,6 +3948,40 @@
     hammerMode = false;
     levelStatus = 'lost';
 
+    if (isEndlessMode) {
+      playRoyalTrumpet();
+      haptic([24, 30, 24]);
+      syncKingBoardMood(false);
+      const bestFinal = Math.max(endlessScore, progress.endlessBest || 0);
+      if (endlessScore > (progress.endlessBest || 0)) {
+        progress.endlessBest = endlessScore;
+        endlessNewBestRun = true;
+      }
+      if (endlessWorldStep > (progress.endlessBestWorld || 1)) {
+        progress.endlessBestWorld = endlessWorldStep;
+      }
+      saveProgress();
+      setKingBubble(endlessNewBestRun ? 'Muhteşem! Yeni Maraton rekoru kırdın!' : 'Harika maratondu! Bir tur daha dene!');
+      overlayRibbonEl.className = `dialog-ribbon ${endlessNewBestRun ? 'ribbon-win' : 'ribbon-boss'} txt-outline`;
+      overlayRibbonEl.textContent = endlessNewBestRun ? 'YENİ MARATON REKORU!' : 'MARATON TAMAMLANDI!';
+      overlayBadgeEl.innerHTML = ICONS.trophy(44);
+      overlayStarsEl.classList.add('hidden');
+      overlayStreakPillEl.className = 'overlay-streak-pill';
+      overlayStreakPillEl.innerHTML = `${ICONS.marathon(16)}<span>Skor: ${endlessScore.toLocaleString('tr-TR')} · Rekor: ${bestFinal.toLocaleString('tr-TR')}</span>`;
+      overlayStreakPillEl.classList.remove('hidden');
+      overlaySubtitleEl.textContent = `Ulaşılan Dünya: D${endlessWorldStep} (${worldDef.shortName}) · ${movesUsed} hamle`;
+      overlayShareBtn.innerHTML = `${ICONS.share(15)}<span class="txt-outline">MARATON SKORUNU PAYLAŞ</span>`;
+      overlayShareBtn.classList.remove('hidden');
+      overlayShareBtn.onclick = () => shareEndlessScore();
+      overlaySecondaryBtn.textContent = 'SEFERE DÖN';
+      overlaySecondaryBtn.onclick = () => loadLevel(progress.currentLevel);
+      overlayPrimaryBtn.textContent = 'TEKRAR OYNA';
+      overlayPrimaryBtn.onclick = () => startEndlessMarathon();
+      overlayEl.classList.remove('hidden');
+      updateUndoButton();
+      return;
+    }
+
     if (!isSeededRun()) {
       levelFailStreaks[levelDef.id] = (levelFailStreaks[levelDef.id] || 0) + 1;
       failCountedOnLoss = true;
@@ -3837,11 +4044,14 @@
     levelDef = def;
     hammerMode = false;
     comboStreak = 0;
+    feverTurnsLeft = 0;
     lostStreakBackup = 0;
     failCountedOnLoss = false;
     boardLockHintShown = false;
     if (isSeededRun()) {
       runTools = { hammer: 1, shuffle: 1 };
+    } else if (isEndlessMode) {
+      runTools = { hammer: 2, shuffle: 2 };
     }
 
     // Lock effective move limit once for this attempt so Undo can never add extra moves mid-run
@@ -3898,7 +4108,7 @@
 
     // Royal Win Streak Starting Gift ("Kralın Hediyesi" on Campaign Levels!)
     let streakGiftToast = '';
-    if (!isSeededRun() && progress.winStreak >= 1) {
+    if (!isSeededRun() && !isEndlessMode && progress.winStreak >= 1) {
       const empty = getEmptyCells();
       if (empty.length > 0) {
         // Prefer center cells for maximum immediate combo delight
@@ -3921,7 +4131,10 @@
     }
 
     refillNextQueue();
-    if (duelTarget) {
+    if (isEndlessMode) {
+      levelBadgeEl.textContent = 'Sonsuz Maraton';
+      menuLevelPillEl.textContent = '∞';
+    } else if (duelTarget) {
       levelBadgeEl.textContent = duelTarget.mode === 'D' ? 'Günlük Düello' : `Bölüm ${levelDef.id} Düello`;
       menuLevelPillEl.textContent = 'VS';
     } else if (isDailyMode) {
@@ -4003,8 +4216,9 @@
     if (lobbyPalaceStatEl) lobbyPalaceStatEl.textContent = canBuild ? 'İNŞA ET!' : `${Math.min(totalStars, nextMon.starsReq)}/${nextMon.starsReq}`;
     if (lobbyPalaceCardBtn) lobbyPalaceCardBtn.classList.toggle('palace-can-build', canBuild);
 
-    // Play Button + Difficulty Badge + Win Streak Gift Hint
+    // Play Button + Endless Best + Difficulty Badge + Win Streak Gift Hint
     if (lobbyPlayLabelEl) lobbyPlayLabelEl.textContent = `BÖLÜM ${curLv.id}`;
+    if (lobbyEndlessBestEl) lobbyEndlessBestEl.textContent = `REKOR: ${(progress.endlessBest || 0).toLocaleString('tr-TR')}`;
     if (lobbyPlayDiffTagEl) {
       if (curLv.difficulty === 'boss') {
         lobbyPlayDiffTagEl.className = 'lobby-play-diff diff-boss';
@@ -4112,6 +4326,7 @@
 
   function loadLevel(levelId, keepLobby = false) {
     if (!keepLobby) hideHomeLobby();
+    isEndlessMode = false;
     duelTarget = null;
     duelBannerEl.classList.add('hidden');
     const idx = Math.max(0, Math.min(LEVELS.length - 1, levelId - 1));
@@ -4122,8 +4337,64 @@
     initLevelState(targetDef, false);
   }
 
+  function startEndlessMarathon() {
+    hideHomeLobby();
+    mapModalEl.classList.add('hidden');
+    closeRoyalMenu();
+    isEndlessMode = true;
+    duelTarget = null;
+    dailyMeta = null;
+    duelBannerEl.classList.add('hidden');
+    endlessScore = 0;
+    endlessWorldStep = 1;
+    endlessNextWorldAt = 1500;
+    endlessNewBestRun = false;
+    const endlessDef = {
+      id: 0,
+      world: 1,
+      name: 'Sonsuz Kraliyet Maratonu',
+      colorCount: 4,
+      colors: [1, 2, 3, 4],
+      assist: 0.62,
+      maxMoves: null,
+      parMoves: 99,
+      emptySpawnCount: 1,
+      rescue: null,
+      objectives: [],
+      tip: 'Her 1.500 puanda yeni dünyaya geç! 4 kombo = Ateş Modu x2!',
+      layout: [
+        { r: 0, c: 0, kind: 'gem', color: 1 },
+        { r: 0, c: 1, kind: 'gem', color: 2 },
+        { r: 1, c: 2, kind: 'gem', color: 3 },
+        { r: 2, c: 1, kind: 'gem', color: 1 },
+        { r: 2, c: 3, kind: 'gem', color: 4 },
+        { r: 3, c: 2, kind: 'gem', color: 2 },
+        { r: 1, c: 1, kind: 'seeker' }
+      ]
+    };
+    initLevelState(endlessDef, false);
+    showToast('SONSUZ MARATON BAŞLADI!');
+  }
+
+  function shareEndlessScore() {
+    const shareText = [
+      `Kral Küp 3D — Sonsuz Kraliyet Maratonu!`,
+      `Skorum: ${endlessScore.toLocaleString('tr-TR')} puan (Dünya ${endlessWorldStep} · ${worldDef.shortName})!`,
+      `Rekorumu geçebilir misin?`,
+      GAME_PUBLIC_URL
+    ].join('\n');
+    if (navigator.share) {
+      navigator.share({ title: 'Kral Küp 3D — Maraton Skorum', text: shareText }).catch(() => {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shareText).then(() => showToast('SKOR KOPYALANDI!')).catch(() => {});
+    } else {
+      showToast('SKOR PAYLAŞIMA HAZIR!');
+    }
+  }
+
   function startDailyChallenge() {
     hideHomeLobby();
+    isEndlessMode = false;
     duelTarget = null;
     duelBannerEl.classList.add('hidden');
     mapModalEl.classList.add('hidden');
@@ -5602,6 +5873,12 @@
   if (menuWardrobeBtn) {
     menuWardrobeBtn.addEventListener('click', () => openWardrobeModal());
   }
+  if (menuEndlessBtn) {
+    menuEndlessBtn.addEventListener('click', () => startEndlessMarathon());
+  }
+  if (lobbyEndlessBtn) {
+    lobbyEndlessBtn.addEventListener('click', () => startEndlessMarathon());
+  }
   if (wardrobeCloseBtn) {
     wardrobeCloseBtn.addEventListener('click', () => closeWardrobeModal());
   }
@@ -5719,7 +5996,8 @@
   undoBtn.addEventListener('click', () => { closeRoyalMenu(); undoMove(); });
   resetBtn.addEventListener('click', () => {
     closeRoyalMenu();
-    if (duelTarget) startDuel(duelTarget);
+    if (isEndlessMode) startEndlessMarathon();
+    else if (duelTarget) startDuel(duelTarget);
     else if (isDailyMode) startDailyChallenge();
     else loadLevel(levelDef.id);
   });
@@ -5776,6 +6054,8 @@
   menuPalaceIconEl.innerHTML = ICONS.castle(18);
   if (menuQuestsIconEl) menuQuestsIconEl.innerHTML = ICONS.questScroll(18);
   if (menuWardrobeIconEl) menuWardrobeIconEl.innerHTML = ICONS.wardrobe(18);
+  if (menuEndlessIconEl) menuEndlessIconEl.innerHTML = ICONS.marathon(18);
+  if (lobbyEndlessIconEl) lobbyEndlessIconEl.innerHTML = ICONS.marathon(20);
   if (lobbyWardrobeIconEl) lobbyWardrobeIconEl.innerHTML = ICONS.wardrobe(15);
   if (wardrobeCloseBtn) wardrobeCloseBtn.innerHTML = ICONS.close(14);
   menuStreakIconEl.innerHTML = ICONS.flame(20);

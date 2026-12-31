@@ -498,6 +498,23 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(dst.x, dst.y, 16, ['#FFE4E6', '#FB7185', '#E11D48', '#C084FC'], 75, 230, 'streak');
   }
 
+  function spawnFeverBurst() {
+    const now = performance.now();
+    const p = projectWorldPoint(0, 0.52, 0);
+    if (!p) return;
+    rings.push({
+      x: p.x, y: p.y, r0: 14, r1: 185,
+      color: 'rgba(250, 204, 21, 0.96)', core: '#FFFDF0',
+      start: now, duration: 520, star: true
+    });
+    rings.push({
+      x: p.x, y: p.y, r0: 10, r1: 140,
+      color: 'rgba(249, 115, 22, 0.92)', core: '#FEF08A',
+      start: now + 75, duration: 460, star: false
+    });
+    emitSparks(p.x, p.y, 32, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C', '#EF4444'], 110, 350, 'star');
+  }
+
   // ---- 9) 3D-PROJECTED FLOATING COMBO CALLOUTS ----
   function spawnFloatingText(worldX, worldZ, text, theme = 'gold', scale = 1.0) {
     if (!text) return;
@@ -1170,6 +1187,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnSeekerFlight,
     spawnBossHitBolt,
     spawnBossCounterBolt,
+    spawnFeverBurst,
     spawnFloatingText,
     updateAndRender,
     hasActive,

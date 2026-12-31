@@ -895,6 +895,20 @@
         <circle cx="18" cy="18.2" r="2.6" fill="url(#${g2})" stroke="#4A101D" stroke-width="1.5"/>
         <path d="M13 10L12 5.5L15.8 7.8L18 4L20.2 7.8L24 5.5L23 10H13Z" fill="url(#${g2})" stroke="#542205" stroke-width="1.8" stroke-linejoin="round"/>
       </svg>`;
+    },
+
+    // Endless Royal Marathon Golden Infinity Crest Icon
+    marathon(size = 22) {
+      const g = uid('mrG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 24" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFF7B3"/><stop offset="50%" stop-color="#F5B82E"/><stop offset="100%" stop-color="#EA580C"/>
+          </linearGradient>
+        </defs>
+        <path d="M10.2 6.2C6.4 6.2 3.8 8.8 3.8 12C3.8 15.2 6.4 17.8 10.2 17.8C13.8 17.8 16.2 14.4 18 12C19.8 9.6 22.2 6.2 25.8 6.2C29.6 6.2 32.2 8.8 32.2 12C32.2 15.2 29.6 17.8 25.8 17.8C22.2 17.8 19.8 14.4 18 12C16.2 9.6 13.8 6.2 10.2 6.2Z" stroke="#4D1A04" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M10.2 6.2C6.4 6.2 3.8 8.8 3.8 12C3.8 15.2 6.4 17.8 10.2 17.8C13.8 17.8 16.2 14.4 18 12C19.8 9.6 22.2 6.2 25.8 6.2C29.6 6.2 32.2 8.8 32.2 12C32.2 15.2 29.6 17.8 25.8 17.8C22.2 17.8 19.8 14.4 18 12C16.2 9.6 13.8 6.2 10.2 6.2Z" stroke="url(#${g})" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
     }
   };
 })();
