@@ -1561,8 +1561,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .king-avatar-btn {
   order: 1;
-  width: 82px;
-  height: 90px;
+  width: 92px;
+  height: 92px;
   flex-shrink: 0;
   padding: 0;
   position: relative;
@@ -1573,8 +1573,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 @media (min-height: 740px) {
-  .king-avatar-btn { width: 96px; height: 106px; }
-  .king-panel { min-height: 98px; }
+  .king-avatar-btn { width: 108px; height: 108px; }
+  .king-panel { min-height: 102px; }
 }
 
 .king-speech-wrap {
@@ -2657,8 +2657,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .lobby-king-wrap {
   position: relative;
-  width: 174px;
-  height: 196px;
+  width: 212px;
+  height: 204px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -3214,7 +3214,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 @media (max-height: 700px) {
   .lobby-logo { font-size: 26px; }
-  .lobby-king-wrap { width: 136px; height: 152px; }
+  .lobby-king-wrap { width: 162px; height: 156px; }
   .lobby-play-btn { padding: 10px 16px; }
   .lobby-play-main { font-size: 21px; }
 }
