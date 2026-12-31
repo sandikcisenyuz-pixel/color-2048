@@ -1111,6 +1111,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   padding: 6px 10px;
   min-height: 54px;
   border-radius: 20px;
+  overflow: visible;
   background: linear-gradient(180deg, var(--hud-hi) 0%, var(--hud-mid) 56%, var(--hud-lo) 100%);
   border: 2.5px solid var(--hud-trim);
   box-shadow:
@@ -1141,9 +1142,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 .bottom-thumb-dock .next-socket {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background: var(--hud-deep);
   border-color: var(--hud-trim);
 }
@@ -1176,26 +1177,55 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: -18px 0 -4px;
+  margin: -24px 0 -4px;
   flex-shrink: 0;
 }
 
 .scepter-super-orb {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 66px;
+  height: 66px;
+  padding: 0;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 60%, var(--hud-mid) 0%, var(--hud-deep) 100%);
-  border: 3.2px solid var(--hud-trim);
+  background: radial-gradient(circle at 50% 58%, var(--hud-hi) 0%, var(--hud-deep) 100%);
+  border: 3.4px solid var(--hud-trim);
   box-shadow:
     0 5px 0 var(--outline-dark),
-    0 10px 20px rgba(0, 0, 0, 0.52),
-    inset 0 3px 6px rgba(0, 0, 0, 0.65);
+    0 12px 24px rgba(0, 0, 0, 0.56),
+    inset 0 3px 6px rgba(0, 0, 0, 0.68);
   overflow: hidden;
+  flex-shrink: 0;
   transition: transform 130ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.scepter-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.scepter-ring-bg {
+  fill: none;
+  stroke: rgba(255, 232, 160, 0.22);
+  stroke-width: 4;
+}
+
+.scepter-ring-prog {
+  fill: none;
+  stroke: #FFF49A;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 188.5;
+  stroke-dashoffset: 188.5;
+  transition: stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 3px rgba(250, 204, 21, 0.9));
 }
 
 .scepter-super-orb:active { transform: translateY(2px) scale(0.95); }
@@ -1215,12 +1245,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .scepter-orb-glass {
   position: absolute;
-  top: 4px;
-  left: 10px;
-  right: 10px;
-  height: 40%;
+  top: 5px;
+  left: 11px;
+  right: 11px;
+  height: 38%;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.04) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.04) 100%);
   pointer-events: none;
   z-index: 3;
 }
@@ -1231,16 +1261,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: -5px;
+  margin-top: -6px;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
 
 .scepter-pct-badge {
   position: absolute;
-  bottom: 4px;
+  bottom: 5px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 4;
+  z-index: 5;
   font-family: var(--font-display);
   font-size: 9.5px;
   font-weight: 700;
@@ -1252,9 +1282,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 .scepter-super-orb.ready {
   border-color: #FFF9C4;
   box-shadow:
-    0 4px 0 #5E2B07,
-    0 0 0 3px rgba(255, 240, 128, 0.72),
-    0 0 26px rgba(250, 204, 21, 0.96);
+    0 5px 0 #5E2B07,
+    0 0 0 3px rgba(255, 240, 128, 0.78),
+    0 0 28px rgba(250, 204, 21, 0.98);
   animation: powerBounce 0.80s ease-in-out infinite;
 }
 
@@ -1271,22 +1301,30 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .next-caption {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #FCE2A6;
   text-shadow: 0 1.5px 0 var(--outline-dark);
 }
 
 .next-socket {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: #271206;
-  border: 2px solid #B5792E;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 42%, #3D1D0A 0%, #1E0D04 100%);
+  border: 2px solid #D4952A;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78), 0 1.5px 0 rgba(255, 232, 160, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.next-iso-cube {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  animation: miniPop 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .next-jewel-swatch {
@@ -1363,7 +1401,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 .meter-flash { animation: meterPulse 420ms ease; }
 @keyframes meterPulse { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.38); } }
 
-.scepter-orb {
+.scepter-orb:not(.scepter-super-orb) {
   position: relative;
   width: 32px;
   height: 32px;
@@ -1378,7 +1416,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   transition: transform 150ms ease, box-shadow 200ms ease;
 }
 
-.scepter-orb.ready {
+.scepter-orb.ready:not(.scepter-super-orb) {
   background: linear-gradient(180deg, #FFF08A 0%, #F5A618 60%, #C96606 100%);
   border-color: #FFF6C4;
   box-shadow: 0 0 0 2px #5E2B07, 0 0 18px rgba(250, 204, 21, 0.92);
@@ -1601,20 +1639,23 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   gap: 2px;
 }
 
-/* Warm Cream Royal Parchment Speech Scroll — Auto-Fades Cleanly After 3.4s! */
+/* Warm Cream Handcrafted Royal Speech Bubble — Pointing Directly at Fennec Fox! */
 .king-bubble {
   position: relative;
-  padding: 7px 12px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, var(--parchment-hi) 0%, var(--parchment-mid) 100%);
-  border: 2.5px solid var(--gold-mid);
+  padding: 8px 13px;
+  border-radius: 16px 16px 16px 6px;
+  background: linear-gradient(180deg, #FFFDF6 0%, #FAF0D4 65%, #EED8A4 100%);
+  border: 2.6px solid #E5A926;
   color: #462109;
   font-family: var(--font-body);
-  font-size: 12.5px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.24;
   font-weight: 800;
   max-width: 100%;
-  box-shadow: 0 3px 0 #6A370D, 0 6px 12px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    0 3.5px 0 #6A370D,
+    0 7px 16px rgba(0, 0, 0, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
   opacity: 1;
   transform: scale(1) translateX(0);
   transform-origin: left center;
@@ -1630,13 +1671,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 .king-bubble::before {
   content: "";
   position: absolute;
-  left: -7px;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  background: var(--parchment-mid);
-  border-left: 2.5px solid var(--gold-mid);
-  border-bottom: 2.5px solid var(--gold-mid);
+  left: -8px;
+  top: 52%;
+  width: 12px;
+  height: 12px;
+  background: #F4E3B8;
+  border-left: 2.6px solid #E5A926;
+  border-bottom: 2.6px solid #E5A926;
+  border-bottom-left-radius: 3px;
+  box-shadow: -2px 2px 0 rgba(106, 55, 13, 0.55);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -1798,14 +1841,45 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 .overlay-emblem {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-top: 2px;
+  min-width: 66px;
+  min-height: 62px;
   filter: drop-shadow(0 4px 6px rgba(90, 42, 8, 0.35));
 }
 
-/* Celebratory 3-Star Arc */
+.overlay-emblem > svg {
+  position: relative;
+  z-index: 2;
+}
+
+.overlay-emblem.has-sunburst::before {
+  content: "";
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.56) 0deg 16deg,
+    rgba(254, 240, 138, 0.0) 16deg 36deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 70%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 70%);
+  animation: sunburstSpin 13s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes sunburstSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Celebratory 3-Star Arc with Sequential Royal Match Star-Slam Choreography! */
 .overlay-stars {
   display: flex;
   align-items: flex-end;
@@ -1817,16 +1891,18 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 .overlay-star-slot {
   display: flex;
   filter: drop-shadow(0 3px 4px rgba(74, 34, 8, 0.38));
-  animation: starJump 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: starSlam 480ms cubic-bezier(0.22, 1.48, 0.42, 1) both;
 }
 
-.overlay-star-slot:nth-child(1) { transform: rotate(-10deg); animation-delay: 80ms; }
-.overlay-star-slot:nth-child(2) { transform: translateY(-7px) scale(1.18); animation-delay: 190ms; }
-.overlay-star-slot:nth-child(3) { transform: rotate(10deg); animation-delay: 300ms; }
+.overlay-star-slot:nth-child(1) { --star-rest: rotate(-10deg); animation-delay: 150ms; }
+.overlay-star-slot:nth-child(2) { --star-rest: translateY(-8px) scale(1.20); animation-delay: 370ms; }
+.overlay-star-slot:nth-child(3) { --star-rest: rotate(10deg); animation-delay: 590ms; }
 
-@keyframes starJump {
-  0% { opacity: 0; transform: scale(0.2) translateY(14px); }
-  100% { opacity: 1; }
+@keyframes starSlam {
+  0%   { opacity: 0; transform: var(--star-rest, none) scale(2.3) translateY(-22px); }
+  55%  { opacity: 1; transform: var(--star-rest, none) scale(0.84) translateY(2px); }
+  78%  { opacity: 1; transform: var(--star-rest, none) scale(1.10) translateY(-2px); }
+  100% { opacity: 1; transform: var(--star-rest, none) scale(1) translateY(0); }
 }
 
 .overlay-sub {
@@ -2539,9 +2615,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
    ============================================================================ */
 .world-scene.in-lobby > .menu-anchor,
 .world-scene.in-lobby > .duel-banner,
+.world-scene.in-lobby > .boss-bar-wrap,
+.world-scene.in-lobby .boss-bar-wrap,
 .world-scene.in-lobby > .arena-layout {
   opacity: 0;
   pointer-events: none;
+}
+
+.world-scene.in-lobby.fever-active::after {
+  opacity: 0;
 }
 
 .home-lobby {
@@ -2626,20 +2708,58 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .lobby-crown-emblem {
   display: flex;
+  margin-bottom: -6px;
+  position: relative;
+  z-index: 3;
   filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
   animation: kingBreathe 2.8s ease-in-out infinite;
 }
 
+/* Sculpted Metallic Royal Logo Shield Plaque + Animated Specular Sheen Sweep! */
+.lobby-logo-plaque {
+  position: relative;
+  padding: 5px 22px 6px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #9C221A 0%, #6E1114 55%, #47080C 100%);
+  border: 3px solid #F7C948;
+  box-shadow:
+    0 5px 0 #380A06,
+    0 12px 24px rgba(0, 0, 0, 0.52),
+    inset 0 2px 0 rgba(255, 240, 175, 0.52),
+    inset 0 -3px 0 rgba(40, 4, 6, 0.55);
+  overflow: hidden;
+}
+
+.lobby-logo-plaque::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -60%;
+  width: 42%;
+  height: 140%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 250, 210, 0.42) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-24deg);
+  animation: logoSheenSweep 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes logoSheenSweep {
+  0%, 62% { left: -60%; }
+  100%    { left: 135%; }
+}
+
 .lobby-logo {
+  position: relative;
+  z-index: 2;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 31px;
+  font-size: 29px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   color: #FFF4B8;
   text-shadow:
-    0 4px 0 #5C2805,
-    0 7px 18px rgba(0, 0, 0, 0.56),
+    0 3.5px 0 #5C2805,
+    0 6px 14px rgba(0, 0, 0, 0.55),
     1.5px 0 0 #5C2805,
     -1.5px 0 0 #5C2805,
     0 -1.5px 0 #5C2805;
@@ -2951,6 +3071,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 .quests-chest-icon {
+  position: relative;
   width: 54px;
   height: 52px;
   display: flex;
@@ -2958,6 +3079,27 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   justify-content: center;
   flex-shrink: 0;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+}
+
+.quests-chest-icon > svg { position: relative; z-index: 2; }
+
+.quests-chest-box.chest-ready .quests-chest-icon::before,
+.quests-chest-box.chest-opened .quests-chest-icon::before {
+  content: "";
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.52) 0deg 18deg,
+    rgba(254, 240, 138, 0) 18deg 36deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 70%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 70%);
+  animation: sunburstSpin 10s linear infinite;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .quests-chest-box.chest-ready .quests-chest-icon {
@@ -3308,13 +3450,20 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 .wardrobe-stage-halo {
   position: absolute;
-  left: 10px;
+  left: 2px;
   top: 50%;
-  width: 104px;
-  height: 104px;
-  transform: translateY(-50%);
+  width: 120px;
+  height: 120px;
+  margin-top: -60px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.44) 0%, rgba(250, 204, 21, 0) 72%);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.42) 0deg 16deg,
+    rgba(250, 204, 21, 0.04) 16deg 36deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 72%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 72%);
+  animation: sunburstSpin 15s linear infinite;
   pointer-events: none;
 }
 
@@ -3536,21 +3685,32 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   transition: width 260ms ease;
 }
 
-.stage-wrap.fever-active {
-  border-radius: 22px;
+/* Full-Screen Viewport Rim Molten-Gold Fever Aura (Zero rectangular box cutting across background art!) */
+.world-scene.fever-active::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
   box-shadow:
-    0 0 0 3px #FDE047,
-    0 0 26px rgba(251, 146, 60, 0.85),
-    inset 0 0 28px rgba(250, 204, 21, 0.35);
-  animation: feverStagePulse 0.9s ease-in-out infinite;
+    inset 0 0 0 4px rgba(253, 224, 71, 0.85),
+    inset 0 0 38px rgba(249, 115, 22, 0.72),
+    inset 0 0 72px rgba(234, 88, 12, 0.34);
+  animation: feverEdgePulse 0.95s ease-in-out infinite;
 }
 
-@keyframes feverStagePulse {
+@keyframes feverEdgePulse {
   0%, 100% {
-    box-shadow: 0 0 0 3px #FDE047, 0 0 22px rgba(251, 146, 60, 0.78), inset 0 0 22px rgba(250, 204, 21, 0.28);
+    box-shadow:
+      inset 0 0 0 3px rgba(253, 224, 71, 0.76),
+      inset 0 0 32px rgba(249, 115, 22, 0.62),
+      inset 0 0 64px rgba(234, 88, 12, 0.28);
   }
   50% {
-    box-shadow: 0 0 0 4px #FFFBEB, 0 0 36px rgba(249, 115, 22, 0.96), inset 0 0 34px rgba(254, 240, 138, 0.44);
+    box-shadow:
+      inset 0 0 0 5px rgba(255, 251, 235, 0.94),
+      inset 0 0 46px rgba(250, 204, 21, 0.82),
+      inset 0 0 84px rgba(249, 115, 22, 0.44);
   }
 }
 

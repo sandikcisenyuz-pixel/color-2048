@@ -99,6 +99,7 @@
   const hudUndoBtn = document.getElementById('hudUndoBtn');
   const clearMeterEl = document.getElementById('clearMeterEl');
   const scepterOrbBtn = document.getElementById('scepterOrbBtn');
+  const scepterRingProgEl = document.getElementById('scepterRingProg');
   const scepterLiquidFillEl = document.getElementById('scepterLiquidFill');
   const scepterOrbIconEl = document.getElementById('scepterOrbIcon');
   const scepterPctLabelEl = document.getElementById('scepterPctLabel');
@@ -863,6 +864,51 @@
     } catch (_) {}
   }
 
+  // Handcrafted Tactile Royal Wood/Crystal UI Tap Foley (Royal Match feel!)
+  function playUiClick(soft = false) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const f0 = soft ? 560 : 680;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.52, now + 0.036);
+      gain.gain.setValueAtTime(soft ? 0.032 : 0.044, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.042);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch (_) {}
+  }
+
+  // Ascending Crystalline 1-2-3 Victory Star-Slam Impact Chime!
+  function playStarSlam(starIdx) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const freqs = [587.33, 739.99, 1046.5];
+      const f = freqs[Math.min(2, starIdx)] || 587.33;
+      [f, f * 1.5].forEach((hz, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(hz, now);
+        osc.frequency.exponentialRampToValueAtTime(hz * 1.02, now + 0.22);
+        gain.gain.setValueAtTime(i === 0 ? 0.082 : 0.038, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      });
+    } catch (_) {}
+  }
+
   function playScepterChime(stepIdx = 0) {
     const ctx = getAudio();
     if (!ctx) return;
@@ -1215,14 +1261,30 @@
     menuRescuePipEl.classList.toggle('hidden', ratio < 0.45);
   }
 
+  function buildMini3DCubeSvg(rgb) {
+    const r = Math.round((rgb[0] || 0.8) * 255);
+    const g = Math.round((rgb[1] || 0.6) * 255);
+    const b = Math.round((rgb[2] || 0.2) * 255);
+    const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    const topCol   = `rgb(${cl(r * 1.22 + 38)},${cl(g * 1.22 + 38)},${cl(b * 1.22 + 38)})`;
+    const leftCol  = `rgb(${cl(r * 0.96)},${cl(g * 0.96)},${cl(b * 0.96)})`;
+    const rightCol = `rgb(${cl(r * 0.64)},${cl(g * 0.64)},${cl(b * 0.64)})`;
+    return `<svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <polygon points="14,3 24.5,8.6 14,14.2 3.5,8.6" fill="${topCol}" stroke="#FFF5C8" stroke-width="1.1" stroke-linejoin="round"/>
+      <polygon points="3.5,8.6 14,14.2 14,25.2 3.5,19.6" fill="${leftCol}" stroke="#4A2105" stroke-width="1.1" stroke-linejoin="round"/>
+      <polygon points="24.5,8.6 14,14.2 14,25.2 24.5,19.6" fill="${rightCol}" stroke="#4A2105" stroke-width="1.1" stroke-linejoin="round"/>
+      <polygon points="14,6.2 18.2,8.6 14,11 9.8,8.6" fill="#FFFFFF" opacity="0.52"/>
+    </svg>`;
+  }
+
   function renderNextQueue() {
     nextQueueEl.innerHTML = '';
     for (let i = 0; i < nextQueue.length; i++) {
       const def = getColorDef(nextQueue[i]);
-      const swatch = document.createElement('span');
-      swatch.className = 'next-jewel-swatch';
-      swatch.style.background = def.css;
-      nextQueueEl.appendChild(swatch);
+      const cubeWrap = document.createElement('span');
+      cubeWrap.className = 'next-iso-cube';
+      cubeWrap.innerHTML = buildMini3DCubeSvg(def.rgb);
+      nextQueueEl.appendChild(cubeWrap);
     }
   }
 
@@ -1230,6 +1292,7 @@
     clearMeterEl.innerHTML = '';
     const pct = kingReady ? 100 : Math.round((kingCharge / KING_CHARGE_MAX) * 100);
     if (scepterLiquidFillEl) scepterLiquidFillEl.style.height = `${pct}%`;
+    if (scepterRingProgEl) scepterRingProgEl.style.strokeDashoffset = `${(188.5 * (1 - pct / 100)).toFixed(1)}`;
     if (scepterPctLabelEl) scepterPctLabelEl.textContent = kingReady ? 'HAZIR!' : `${kingCharge}/${KING_CHARGE_MAX}`;
     if (flash && scepterOrbBtn) {
       scepterOrbBtn.style.animation = 'none';
@@ -1309,7 +1372,7 @@
   }
 
   function renderComboFlame(pop = false) {
-    if (stageWrap) stageWrap.classList.toggle('fever-active', feverTurnsLeft > 0);
+    if (sceneEl) sceneEl.classList.toggle('fever-active', feverTurnsLeft > 0);
     if (feverTurnsLeft > 0) {
       comboFlameBadgeEl.classList.remove('hidden');
       comboFlameBadgeEl.classList.add('flame-hot', 'fever-super');
@@ -3685,10 +3748,14 @@
     syncKingBoardMood(false);
 
     overlayRibbonEl.className = 'dialog-ribbon ribbon-win txt-outline';
+    overlayBadgeEl.classList.add('has-sunburst');
     overlayStarsEl.innerHTML = [1, 2, 3]
-      .map((n) => `<span class="overlay-star-slot">${ICONS.star(n <= stars, 36)}</span>`)
+      .map((n) => `<span class="overlay-star-slot">${ICONS.star(n <= stars, 38)}</span>`)
       .join('');
     overlayStarsEl.classList.remove('hidden');
+    for (let sIdx = 0; sIdx < stars; sIdx++) {
+      setTimeout(() => playStarSlam(sIdx), 150 + sIdx * 220);
+    }
     overlayStreakPillEl.classList.add('hidden');
 
     if (duelTarget) {
@@ -3965,6 +4032,7 @@
       overlayRibbonEl.className = `dialog-ribbon ${endlessNewBestRun ? 'ribbon-win' : 'ribbon-boss'} txt-outline`;
       overlayRibbonEl.textContent = endlessNewBestRun ? 'YENİ MARATON REKORU!' : 'MARATON TAMAMLANDI!';
       overlayBadgeEl.innerHTML = ICONS.trophy(44);
+      overlayBadgeEl.classList.add('has-sunburst');
       overlayStarsEl.classList.add('hidden');
       overlayStreakPillEl.className = 'overlay-streak-pill';
       overlayStreakPillEl.innerHTML = `${ICONS.marathon(16)}<span>Skor: ${endlessScore.toLocaleString('tr-TR')} · Rekor: ${bestFinal.toLocaleString('tr-TR')}</span>`;
@@ -4020,6 +4088,7 @@
       reason === 'moves' ? 'HAMLE BİTTİ!' :
       'HAMLE KALMADI';
     overlayBadgeEl.innerHTML = reason === 'rescue' ? ICONS.hazard(worldDef.key, 42) : ICONS.shell(worldDef.shellType, 42);
+    overlayBadgeEl.classList.remove('has-sunburst');
     overlayStarsEl.classList.add('hidden');
     overlaySubtitleEl.textContent =
       reason === 'rescue' ? `${worldDef.hazardName} doldu — hızlı kombolarla geri it!` :
