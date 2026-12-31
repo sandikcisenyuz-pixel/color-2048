@@ -1,0 +1,94 @@
+workflows:
+  ios-release-testflight:
+    name: Block Roll — iOS App Store / TestFlight Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.baygingames.blockroll
+      vars:
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        BUNDLE_ID: "com.baygingames.blockroll"
+        # Optional: paste your 10-digit App Store Connect Apple ID here once created.
+        # Even when left empty, Codemagic auto-increments using PROJECT_BUILD_NUMBER!
+        APP_STORE_APPLE_ID: ""
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Build Block Roll Capacitor web bundle
+        script: npm run build:web
+      - name: Sync Capacitor iOS (SPM)
+        script: npx cap sync ios
+      - name: Increment iOS build number
+        script: |
+          LATEST_BUILD_NUMBER=0
+          if [ -n "$APP_STORE_APPLE_ID" ]; then
+            LATEST_BUILD_NUMBER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo "0")
+          fi
+          if [ -n "$LATEST_BUILD_NUMBER" ] && [ "$LATEST_BUILD_NUMBER" -gt 0 ] 2>/dev/null; then
+            NEXT_BUILD=$((LATEST_BUILD_NUMBER + 1))
+          else
+            NEXT_BUILD="${PROJECT_BUILD_NUMBER:-1}"
+          fi
+          echo "Setting CURRENT_PROJECT_VERSION=$NEXT_BUILD"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT_BUILD;/g" ios/App/App.xcodeproj/project.pbxproj
+      - name: Apply Codemagic code signing profiles
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Internal Testing distributes automatically on upload; set true only for External Beta Review
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  ios-simulator-check:
+    name: Block Roll — iOS Simulator Verification (No Signing Required)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Build Block Roll Capacitor web bundle
+        script: npm run build:web
+      - name: Sync Capacitor iOS (SPM)
+        script: npx cap sync ios
+      - name: Build unsigned Simulator app
+        script: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+    artifacts:
+      - ios/DerivedData/Build/Products/Release-iphonesimulator/App.app

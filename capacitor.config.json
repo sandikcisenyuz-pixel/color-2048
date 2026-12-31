@@ -1,0 +1,24 @@
+{
+  "appId": "com.baygingames.blockroll",
+  "appName": "Block Roll",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "backgroundColor": "#24160C",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 850,
+      "launchAutoHide": true,
+      "backgroundColor": "#24160C",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "LIGHT"
+    }
+  }
+}

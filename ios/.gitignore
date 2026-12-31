@@ -1,0 +1,7 @@
+App/App/public/
+App/App/capacitor.config.json
+App/App/config.xml
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/

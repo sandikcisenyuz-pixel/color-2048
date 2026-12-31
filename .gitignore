@@ -1,0 +1,10 @@
+node_modules/
+www/
+build/
+debug.js
+throne-hall-3d.js
+.DS_Store
+ios/DerivedData/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
