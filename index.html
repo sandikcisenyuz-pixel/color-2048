@@ -278,6 +278,7 @@
           <div id="overlayStars" class="overlay-stars"></div>
           <div id="overlayStreakPill" class="overlay-streak-pill hidden"></div>
           <div id="overlaySubtitle" class="overlay-sub"></div>
+          <button id="overlayHallBtn" type="button" class="royal-btn btn-gold overlay-hall-btn hidden"></button>
           <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
           <div class="overlay-actions">
             <button id="overlaySecondaryBtn" type="button" class="royal-btn btn-blue txt-outline"></button>
@@ -299,105 +300,131 @@
         </div>
       </div>
 
-      <!-- Royal Match Full-Screen Live Home Lobby Screen -->
-      <div id="homeLobby" class="home-lobby hidden" role="region" aria-label="Kral Küp 3D Ana Lobi">
-        <div class="lobby-inner">
-          <!-- Top Resource Header (Stars/Rank | Streak Flame | Tools | Sound) -->
-          <div class="lobby-topbar">
-            <button id="lobbyRankChip" type="button" class="lobby-pill lobby-star-pill" title="Saraylar ve Rütbe">
-              <span id="lobbyStarIcon" class="lobby-pill-icon"></span>
-              <span id="lobbyStarsNum" class="lobby-pill-val txt-outline">0</span>
-              <span id="lobbyRankText" class="lobby-rank-sub">Gezgin</span>
+      <!-- Ultra-Clean Royal Match 9:16 Painterly CGI Throne Hall Lobby -->
+      <div id="homeLobby" class="home-lobby hidden" role="region" aria-label="Kral Küp 3D Kraliyet Taht Salonu">
+        <!-- Pixel-Locked 9:16 Sunlit Painterly CGI Palace Stage (Zero Empty Blur, Zero Flat Cartoon SVGs!) -->
+        <div id="throneHallViewport" class="throne-hall-viewport">
+          <div id="hallSceneBox" class="hall-scene-box">
+            <img class="hall-base-img" src="assets/throne_v5_base.jpg?v=hall5" alt="Kraliyet Taht Salonu" />
+
+            <!-- 8 Pixel-Locked Real CGI Architectural Upgrade Layers (Exact Painter's Depth Order!) -->
+            <img id="hallLayerCarpet"     class="hall-layer hall-layer-carpet"     src="assets/throne_v5_carpet.png?v=hall5" alt="" aria-hidden="true" />
+            <img id="hallLayerPalms"      class="hall-layer hall-layer-palms"      src="assets/throne_v5_palms.png?v=hall5" alt="" aria-hidden="true" />
+            <img id="hallLayerBanners"    class="hall-layer hall-layer-banners"    src="assets/throne_v5_banners.png?v=hall5" alt="" aria-hidden="true" />
+            <img id="hallLayerCandelabra" class="hall-layer hall-layer-candelabra" src="assets/throne_v5_candelabra.png?v=hall5" alt="" aria-hidden="true" />
+            <img id="hallLayerCanopy"     class="hall-layer hall-layer-canopy"     src="assets/throne_v5_canopy.png?v=hall5" alt="" aria-hidden="true" />
+            <img id="hallLayerThrone"     class="hall-layer hall-layer-throne"     src="assets/throne_v5_throne.png?v=hall5" alt="" aria-hidden="true" />
+
+            <!-- 3D Pixar Fennec Fox Seated Snugly Inside the Real CGI Golden Throne (Behind Front Armrests!) -->
+            <button id="lobbyFoxAnchor" type="button" class="hall-fox-anchor" title="Kraliyet Tilkisine dokun!" aria-label="Kraliyet Tilkisi">
+              <span class="hall-fox-rim" aria-hidden="true"></span>
+              <span class="hall-fox-shadow" aria-hidden="true"></span>
+              <img id="lobbyKingImg" class="hall-fox-img" src="assets/king_idle.png?v=fox2" alt="3D Kraliyet Tilkisi" />
+              <span id="lobbyKingFx" class="king-fx-layer hall-fox-fx" aria-hidden="true"></span>
             </button>
-            <div class="lobby-top-right">
-              <span id="lobbyStreakChip" class="lobby-pill lobby-streak-pill" title="Galibiyet Serisi">
-                <span id="lobbyFlameIcon" class="lobby-pill-icon"></span>
-                <span id="lobbyStreakNum" class="lobby-pill-val txt-outline">0</span>
-              </span>
-              <span class="lobby-pill lobby-tools-pill" title="Kraliyet Araçları (Çekiç + Karıştırıcı)">
-                <span id="lobbyHammerIcon" class="lobby-pill-icon"></span>
-                <span id="lobbyToolsNum" class="lobby-pill-val txt-outline">4</span>
-              </span>
-              <button id="lobbySoundBtn" type="button" class="royal-btn btn-blue btn-circle lobby-sound-btn" title="Ses Aç/Kapat" aria-label="Ses"></button>
-            </div>
-          </div>
 
-          <!-- Hero Crown Emblem & Sculpted Metallic Logo Plaque -->
-          <div class="lobby-hero-head">
-            <div id="lobbyCrownEmblem" class="lobby-crown-emblem"></div>
-            <div class="lobby-logo-plaque">
-              <h1 class="lobby-logo txt-outline">KRAL KÜP 3D</h1>
-            </div>
-            <div id="lobbyWorldBanner" class="lobby-world-ribbon txt-outline">DÜNYA 1 · ÇÖL VAHASI</div>
-          </div>
+            <!-- Front CGI Golden Throne Armrests & Cushion Lip (Depth-Occludes Fox's Lower Sides!) -->
+            <img id="hallLayerArmrests"   class="hall-layer hall-layer-armrests"   src="assets/throne_v5_armrests.png?v=hall5" alt="" aria-hidden="true" />
 
-          <!-- Interactive Free-Roaming 3D Fox Stage + Live Companion Speech Bubble + Next Palace Chip -->
-          <div id="lobbyCenterStage" class="lobby-center-stage">
-            <div id="lobbyKingBubble" class="lobby-king-bubble hidden" role="status" aria-live="polite"></div>
-            <div id="lobbyRoamStage" class="lobby-king-wrap">
-              <div id="lobbyTrailLayer" class="king-trail-layer lobby-trail-layer" aria-hidden="true"></div>
-              <div id="lobbyFoxActor" class="lobby-fox-actor">
-                <span class="lobby-king-halo" aria-hidden="true"></span>
-                <span class="lobby-king-shadow" aria-hidden="true"></span>
-                <div id="lobbyFoxFacing" class="king-facing">
-                  <img id="lobbyKingImg" class="lobby-king-img" src="assets/king_cheer.png?v=fox2" alt="3D Kraliyet Tilkisi" title="Tilkiye dokun ve sev!" />
-                </div>
-                <div id="lobbyKingFx" class="king-fx-layer lobby-king-fx" aria-hidden="true"></div>
+            <!-- Real CGI Crystal Chandelier (Gently Sways From Ceiling Rosette!) -->
+            <img id="hallLayerChandelier" class="hall-layer hall-layer-chandelier" src="assets/throne_v5_chandelier.png?v=hall5" alt="" aria-hidden="true" />
+
+            <!-- Real CGI Gold-Banded Mahogany Treasure Chest on Right Marble Floor -->
+            <img id="hallLayerChest"      class="hall-layer hall-layer-chest"      src="assets/throne_v5_chest.png?v=hall5" alt="" aria-hidden="true" />
+
+            <!-- Subtle Warm Live Flickering Candlelight Glows Over Real Painted Candelabras -->
+            <div id="hallCandleFlames" class="hall-candle-flames hidden" aria-hidden="true">
+              <span class="hall-candle-glow g-l1"></span>
+              <span class="hall-candle-glow g-l2"></span>
+              <span class="hall-candle-glow g-r1"></span>
+              <span class="hall-candle-glow g-r2"></span>
+            </div>
+
+            <!-- Interactive Hitboxes & Crisp Micro-Tags Anchored Directly to Real CGI Furniture -->
+            <button id="hallChandHit" type="button" class="hall-chand-hit hidden" title="Büyük Kristal Avize — Avize Bereketini Topla!" aria-label="Büyük Kristal Avize">
+              <span class="hall-chand-aura" aria-hidden="true"></span>
+              <span id="hallPinChand" class="hall-pin-blessing hidden txt-outline">AL!</span>
+            </button>
+
+            <button id="hallPinWardrobe" type="button" class="hall-furniture-hit hall-hit-mirror" title="Tilki Gardırobu">
+              <span class="hall-3d-tag hall-tag-anchored">
+                <span id="lobbyWardrobeIcon" class="hall-tag-icon"></span>
+                <span>KOSTÜM</span>
+              </span>
+            </button>
+
+            <button id="hallPinChest" type="button" class="hall-furniture-hit hall-hit-chest" title="Kraliyet Görevleri">
+              <span class="hall-chest-aura" aria-hidden="true"></span>
+              <span class="hall-3d-tag hall-tag-anchored">
+                <span id="hallPinChestIcon" class="hall-tag-icon"></span>
+                <span>GÖREVLER</span>
+                <span id="hallChestPip" class="hall-tag-pip hidden">1</span>
+              </span>
+            </button>
+
+            <!-- Direct In-Room Blueprint Construction Pin Over Next Unbuilt CGI Zone -->
+            <button id="hallBuildPin" type="button" class="hall-pin-build hall-pin-anchored hidden" title="Sıradaki Salon Eklentisini İnşa Et">
+              <span id="hallBuildPinIcon" class="hall-pin-icon"></span>
+              <span id="hallBuildPinText" class="hall-pin-text txt-outline">1</span>
+            </button>
+
+            <!-- Golden Construction Sunburst & Sparkle Cascade Layer -->
+            <div id="hallBuildFx" class="hall-build-fx" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Ultra-Clean Minimalist Foreground HUD (Slim Top Bar | 78% Open CGI Palace | 3-Button Bottom Dock!) -->
+        <div class="lobby-inner lobby-inner-clean">
+          <!-- Slim Top Resource Strip (Stars | Streak | Tools | Sound) -->
+          <div class="lobby-top-stack">
+            <div class="lobby-topbar">
+              <button id="lobbyRankChip" type="button" class="lobby-pill lobby-star-pill" title="Yıldızlar ve Taht Salonu">
+                <span id="lobbyStarIcon" class="lobby-pill-icon"></span>
+                <span id="lobbyStarsNum" class="lobby-pill-val txt-outline">0</span>
+              </button>
+              <div class="lobby-top-right">
+                <span id="lobbyStreakChip" class="lobby-pill lobby-streak-pill" title="Galibiyet Serisi">
+                  <span id="lobbyFlameIcon" class="lobby-pill-icon"></span>
+                  <span id="lobbyStreakNum" class="lobby-pill-val txt-outline">0</span>
+                </span>
+                <span class="lobby-pill lobby-tools-pill" title="Kraliyet Araçları (Çekiç + Karıştırıcı)">
+                  <span id="lobbyHammerIcon" class="lobby-pill-icon"></span>
+                  <span id="lobbyToolsNum" class="lobby-pill-val txt-outline">4</span>
+                </span>
+                <button id="lobbySoundBtn" type="button" class="royal-btn btn-blue btn-circle lobby-sound-btn" title="Ses Aç/Kapat" aria-label="Ses"></button>
               </div>
-              <button id="lobbyWardrobeBtn" type="button" class="royal-btn btn-gold lobby-wardrobe-pill" title="Tilki Gardırobunu Aç">
-                <span id="lobbyWardrobeIcon"></span>
-                <span class="txt-outline">KOSTÜM</span>
-              </button>
             </div>
-
-            <button id="lobbyPalaceCard" type="button" class="lobby-palace-progress" title="Saraylar ekranını aç">
-              <span id="lobbyPalaceMonIcon" class="lobby-palace-icon"></span>
-              <span class="lobby-palace-meta">
-                <span id="lobbyPalaceName" class="lobby-palace-name">Altın Vaha Çeşmesi</span>
-                <span class="lobby-palace-track"><span id="lobbyPalaceBar" class="lobby-palace-fill"></span></span>
-              </span>
-              <span id="lobbyPalaceStat" class="lobby-palace-stat txt-outline">0/3</span>
-            </button>
           </div>
 
-          <!-- Giant Royal Match Green PLAY Button + Bottom 4-Tab Nav Shelf -->
-          <div class="lobby-bottom-zone">
-            <div class="lobby-play-wrap">
-              <span id="lobbyPlayDiffTag" class="lobby-play-diff hidden">ZOR BÖLÜM</span>
-              <button id="lobbyPlayBtn" type="button" class="royal-btn btn-green lobby-play-btn">
-                <span id="lobbyPlayLabel" class="lobby-play-main txt-outline">BÖLÜM 1</span>
-                <span id="lobbyPlaySub" class="lobby-play-sub">OYNA</span>
-              </button>
-              <button id="lobbyEndlessBtn" type="button" class="royal-btn btn-gold lobby-endless-btn" title="Sonsuz Kraliyet Maratonu">
-                <span id="lobbyEndlessIcon" class="lobby-endless-icon"></span>
-                <span class="lobby-endless-title txt-outline">SONSUZ MARATON</span>
-                <span id="lobbyEndlessBest" class="lobby-endless-best">REKOR: 0</span>
-              </button>
-              <div id="lobbyStreakGiftHint" class="lobby-gift-hint hidden"></div>
-            </div>
+          <!-- Wide-Open 78% Pass-Through CGI Palace Window (Auto-Hiding Fox Speech Only!) -->
+          <div id="lobbyCenterStage" class="lobby-center-stage lobby-hall-window">
+            <div id="lobbyKingBubble" class="lobby-king-bubble lobby-bubble-below hidden" role="status" aria-live="polite"></div>
+          </div>
 
-            <div class="lobby-nav-bar">
-              <button id="lobbyNavBook" type="button" class="lobby-nav-btn">
-                <span id="lobbyNavBookIcon" class="lobby-nav-icon"></span>
-                <span class="lobby-nav-lbl">KİTAP</span>
-              </button>
-              <button id="lobbyNavPalace" type="button" class="lobby-nav-btn">
-                <span id="lobbyNavPalaceIcon" class="lobby-nav-icon"></span>
+          <!-- Ultra-Clean Royal Match 3-Button Bottom Dock: DEKORE ET | BÖLÜM X OYNA | HARİTA -->
+          <div class="lobby-bottom-zone lobby-bottom-clean">
+            <div id="lobbyStreakGiftHint" class="lobby-gift-hint hidden"></div>
+            <div class="lobby-dock-trio">
+              <button id="lobbyNavPalace" type="button" class="lobby-side-btn lobby-dekore-btn" title="Taht Salonu Dekorasyonu ve Güçler">
+                <span id="lobbyNavPalaceIcon" class="lobby-side-icon"></span>
+                <span class="lobby-side-lbl txt-outline">DEKORE ET</span>
+                <span id="lobbyHallCountTag" class="lobby-side-sub">0/8</span>
                 <span id="lobbyNavPalacePip" class="palace-ready-pip hidden">1</span>
-                <span class="lobby-nav-lbl">SARAYLAR</span>
               </button>
-              <button id="lobbyNavQuests" type="button" class="lobby-nav-btn">
-                <span id="lobbyNavQuestsIcon" class="lobby-nav-icon"></span>
-                <span id="lobbyNavQuestsPip" class="palace-ready-pip hidden">1</span>
-                <span class="lobby-nav-lbl">GÖREVLER</span>
-              </button>
-              <button id="lobbyNavDaily" type="button" class="lobby-nav-btn">
-                <span id="lobbyNavDailyIcon" class="lobby-nav-icon"></span>
-                <span class="lobby-nav-lbl">GÜNLÜK</span>
-              </button>
-              <button id="lobbyNavDuel" type="button" class="lobby-nav-btn">
-                <span id="lobbyNavDuelIcon" class="lobby-nav-icon"></span>
-                <span class="lobby-nav-lbl">DÜELLO</span>
+
+              <div class="lobby-hero-play-slot">
+                <span id="lobbyPlayDiffTag" class="lobby-play-diff hidden">ZOR BÖLÜM</span>
+                <button id="lobbyPlayBtn" type="button" class="royal-btn btn-green lobby-play-btn lobby-play-hero">
+                  <span id="lobbyPlayLabel" class="lobby-play-main txt-outline">BÖLÜM 1</span>
+                  <span id="lobbyPlaySub" class="lobby-play-sub">OYNA</span>
+                </button>
+              </div>
+
+              <button id="lobbyNavBook" type="button" class="lobby-side-btn lobby-harita-btn" title="500 Bölümlük Krallık Kitabı, Günlük Yarış ve Düello">
+                <span id="lobbyNavBookIcon" class="lobby-side-icon"></span>
+                <span class="lobby-side-lbl txt-outline">HARİTA</span>
+                <span id="lobbyBookSubTag" class="lobby-side-sub">DÜNYA 1</span>
+                <span id="lobbyNavBookPip" class="palace-ready-pip hidden">1</span>
               </button>
             </div>
           </div>
@@ -605,6 +632,25 @@
       </div>
 
       <div id="wardrobeGrid" class="wardrobe-grid"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Royal Throne Hall Renovation & Active Perks Modal -->
+  <div id="throneHallModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Kraliyet Taht Salonu Yükseltmeleri">
+    <div class="royal-dialog hall-modal-dialog">
+      <button id="throneHallCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+      <div id="throneHallRibbon" class="dialog-ribbon ribbon-boss txt-outline">KRALİYET TAHT SALONU</div>
+
+      <div class="hall-modal-summary">
+        <div class="hall-modal-progress-row">
+          <span id="hallModalCount" class="hall-modal-count txt-outline">0 / 8 EKLENTİ</span>
+          <button id="hallOpenKingdomsBtn" type="button" class="hall-kingdoms-link">30 SARAY KİTABI</button>
+        </div>
+        <div class="hall-modal-track"><div id="hallModalFill" class="hall-modal-fill"></div></div>
+        <div id="hallModalBonusSummary" class="hall-modal-bonus-sub">Her yükseltme salona canlı eklenir ve kalıcı oyun gücü verir!</div>
+      </div>
+
+      <div id="throneHallList" class="hall-upgrade-list"></div>
     </div>
   </div>
 

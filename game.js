@@ -122,6 +122,7 @@
   const overlayStarsEl = document.getElementById('overlayStars');
   const overlayStreakPillEl = document.getElementById('overlayStreakPill');
   const overlaySubtitleEl = document.getElementById('overlaySubtitle');
+  const overlayHallBtn = document.getElementById('overlayHallBtn');
   const overlayShareBtn = document.getElementById('overlayShareBtn');
   const overlayPrimaryBtn = document.getElementById('overlayPrimaryBtn');
   const overlaySecondaryBtn = document.getElementById('overlaySecondaryBtn');
@@ -174,54 +175,67 @@
   const bookPageRangeEl = document.getElementById('bookPageRange');
   const bookToolsCountEl = document.getElementById('bookToolsCount');
 
-  // Royal Match Home Lobby + Pre-Level Mission Briefing DOM
+  // Royal Match 9:16 Painterly CGI Home Lobby + Pre-Level Mission Briefing DOM
   const homeLobbyEl = document.getElementById('homeLobby');
+  const throneHallViewportEl = document.getElementById('throneHallViewport');
+  const hallSceneBoxEl = document.getElementById('hallSceneBox');
+  const hallLayerEls = {
+    carpet:     document.getElementById('hallLayerCarpet'),
+    palms:      document.getElementById('hallLayerPalms'),
+    banners:    document.getElementById('hallLayerBanners'),
+    candelabra: document.getElementById('hallLayerCandelabra'),
+    canopy:     document.getElementById('hallLayerCanopy'),
+    throne:     document.getElementById('hallLayerThrone'),
+    armrests:   document.getElementById('hallLayerArmrests'),
+    chandelier: document.getElementById('hallLayerChandelier'),
+    chest:      document.getElementById('hallLayerChest')
+  };
+  const hallCandleFlamesEl = document.getElementById('hallCandleFlames');
+  const lobbyFoxAnchorEl = document.getElementById('lobbyFoxAnchor');
+  const lobbyKingImgEl = document.getElementById('lobbyKingImg');
+  const lobbyKingFxEl = document.getElementById('lobbyKingFx');
+  const hallChandHitEl = document.getElementById('hallChandHit');
+  const hallPinChandEl = document.getElementById('hallPinChand');
+  const hallPinWardrobeEl = document.getElementById('hallPinWardrobe');
+  const hallPinChestEl = document.getElementById('hallPinChest');
+  const hallPinChestIconEl = document.getElementById('hallPinChestIcon');
+  const hallChestPipEl = document.getElementById('hallChestPip');
+  const hallBuildPinEl = document.getElementById('hallBuildPin');
+  const hallBuildPinIconEl = document.getElementById('hallBuildPinIcon');
+  const hallBuildPinTextEl = document.getElementById('hallBuildPinText');
+  const hallBuildFxEl = document.getElementById('hallBuildFx');
+  const throneHallModalEl = document.getElementById('throneHallModal');
+  const throneHallCloseBtn = document.getElementById('throneHallCloseBtn');
+  const throneHallRibbonEl = document.getElementById('throneHallRibbon');
+  const hallModalCountEl = document.getElementById('hallModalCount');
+  const hallOpenKingdomsBtn = document.getElementById('hallOpenKingdomsBtn');
+  const hallModalFillEl = document.getElementById('hallModalFill');
+  const hallModalBonusSummaryEl = document.getElementById('hallModalBonusSummary');
+  const throneHallListEl = document.getElementById('throneHallList');
   const lobbyRankChipBtn = document.getElementById('lobbyRankChip');
   const lobbyStarIconEl = document.getElementById('lobbyStarIcon');
   const lobbyStarsNumEl = document.getElementById('lobbyStarsNum');
-  const lobbyRankTextEl = document.getElementById('lobbyRankText');
   const lobbyStreakChipEl = document.getElementById('lobbyStreakChip');
   const lobbyFlameIconEl = document.getElementById('lobbyFlameIcon');
   const lobbyStreakNumEl = document.getElementById('lobbyStreakNum');
   const lobbyHammerIconEl = document.getElementById('lobbyHammerIcon');
   const lobbyToolsNumEl = document.getElementById('lobbyToolsNum');
   const lobbySoundBtn = document.getElementById('lobbySoundBtn');
-  const lobbyCrownEmblemEl = document.getElementById('lobbyCrownEmblem');
-  const lobbyWorldBannerEl = document.getElementById('lobbyWorldBanner');
-  const lobbyRoamStageEl = document.getElementById('lobbyRoamStage');
-  const lobbyTrailLayerEl = document.getElementById('lobbyTrailLayer');
-  const lobbyFoxActorEl = document.getElementById('lobbyFoxActor');
-  const lobbyFoxFacingEl = document.getElementById('lobbyFoxFacing');
-  const lobbyKingImgEl = document.getElementById('lobbyKingImg');
   const lobbyKingBubbleEl = document.getElementById('lobbyKingBubble');
-  const lobbyKingFxEl = document.getElementById('lobbyKingFx');
-  const lobbyWardrobeBtn = document.getElementById('lobbyWardrobeBtn');
   const swipeHintCueEl = document.getElementById('swipeHintCue');
   const lobbyWardrobeIconEl = document.getElementById('lobbyWardrobeIcon');
-  const lobbyPalaceCardBtn = document.getElementById('lobbyPalaceCard');
-  const lobbyPalaceMonIconEl = document.getElementById('lobbyPalaceMonIcon');
-  const lobbyPalaceNameEl = document.getElementById('lobbyPalaceName');
-  const lobbyPalaceBarEl = document.getElementById('lobbyPalaceBar');
-  const lobbyPalaceStatEl = document.getElementById('lobbyPalaceStat');
   const lobbyPlayDiffTagEl = document.getElementById('lobbyPlayDiffTag');
   const lobbyPlayBtn = document.getElementById('lobbyPlayBtn');
   const lobbyPlayLabelEl = document.getElementById('lobbyPlayLabel');
-  const lobbyEndlessBtn = document.getElementById('lobbyEndlessBtn');
-  const lobbyEndlessIconEl = document.getElementById('lobbyEndlessIcon');
-  const lobbyEndlessBestEl = document.getElementById('lobbyEndlessBest');
   const lobbyStreakGiftHintEl = document.getElementById('lobbyStreakGiftHint');
   const lobbyNavBookBtn = document.getElementById('lobbyNavBook');
   const lobbyNavBookIconEl = document.getElementById('lobbyNavBookIcon');
+  const lobbyNavBookPipEl = document.getElementById('lobbyNavBookPip');
+  const lobbyBookSubTagEl = document.getElementById('lobbyBookSubTag');
   const lobbyNavPalaceBtn = document.getElementById('lobbyNavPalace');
   const lobbyNavPalaceIconEl = document.getElementById('lobbyNavPalaceIcon');
   const lobbyNavPalacePipEl = document.getElementById('lobbyNavPalacePip');
-  const lobbyNavQuestsBtn = document.getElementById('lobbyNavQuests');
-  const lobbyNavQuestsIconEl = document.getElementById('lobbyNavQuestsIcon');
-  const lobbyNavQuestsPipEl = document.getElementById('lobbyNavQuestsPip');
-  const lobbyNavDailyBtn = document.getElementById('lobbyNavDaily');
-  const lobbyNavDailyIconEl = document.getElementById('lobbyNavDailyIcon');
-  const lobbyNavDuelBtn = document.getElementById('lobbyNavDuel');
-  const lobbyNavDuelIconEl = document.getElementById('lobbyNavDuelIcon');
+  const lobbyHallCountTagEl = document.getElementById('lobbyHallCountTag');
 
   // Royal Quests & Reward Chest Modal DOM
   const questsModalEl = document.getElementById('questsModal');
@@ -291,7 +305,10 @@
     foxSkin: 'royal',   // 'royal' | 'glacier' | 'volcano' | 'cosmos'
     endlessBest: 0,
     endlessBestWorld: 1,
-    mapTreasuresClaimed: {}
+    mapTreasuresClaimed: {},
+    throneHall: {},     // { throne: true, carpet: true, ... }
+    chandelierWins: 0,
+    chandelierReady: false
   };
 
   function loadProgress() {
@@ -328,6 +345,15 @@
         }
         if (d.mapTreasuresClaimed && typeof d.mapTreasuresClaimed === 'object') {
           progress.mapTreasuresClaimed = d.mapTreasuresClaimed;
+        }
+        if (d.throneHall && typeof d.throneHall === 'object') {
+          progress.throneHall = d.throneHall;
+        }
+        if (typeof d.chandelierWins === 'number' && d.chandelierWins >= 0) {
+          progress.chandelierWins = Math.min(99, Math.floor(d.chandelierWins));
+        }
+        if (typeof d.chandelierReady === 'boolean') {
+          progress.chandelierReady = d.chandelierReady;
         }
       }
     } catch (_) {}
@@ -1984,13 +2010,14 @@
     triggerShake(0.20);
     haptic([18, 22, 30]);
     showToast(`ATEŞ MODU! ${feverTurnsLeft} HAMLE x2 GÜÇ!`);
-    triggerKingReaction('ecstatic', 'ATEŞ MODU AÇILDI! 3 hamle boyunca 2x hasar, 2x asa ve 2x skor!', 1900, 12);
+    triggerKingReaction('ecstatic', `ATEŞ MODU AÇILDI! ${feverTurnsLeft} hamle boyunca 2x hasar, 2x asa ve 2x skor!`, 1900, 12);
   }
 
   function addEndlessScore(basePoints) {
     if (!isEndlessMode || !basePoints || basePoints <= 0) return;
     const mult = feverTurnsLeft > 0 ? 2 : 1;
-    const gained = Math.round(basePoints * mult);
+    const hallMult = hasHallUpgrade('chandelier') ? 1.15 : 1;
+    const gained = Math.round(basePoints * mult * hallMult);
     endlessScore += gained;
 
     if (endlessScore > (progress.endlessBest || 0)) {
@@ -2281,7 +2308,8 @@
     recordQuest('obstacle', 1);
     addEndlessScore(110);
     const glacierBonus = getActiveFoxSkin().id === 'glacier';
-    addKingCharge(t.color, glacierBonus ? 2 : 1);
+    const palmBonus = hasHallUpgrade('palms') ? 1 : 0;
+    addKingCharge(t.color, (glacierBonus ? 2 : 1) + palmBonus);
     if (glacierBonus) {
       const gp = cellXZ(r, c);
       vfx.spawnFloatingText(gp.x, gp.z, 'BUZUL +1 ASA!', 'prism', 0.86);
@@ -2300,7 +2328,8 @@
     recordObjective('chain', 0, 1, r, c);
     recordQuest('obstacle', 1);
     const glacierBonus = getActiveFoxSkin().id === 'glacier';
-    addKingCharge(t.color, glacierBonus ? 2 : 1);
+    const palmBonus = hasHallUpgrade('palms') ? 1 : 0;
+    addKingCharge(t.color, (glacierBonus ? 2 : 1) + palmBonus);
     if (glacierBonus) {
       const gp = cellXZ(r, c);
       vfx.spawnFloatingText(gp.x, gp.z, 'BUZUL +1 ASA!', 'prism', 0.86);
@@ -2322,7 +2351,7 @@
     vineClearedThisTurn = true;
     recordObjective('vine', 0, 1, r, c);
     recordQuest('obstacle', 1);
-    addKingCharge(5, 1);
+    addKingCharge(5, 1 + (hasHallUpgrade('palms') ? 1 : 0));
     playCrackSound();
     haptic(14);
     const p = cellXZ(r, c);
@@ -2510,6 +2539,7 @@
     const isVolcano = getActiveFoxSkin().id === 'volcano';
     let effDmg = isFever ? amount * 2 : amount;
     if (isVolcano) effDmg = Math.ceil(effDmg * 1.20);
+    if (hasHallUpgrade('banners')) effDmg = Math.ceil(effDmg * 1.15);
     bossState.hp = Math.max(0, bossState.hp - effDmg);
     const p = cellXZ(fromR, fromC);
     vfx.spawnBossHitBolt(p.x, p.z, bossBarWrap, colorCss || bossState.color);
@@ -3411,7 +3441,7 @@
     if (impactCount > 0) {
       comboStreak++;
       if (comboStreak >= feverThreshold && comboStreak % feverThreshold === 0) {
-        activateFeverMode(3);
+        activateFeverMode(hasHallUpgrade('candelabra') ? 4 : 3);
         spawnFoxStaffFlash();
       } else {
         renderComboFlame(true);
@@ -3775,9 +3805,9 @@
                       recordQuest('booster', jokerHits);
                     }
                     // Combo-Focused Scepter Economy (Active from Level 1!):
-                    // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5!
+                    // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5 (+1 with Canopy!)
                     if (runLen >= 3) {
-                      addKingCharge(groupColor, runLen >= 4 ? 5 : 3);
+                      addKingCharge(groupColor, (runLen >= 4 ? 5 : 3) + (hasHallUpgrade('canopy') ? 1 : 0));
                     }
                     spawnShatterFX(tr, tc, cRgb, 7 + runLen * 3, 1.7 + runLen * 0.35);
                     vanishAnims.push({
@@ -4381,6 +4411,7 @@
       setTimeout(() => playStarSlam(sIdx), 150 + sIdx * 220);
     }
     overlayStreakPillEl.classList.add('hidden');
+    if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
 
     if (duelTarget) {
       const beat = movesUsed < duelTarget.targetMoves;
@@ -4446,6 +4477,16 @@
       overlayShareBtn.innerHTML = `${ICONS.swords(15)}<span class="txt-outline">ARKADAŞA MEYDAN OKU</span>`;
       overlayShareBtn.classList.remove('hidden');
       overlayShareBtn.onclick = () => shareDuelLink(stars);
+
+      const nextHallReady = getNextHallItem();
+      if (overlayHallBtn && nextHallReady && getTotalStars() >= nextHallReady.starsReq) {
+        overlayHallBtn.innerHTML = `${ICONS.castle(16)}<span class="txt-outline">SALONDA YENİ EKLENTİ HAZIR: ${nextHallReady.name.toUpperCase()}!</span>`;
+        overlayHallBtn.classList.remove('hidden');
+        overlayHallBtn.onclick = () => {
+          overlayEl.classList.add('hidden');
+          showHomeLobby();
+        };
+      }
 
       overlaySecondaryBtn.textContent = 'TEKRAR';
       overlaySecondaryBtn.onclick = () => loadLevel(levelDef.id);
@@ -4593,6 +4634,15 @@
       }
       progress.winStreak = Math.min(99, (progress.winStreak || 0) + 1);
 
+      // Chandelier Blessing progression: every 3 campaign wins recharges free royal tool gift!
+      if (hasHallUpgrade('chandelier') && !progress.chandelierReady) {
+        progress.chandelierWins = (progress.chandelierWins || 0) + 1;
+        if (progress.chandelierWins >= 3) {
+          progress.chandelierReady = true;
+          progress.chandelierWins = 0;
+        }
+      }
+
       // Skill-earned Royal Toolbelt rewards (zero pay-to-win!)
       const mKey = `m${levelDef.id}`;
       const sKey = `s${levelDef.id}`;
@@ -4663,6 +4713,7 @@
       overlaySubtitleEl.textContent = `Ulaşılan Dünya: D${endlessWorldStep} (${worldDef.shortName}) · ${movesUsed} hamle`;
       overlayShareBtn.innerHTML = `${ICONS.share(15)}<span class="txt-outline">MARATON SKORUNU PAYLAŞ</span>`;
       overlayShareBtn.classList.remove('hidden');
+      if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
       overlayShareBtn.onclick = () => shareEndlessScore();
       overlaySecondaryBtn.textContent = 'SEFERE DÖN';
       overlaySecondaryBtn.onclick = () => loadLevel(progress.currentLevel);
@@ -4702,6 +4753,7 @@
     });
 
     overlayShareBtn.classList.add('hidden');
+    if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
     if (lostStreakBackup > 0 && !isSeededRun()) {
       overlayStreakPillEl.className = 'overlay-streak-pill streak-lost';
       overlayStreakPillEl.innerHTML = `${ICONS.flame(14)}<span>${lostStreakBackup} Galibiyet Serisi Sıfırlandı</span>`;
@@ -4767,16 +4819,22 @@
     overlayEl.classList.add('hidden');
     tutorialOverlayEl.classList.add('hidden');
     overlayShareBtn.classList.add('hidden');
+    if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
     overlayStreakPillEl.classList.add('hidden');
 
     grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
     objProgress = levelDef.objectives.map(() => 0);
     movesUsed = 0;
 
-    // Invisible mercy boost on 2+ campaign retries + Royal Explorer Fox +20% starter Scepter perk!
+    // Invisible mercy boost on 2+ campaign retries + Royal Explorer Fox + Throne Hall permanent Scepter perks!
     const fails = isSeededRun() ? 0 : (levelFailStreaks[levelDef.id] || 0);
     const royalPerkCharge = (!isSeededRun() && getActiveFoxSkin().id === 'royal') ? 2 : 0;
-    const starterCharge = Math.max(royalPerkCharge, fails >= 2 ? Math.min(4, fails + 1) : 0);
+    const hallThroneCharge = (!isSeededRun() && hasHallUpgrade('throne')) ? 1 : 0;
+    const hallCarpetCharge = (!isSeededRun() && !isEndlessMode && progress.winStreak >= 1 && hasHallUpgrade('carpet')) ? 1 : 0;
+    const starterCharge = Math.min(
+      KING_CHARGE_MAX - 1,
+      Math.max(royalPerkCharge, fails >= 2 ? Math.min(4, fails + 1) : 0) + hallThroneCharge + hallCarpetCharge
+    );
     kingCharge = starterCharge;
     kingChargeColors = Array.from({ length: starterCharge }, (_, i) => getAllowedColors()[i % getAllowedColors().length]);
     kingReady = false;
@@ -4893,163 +4951,450 @@
     ensureLoop();
   }
 
-  let lobbyQuipTimer = null;
+  // ---- 9:16 Painterly CGI Royal Throne Hall Progression Engine (8 Live Upgrades + Perks!) ----
+  let lobbyBubbleHideTimer = null;
+  let lobbyFoxCheerTimer = null;
   let lobbyQuipIndex = 0;
-  let lobbyFoxX = 0;
-  let lobbyRoamTimer = null;
-  let lobbyWalkEndTimer = null;
 
-  function moveLobbyFoxTo(offsetPx, durationMs = 880, dropPaws = true) {
-    if (!lobbyFoxActorEl || !lobbyRoamStageEl) return;
-    const sw = lobbyRoamStageEl.clientWidth || 360;
-    const aw = lobbyFoxActorEl.offsetWidth || 184;
-    const maxOff = Math.max(36, Math.min(92, (sw - aw) * 0.48));
-    const clamped = Math.max(-maxOff, Math.min(maxOff, offsetPx));
-    const prevX = lobbyFoxX;
-    const delta = clamped - prevX;
-    lobbyFoxX = clamped;
-
-    if (lobbyFoxFacingEl && Math.abs(delta) > 4) {
-      lobbyFoxFacingEl.classList.toggle('face-left', delta < 0);
+  function triggerLobbyFoxCelebrate(withHearts = true, ms = 1600) {
+    if (!lobbyKingImgEl) return;
+    const sk = getActiveFoxSkin();
+    if (sk && sk.sprites && sk.sprites.cheer) {
+      lobbyKingImgEl.src = sk.sprites.cheer;
     }
-    lobbyFoxActorEl.style.setProperty('--lobby-fox-ms', `${durationMs}ms`);
-    lobbyFoxActorEl.style.setProperty('--lobby-fox-x', `${clamped.toFixed(1)}px`);
-
-    if (Math.abs(delta) > 8 && lobbyKingImgEl) {
-      lobbyKingImgEl.classList.add('is-roaming');
-      clearTimeout(lobbyWalkEndTimer);
-      if (dropPaws && lobbyTrailLayerEl) {
-        const cx = sw * 0.5;
-        const baseY = (lobbyRoamStageEl.clientHeight || 180) - 16;
-        const wId = worldDef ? worldDef.id : 1;
-        [0.25, 0.55, 0.82].forEach((f, idx) => {
-          setTimeout(() => {
-            if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) return;
-            spawnTrailMark(lobbyTrailLayerEl, cx + prevX + delta * f, baseY - (idx % 2) * 6, wId);
-          }, Math.round(durationMs * f));
-        });
+    lobbyKingImgEl.classList.remove('lobby-king-boop');
+    void lobbyKingImgEl.offsetWidth;
+    lobbyKingImgEl.classList.add('lobby-king-boop');
+    spawnKingFx(withHearts ? 10 : 12, withHearts, lobbyKingFxEl);
+    clearTimeout(lobbyFoxCheerTimer);
+    lobbyFoxCheerTimer = setTimeout(() => {
+      const curSk = getActiveFoxSkin();
+      if (lobbyKingImgEl && curSk && curSk.sprites) {
+        lobbyKingImgEl.src = curSk.sprites.idle;
       }
-      lobbyWalkEndTimer = setTimeout(() => {
-        if (lobbyKingImgEl) lobbyKingImgEl.classList.remove('is-roaming');
-      }, durationMs + 30);
+    }, ms);
+  }
+
+  function spawnHallBuildFX(uPct = 50, vPct = 56) {
+    if (!hallBuildFxEl) return;
+    const ring = document.createElement('span');
+    ring.className = 'hall-burst-ring';
+    ring.style.left = `${uPct}%`;
+    ring.style.top = `${vPct}%`;
+    hallBuildFxEl.appendChild(ring);
+    setTimeout(() => ring.remove(), 820);
+
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const sp = document.createElement('span');
+      sp.className = i % 2 === 0 ? 'king-star' : 'king-coin';
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+      const dist = 42 + Math.random() * 54;
+      sp.style.left = `${uPct}%`;
+      sp.style.top = `${vPct}%`;
+      sp.style.setProperty('--dx', `${(Math.cos(ang) * dist).toFixed(1)}px`);
+      sp.style.setProperty('--dy', `${(Math.sin(ang) * dist - 14).toFixed(1)}px`);
+      hallBuildFxEl.appendChild(sp);
+      setTimeout(() => sp.remove(), 880);
     }
   }
 
-  function stopLobbyRoam() {
-    clearInterval(lobbyRoamTimer);
-    lobbyRoamTimer = null;
+  const THRONE_HALL_ITEMS = [
+    {
+      id: 'throne',
+      name: 'Kraliyet Tahtı',
+      starsReq: 1,
+      pinU: 50,
+      pinV: 57,
+      icon: 'crown',
+      perkShort: 'Taht Gücü',
+      perkDesc: '+1 Çekiç & bölüm başı kalıcı +1 Asa şarjı',
+      foxLine: 'Yaşasın! Altın Tahtıma kuruldum! Her bölüme +1 Asa şarjıyla başlıyoruz!'
+    },
+    {
+      id: 'carpet',
+      name: 'Kırmızı Kadife Halı',
+      starsReq: 3,
+      pinU: 50,
+      pinV: 74,
+      icon: 'flame',
+      perkShort: 'Kraliyet Serisi',
+      perkDesc: 'Galibiyet serisinde +1 ekstra başlangıç Asa şarjı',
+      foxLine: 'Kırmızı halı serildi! Seri yaptıkça Altın Asam daha hızlı dolacak!'
+    },
+    {
+      id: 'chandelier',
+      name: 'Büyük Kristal Avize',
+      starsReq: 6,
+      pinU: 50,
+      pinV: 23,
+      icon: 'scepter',
+      perkShort: 'Avize Bereketi',
+      perkDesc: '+%15 Maraton skoru & her 3 zaferde avizeden bedava araç',
+      foxLine: 'Kristal Avize ışıldıyor! Hemen avizeye dokun ve ilk Bereketi topla!'
+    },
+    {
+      id: 'canopy',
+      name: 'Altın Kubbe & Perdeler',
+      starsReq: 10,
+      pinU: 50,
+      pinV: 40,
+      icon: 'castle',
+      perkShort: 'Hızlı Asa',
+      perkDesc: "3'lü & 4'lü kombolarda +1 ekstra Asa şarjı",
+      foxLine: "Muhteşem altın kubbe! Artık 3'lü ve 4'lü kombolar Asamı turbo dolduruyor!"
+    },
+    {
+      id: 'candelabra',
+      name: 'Yanan Altın Şamdanlar',
+      starsReq: 15,
+      pinU: 86,
+      pinV: 62,
+      icon: 'flame',
+      perkShort: 'Uzun Ateş',
+      perkDesc: 'Ateş Modu (x2) 3 yerine 4 hamle sürer',
+      foxLine: 'Altın şamdanlar yandı! Ateş Modu (x2) artık 4 hamle boyunca sürecek!'
+    },
+    {
+      id: 'banners',
+      name: 'Kraliyet Sancakları',
+      starsReq: 21,
+      pinU: 70,
+      pinV: 51,
+      icon: 'swords',
+      perkShort: 'Boss Kırıcı',
+      perkDesc: 'Boss savaşlarında kalıcı +%15 ekstra hasar',
+      foxLine: 'Kraliyet sancakları dalgalanıyor! Boss savaşlarında +%15 güçlü vuruyoruz!'
+    },
+    {
+      id: 'palms',
+      name: 'Saray Palmiyeleri',
+      starsReq: 28,
+      pinU: 68,
+      pinV: 59,
+      icon: 'star',
+      perkShort: 'Vaha Koruması',
+      perkDesc: 'Engel (kabuk/zincir/sarmaşık) kırarken +1 ekstra Asa şarjı',
+      foxLine: 'Zümrüt palmiyeler harika! Engel kırdıkça ekstra Asa gücü kazanacağız!'
+    },
+    {
+      id: 'chest',
+      name: 'Kraliyet Hazine Sandığı',
+      starsReq: 36,
+      pinU: 82,
+      pinV: 75,
+      icon: 'chest',
+      perkShort: 'Büyük Final',
+      perkDesc: '+3 Çekiç, +3 Karıştırıcı & salondan hızlı görev erişimi',
+      foxLine: 'TAHT SALONU 8/8 TAMAMLANDI! +3 Çekiç ve +3 Karıştırıcı ganimetin hazır!'
+    }
+  ];
+
+  function hasHallUpgrade(id) {
+    return Boolean(progress.throneHall && progress.throneHall[id]);
   }
 
-  function startLobbyRoam() {
-    stopLobbyRoam();
-    // Keep Lobby Fox serene & centered — only walks/glides when the player taps the stage!
-    moveLobbyFoxTo(0, 320, false);
+  function getBuiltHallCount() {
+    let n = 0;
+    for (let i = 0; i < THRONE_HALL_ITEMS.length; i++) {
+      if (hasHallUpgrade(THRONE_HALL_ITEMS[i].id)) n++;
+    }
+    return n;
   }
 
-  function handleLobbyStageTap(e) {
-    if (!lobbyRoamStageEl) return;
-    if (e.target.closest('button')) return;
-    if (e.target === lobbyKingImgEl) {
-      petLobbyFox();
+  function getNextHallItem() {
+    for (let i = 0; i < THRONE_HALL_ITEMS.length; i++) {
+      if (!hasHallUpgrade(THRONE_HALL_ITEMS[i].id)) return THRONE_HALL_ITEMS[i];
+    }
+    return null;
+  }
+
+  function getReadyHallCount() {
+    const total = getTotalStars();
+    let ready = 0;
+    for (let i = 0; i < THRONE_HALL_ITEMS.length; i++) {
+      const it = THRONE_HALL_ITEMS[i];
+      if (!hasHallUpgrade(it.id) && total >= it.starsReq) ready++;
+    }
+    return ready;
+  }
+
+  function getHallIconHtml(item, size = 22) {
+    if (!item) return ICONS.castle(size);
+    if (item.icon === 'crown') return ICONS.crown(size);
+    if (item.icon === 'flame') return ICONS.flame(size);
+    if (item.icon === 'scepter') return ICONS.scepter(size);
+    if (item.icon === 'castle') return ICONS.castle(size);
+    if (item.icon === 'swords') return ICONS.swords(size);
+    if (item.icon === 'star') return ICONS.star(true, size);
+    if (item.icon === 'chest') return ICONS.chest(size);
+    return ICONS.castle(size);
+  }
+
+  function renderThroneHall(justBuiltId = null) {
+    const totalStars = getTotalStars();
+    const builtCount = getBuiltHallCount();
+    const nextItem = getNextHallItem();
+    const hasThrone = hasHallUpgrade('throne');
+    const hasChand = hasHallUpgrade('chandelier');
+    const claimableQ = getClaimableQuestCount();
+
+    // Toggle all 8 pixel-locked 9:16 CGI upgrade layers (+ front armrests paired with throne!)
+    Object.keys(hallLayerEls).forEach((key) => {
+      const el = hallLayerEls[key];
+      if (!el) return;
+      const built = key === 'armrests' ? hasThrone : hasHallUpgrade(key);
+      el.classList.toggle('is-built', built);
+      if (justBuiltId === key && built) {
+        el.classList.remove('just-built');
+        void el.offsetWidth;
+        el.classList.add('just-built');
+        setTimeout(() => el.classList.remove('just-built'), 820);
+      }
+    });
+
+    if (hallCandleFlamesEl) {
+      hallCandleFlamesEl.classList.toggle('hidden', !hasHallUpgrade('candelabra'));
+    }
+
+    if (lobbyFoxAnchorEl) {
+      lobbyFoxAnchorEl.classList.toggle('fox-on-throne', hasThrone);
+    }
+
+    if (hallChandHitEl) {
+      hallChandHitEl.classList.toggle('hidden', !hasChand);
+      hallChandHitEl.classList.toggle('chand-blessing', hasChand && Boolean(progress.chandelierReady));
+    }
+    if (hallPinChandEl) {
+      hallPinChandEl.classList.toggle('hidden', !(hasChand && progress.chandelierReady));
+    }
+
+    if (hallPinChestEl) {
+      hallPinChestEl.classList.toggle('chest-has-reward', claimableQ > 0);
+    }
+    if (hallChestPipEl) {
+      hallChestPipEl.textContent = `${claimableQ}`;
+      hallChestPipEl.classList.toggle('hidden', claimableQ <= 0);
+    }
+
+    if (hallBuildPinEl) {
+      if (!nextItem) {
+        hallBuildPinEl.classList.add('hidden');
+      } else {
+        const ready = totalStars >= nextItem.starsReq;
+        hallBuildPinEl.classList.remove('hidden');
+        hallBuildPinEl.classList.toggle('pin-ready', ready);
+        hallBuildPinEl.style.setProperty('--pin-u', `${nextItem.pinU}%`);
+        hallBuildPinEl.style.setProperty('--pin-v', `${nextItem.pinV}%`);
+        hallBuildPinEl.title = `${nextItem.name} (${nextItem.starsReq} Yıldız) — ${nextItem.perkDesc}`;
+        if (hallBuildPinIconEl) hallBuildPinIconEl.innerHTML = ICONS.star(ready, 14);
+        if (hallBuildPinTextEl) hallBuildPinTextEl.textContent = ready ? 'İNŞA ET!' : `${nextItem.starsReq}`;
+      }
+    }
+
+    if (lobbyHallCountTagEl) {
+      lobbyHallCountTagEl.textContent = `${builtCount}/8`;
+    }
+  }
+
+  function buildThroneHallItem(id, opts = {}) {
+    const item = THRONE_HALL_ITEMS.find((x) => x.id === id);
+    if (!item || hasHallUpgrade(id)) return false;
+    const totalStars = getTotalStars();
+    if (!opts.force && totalStars < item.starsReq) {
+      playBumpSound();
+      showLobbyFoxBubble(`${item.name} için ${item.starsReq - totalStars} yıldız daha gerekli!`);
+      return false;
+    }
+
+    if (!progress.throneHall || typeof progress.throneHall !== 'object') progress.throneHall = {};
+    progress.throneHall[id] = true;
+
+    let bonusToast = '';
+    if (id === 'throne') {
+      progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + 1);
+      bonusToast = ' · +1 ALTIN ÇEKİÇ!';
+    } else if (id === 'chandelier') {
+      progress.chandelierReady = true;
+      progress.chandelierWins = 0;
+      bonusToast = ' · AVİZE BEREKETİ HAZIR!';
+    } else if (id === 'chest') {
+      progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + 3);
+      progress.tools.shuffle = Math.min(9, (progress.tools.shuffle || 0) + 3);
+      bonusToast = ' · +3 ÇEKİÇ & +3 KARIŞTIRICI!';
+    }
+
+    saveProgress();
+    playRoyalTrumpet();
+    playCoinShimmer();
+    haptic([18, 28, 22, 38]);
+    spawnHallBuildFX(item.pinU, item.pinV);
+    triggerLobbyFoxCelebrate(true, 2200);
+    playFoxChirp(true);
+    showLobbyFoxBubble(item.foxLine, 3800);
+    showToast(`${item.name.toUpperCase()} İNŞA EDİLDİ${bonusToast}`);
+
+    renderHomeLobby(id);
+    if (throneHallModalEl && !throneHallModalEl.classList.contains('hidden')) {
+      renderThroneHallModal();
+    }
+    return true;
+  }
+
+  function collectChandelierBlessing() {
+    if (!hasHallUpgrade('chandelier')) return;
+    if (!progress.chandelierReady) {
+      playFoxChirp(false);
+      const rem = Math.max(1, 3 - (progress.chandelierWins || 0));
+      showLobbyFoxBubble(`Avize Bereketi için ${rem} bölüm zaferi kaldı!`);
       return;
     }
-    const rect = lobbyRoamStageEl.getBoundingClientRect();
-    const relX = e.clientX - rect.left;
-    const relY = e.clientY - rect.top;
-    const targetOffset = relX - rect.width * 0.5;
-    if (lobbyTrailLayerEl) {
-      const ring = document.createElement('span');
-      ring.className = 'fox-call-ring';
-      ring.style.left = `${relX.toFixed(1)}px`;
-      ring.style.top = `${Math.max(24, Math.min(rect.height - 14, relY)).toFixed(1)}px`;
-      lobbyTrailLayerEl.appendChild(ring);
-      setTimeout(() => ring.remove(), 540);
+    const giveHammer = (progress.tools.hammer || 0) <= (progress.tools.shuffle || 0);
+    if (giveHammer) {
+      progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + 1);
+    } else {
+      progress.tools.shuffle = Math.min(9, (progress.tools.shuffle || 0) + 1);
     }
-    playFoxChirp(false);
-    moveLobbyFoxTo(targetOffset, 620, true);
-    showLobbyFoxBubble('Geliyorum! Burayı birlikte keşfedelim!');
+    progress.chandelierReady = false;
+    progress.chandelierWins = 0;
+    saveProgress();
+
+    playRoyalTrumpet();
+    playCoinShimmer();
+    haptic([16, 24, 30]);
+    spawnHallBuildFX(50, 23);
+    triggerLobbyFoxCelebrate(false, 1800);
+    playFoxChirp(true);
+    const rewardLabel = giveHammer ? '+1 ALTIN ÇEKİÇ' : '+1 KARIŞTIRICI';
+    showToast(`AVİZE BEREKETİ! ${rewardLabel}!`);
+    showLobbyFoxBubble(`Avize Bereketi toplandı: ${rewardLabel}!`);
+    renderHomeLobby();
   }
 
-  function buildLobbyFoxLines() {
-    const lines = [];
+  function renderThroneHallModal() {
+    if (!throneHallListEl) return;
     const totalStars = getTotalStars();
-    const s = progress.winStreak || 0;
-    const best = progress.endlessBest || 0;
-    const skin = getActiveFoxSkin();
-    if (s >= 1) {
-      lines.push(`Harika! ${s} galibiyet serin var, hediye güç küpün hazır!`);
+    const builtCount = getBuiltHallCount();
+    const pct = Math.round((builtCount / THRONE_HALL_ITEMS.length) * 100);
+    if (hallModalCountEl) hallModalCountEl.textContent = `${builtCount} / ${THRONE_HALL_ITEMS.length} EKLENTİ`;
+    if (hallModalFillEl) hallModalFillEl.style.width = `${pct}%`;
+    if (hallModalBonusSummaryEl) {
+      hallModalBonusSummaryEl.textContent = builtCount === 0
+        ? 'Bölümlerden yıldız kazan, salonu adım adım dekore et ve kalıcı oyun güçleri aç!'
+        : builtCount >= THRONE_HALL_ITEMS.length
+          ? 'Tüm 8 kraliyet eklentisi ve kalıcı güçleri aktif! Salondaki avize & sandık hizmetinde!'
+          : `${builtCount} kalıcı salon gücü aktif · Toplam ${totalStars} yıldızın var!`;
     }
-    const nextLocked = FOX_SKINS.find((sk) => !isFoxSkinUnlocked(sk));
-    if (nextLocked) {
-      const rem = Math.max(1, nextLocked.starsReq - totalStars);
-      lines.push(`${nextLocked.name} kostümüne sadece ${rem} yıldız kaldı!`);
-    }
-    if (getReadyMonumentCount() > 0) {
-      lines.push('Sarayında inşa edilmeyi bekleyen yeni bir yapı var!');
-    }
-    if (getClaimableQuestCount() > 0) {
-      lines.push('Tamamlanan Kraliyet Görevi ödülün seni bekliyor!');
-    }
-    if (best > 0) {
-      lines.push(`Maraton rekorun ${best.toLocaleString('tr-TR')} puan — geçmeye var mısın?`);
-    }
-    lines.push(`${skin.name} hazır: ${skin.perkDesc}!`);
-    lines.push('Bana dokunup sev, yeni maceraya birlikte çıkalım!');
-    return lines;
+
+    throneHallListEl.innerHTML = '';
+    THRONE_HALL_ITEMS.forEach((item) => {
+      const built = hasHallUpgrade(item.id);
+      const ready = !built && totalStars >= item.starsReq;
+      const row = document.createElement('div');
+      row.className = `hall-upgrade-row${built ? ' is-built' : (ready ? ' is-ready' : '')}`;
+
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'hall-up-icon';
+      iconWrap.innerHTML = getHallIconHtml(item, 22);
+
+      const info = document.createElement('div');
+      info.className = 'hall-up-info';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'hall-up-name';
+      nameEl.textContent = item.name;
+      const perkEl = document.createElement('div');
+      perkEl.className = 'hall-up-perk';
+      perkEl.textContent = `${item.perkShort}: ${item.perkDesc}`;
+      info.appendChild(nameEl);
+      info.appendChild(perkEl);
+
+      row.appendChild(iconWrap);
+      row.appendChild(info);
+
+      if (built) {
+        const doneTag = document.createElement('span');
+        doneTag.className = 'monument-done-tag';
+        doneTag.innerHTML = `${ICONS.checkBadge(13)}<span>AKTİF</span>`;
+        row.appendChild(doneTag);
+      } else if (ready) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'royal-btn btn-green monument-btn txt-outline';
+        btn.textContent = 'İNŞA ET!';
+        btn.addEventListener('click', () => {
+          closeThroneHallModal();
+          setTimeout(() => buildThroneHallItem(item.id), 90);
+        });
+        row.appendChild(btn);
+      } else {
+        const costTag = document.createElement('span');
+        costTag.className = 'monument-cost-tag';
+        costTag.innerHTML = `${ICONS.star(true, 13)}<span>${Math.min(totalStars, item.starsReq)}/${item.starsReq}</span>`;
+        row.appendChild(costTag);
+      }
+
+      throneHallListEl.appendChild(row);
+    });
   }
 
-  function showLobbyFoxBubble(text) {
+  function openThroneHallModal() {
+    if (!throneHallModalEl) return;
+    closeRoyalMenu();
+    renderThroneHallModal();
+    throneHallModalEl.classList.remove('hidden');
+  }
+
+  function closeThroneHallModal() {
+    if (!throneHallModalEl) return;
+    throneHallModalEl.classList.add('hidden');
+  }
+
+  function showLobbyFoxBubble(text, durationMs = 3400) {
     if (!lobbyKingBubbleEl || !text) return;
+    clearTimeout(lobbyBubbleHideTimer);
     lobbyKingBubbleEl.textContent = text;
     lobbyKingBubbleEl.classList.remove('hidden', 'pop');
     void lobbyKingBubbleEl.offsetWidth;
     lobbyKingBubbleEl.classList.add('pop');
+    lobbyBubbleHideTimer = setTimeout(() => {
+      if (lobbyKingBubbleEl) lobbyKingBubbleEl.classList.add('hidden');
+    }, durationMs);
   }
 
   function startLobbyQuipCycle() {
-    clearInterval(lobbyQuipTimer);
-    const lines = buildLobbyFoxLines();
-    if (lines.length) showLobbyFoxBubble(lines[lobbyQuipIndex % lines.length]);
-    lobbyQuipTimer = setInterval(() => {
-      if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) {
-        clearInterval(lobbyQuipTimer);
-        return;
-      }
-      const curLines = buildLobbyFoxLines();
-      if (!curLines.length) return;
-      lobbyQuipIndex = (lobbyQuipIndex + 1) % curLines.length;
-      showLobbyFoxBubble(curLines[lobbyQuipIndex]);
-    }, 6500);
+    // Keep the 3D Throne Hall clean and unobstructed by default; Fox speaks only on tap or build!
+    if (lobbyKingBubbleEl) lobbyKingBubbleEl.classList.add('hidden');
   }
 
   function petLobbyFox() {
     playFoxChirp(true);
     haptic([10, 18, 12]);
-    if (lobbyKingImgEl) {
-      lobbyKingImgEl.classList.remove('lobby-king-boop');
-      void lobbyKingImgEl.offsetWidth;
-      lobbyKingImgEl.classList.add('lobby-king-boop');
-    }
-    spawnKingFx(8, true, lobbyKingFxEl);
-    const petLines = [
-      'Hehe! Kulaklarım gıdıklandı, hadi oyuna geçelim!',
-      'Çok teşekkürler! Birlikte 3 yıldız toplayacağız!',
-      `${getActiveFoxSkin().name} göreve hazır!`,
-      'Altın Asam parlıyor, bugünün şampiyonu sensin!'
-    ];
+    triggerLobbyFoxCelebrate(true, 1600);
+    const petLines = hasHallUpgrade('throne')
+      ? [
+          'Altın Tahtım çok rahat! Birlikte 3 yıldız toplayalım!',
+          `${getActiveFoxSkin().name} emrinde! Hemen maceraya çıkalım!`,
+          'Hehe! Kulaklarım gıdıklandı, salonumuz harika görünüyor!',
+          'Altın Asam parlıyor, bugünün şampiyonu sensin!'
+        ]
+      : [
+          'İlk yıldızını kazan, hemen Altın Tahtımı kuralım!',
+          'Hehe! Kulaklarım gıdıklandı, hadi Bölüme geçelim!',
+          `${getActiveFoxSkin().name} göreve hazır!`
+        ];
     lobbyQuipIndex = (lobbyQuipIndex + 1) % petLines.length;
-    showLobbyFoxBubble(petLines[lobbyQuipIndex]);
+    showLobbyFoxBubble(petLines[lobbyQuipIndex], 3200);
   }
 
   function hideHomeLobby() {
-    clearInterval(lobbyQuipTimer);
-    stopLobbyRoam();
+    clearTimeout(lobbyBubbleHideTimer);
+    clearTimeout(lobbyFoxCheerTimer);
     sceneEl.classList.remove('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
   }
 
-  function renderHomeLobby() {
+  function renderHomeLobby(justBuiltHallId = null) {
     if (!homeLobbyEl) return;
     const curLv = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (progress.currentLevel || 1) - 1))];
     const curW = getWorld(curLv.world);
@@ -5057,29 +5402,16 @@
 
     const totalStars = getTotalStars();
     if (lobbyStarsNumEl) lobbyStarsNumEl.textContent = `${totalStars}`;
-    if (lobbyRankTextEl) lobbyRankTextEl.textContent = getRoyalRankTitle();
     const s = progress.winStreak || 0;
     if (lobbyStreakNumEl) lobbyStreakNumEl.textContent = `${s}`;
     if (lobbyStreakChipEl) lobbyStreakChipEl.classList.toggle('streak-hot', s >= 1);
     const tools = progress.tools || { hammer: 2, shuffle: 2 };
     if (lobbyToolsNumEl) lobbyToolsNumEl.textContent = `${(tools.hammer || 0) + (tools.shuffle || 0)}`;
-    if (lobbyWorldBannerEl) lobbyWorldBannerEl.textContent = `DÜNYA ${curW.id} · ${curW.shortName.toUpperCase()}`;
+    if (lobbyBookSubTagEl) lobbyBookSubTagEl.textContent = `DÜNYA ${curW.id}`;
 
-    // Next Palace Monument progress bar
-    const nextMon = PALACE_MONUMENTS.find((m) => !progress.builtMonuments[m.id]) || PALACE_MONUMENTS[PALACE_MONUMENTS.length - 1];
-    const allBuilt = PALACE_MONUMENTS.every((m) => progress.builtMonuments[m.id]);
-    const monW = getWorld(nextMon.world);
-    const canBuild = !allBuilt && totalStars >= nextMon.starsReq;
-    if (lobbyPalaceMonIconEl) lobbyPalaceMonIconEl.innerHTML = ICONS.monument(nextMon.kind, allBuilt || canBuild, monW.accent, 26);
-    if (lobbyPalaceNameEl) lobbyPalaceNameEl.textContent = allBuilt ? 'Tüm 30 Saray Tamamlandı!' : nextMon.name;
-    const pct = allBuilt ? 100 : Math.min(100, Math.round((totalStars / Math.max(1, nextMon.starsReq)) * 100));
-    if (lobbyPalaceBarEl) lobbyPalaceBarEl.style.width = `${pct}%`;
-    if (lobbyPalaceStatEl) lobbyPalaceStatEl.textContent = canBuild ? 'İNŞA ET!' : `${Math.min(totalStars, nextMon.starsReq)}/${nextMon.starsReq}`;
-    if (lobbyPalaceCardBtn) lobbyPalaceCardBtn.classList.toggle('palace-can-build', canBuild);
+    renderThroneHall(justBuiltHallId);
 
-    // Play Button + Endless Best + Difficulty Badge + Win Streak Gift Hint
     if (lobbyPlayLabelEl) lobbyPlayLabelEl.textContent = `BÖLÜM ${curLv.id}`;
-    if (lobbyEndlessBestEl) lobbyEndlessBestEl.textContent = `REKOR: ${(progress.endlessBest || 0).toLocaleString('tr-TR')}`;
     if (lobbyPlayDiffTagEl) {
       if (curLv.difficulty === 'boss') {
         lobbyPlayDiffTagEl.className = 'lobby-play-diff diff-boss';
@@ -5116,11 +5448,11 @@
     clearFoxHint();
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
     if (overlayEl) overlayEl.classList.add('hidden');
-    renderHomeLobby();
     sceneEl.classList.add('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.remove('hidden');
+    if (hallSceneBoxEl) hallSceneBoxEl.style.setProperty('--hall-pan-x', '0px');
+    renderHomeLobby();
     startLobbyQuipCycle();
-    startLobbyRoam();
   }
 
   let pendingBriefingLevelId = 1;
@@ -5365,12 +5697,17 @@
   }
 
   function updatePalaceBadges() {
-    const ready = getReadyMonumentCount();
-    [menuPalacePipEl, palaceTabPipEl, hudBookPipEl, lobbyNavPalacePipEl].forEach((el) => {
+    const monReady = getReadyMonumentCount();
+    const hallReady = getReadyHallCount() + (hasHallUpgrade('chandelier') && progress.chandelierReady ? 1 : 0);
+    [menuPalacePipEl, palaceTabPipEl, hudBookPipEl, lobbyNavBookPipEl].forEach((el) => {
       if (!el) return;
-      el.textContent = el === palaceTabPipEl ? '!' : `${ready}`;
-      el.classList.toggle('hidden', ready <= 0);
+      el.textContent = el === palaceTabPipEl ? '!' : `${monReady}`;
+      el.classList.toggle('hidden', monReady <= 0);
     });
+    if (lobbyNavPalacePipEl) {
+      lobbyNavPalacePipEl.textContent = `${hallReady}`;
+      lobbyNavPalacePipEl.classList.toggle('hidden', hallReady <= 0);
+    }
   }
 
   // ---- Royal Quests & Animated Reward Chest ("Kraliyet Görevleri") ----
@@ -5428,11 +5765,17 @@
 
   function updateQuestBadges() {
     const ready = getClaimableQuestCount();
-    [menuQuestsPipEl, lobbyNavQuestsPipEl].forEach((el) => {
-      if (!el) return;
-      el.textContent = `${ready}`;
-      el.classList.toggle('hidden', ready <= 0);
-    });
+    if (menuQuestsPipEl) {
+      menuQuestsPipEl.textContent = `${ready}`;
+      menuQuestsPipEl.classList.toggle('hidden', ready <= 0);
+    }
+    if (hallPinChestEl) {
+      hallPinChestEl.classList.toggle('chest-has-reward', ready > 0);
+    }
+    if (hallChestPipEl) {
+      hallChestPipEl.textContent = `${ready}`;
+      hallChestPipEl.classList.toggle('hidden', ready <= 0);
+    }
   }
 
   function recordQuest(type, amount = 1) {
@@ -5714,7 +6057,7 @@
     if (kingSpriteEls.cheer) kingSpriteEls.cheer.src = activeSkin.sprites.cheer;
     if (kingSpriteEls.panic) kingSpriteEls.panic.src = activeSkin.sprites.panic;
     if (kingSpriteEls.gameover) kingSpriteEls.gameover.src = activeSkin.sprites.gameover;
-    if (lobbyKingImgEl) lobbyKingImgEl.src = activeSkin.sprites.lobby;
+    if (lobbyKingImgEl) lobbyKingImgEl.src = activeSkin.sprites.idle;
     if (foxCallImgEl) foxCallImgEl.src = activeSkin.sprites.idle;
   }
 
@@ -6689,6 +7032,10 @@
 
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
+    if (throneHallModalEl && !throneHallModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeThroneHallModal();
+      return;
+    }
     if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) {
       if (e.key === 'Escape') closeWardrobeModal();
       return;
@@ -6864,9 +7211,6 @@
   if (menuQuestsBtn) {
     menuQuestsBtn.addEventListener('click', () => openQuestsModal());
   }
-  if (lobbyNavQuestsBtn) {
-    lobbyNavQuestsBtn.addEventListener('click', () => openQuestsModal());
-  }
   if (questsCloseBtn) {
     questsCloseBtn.addEventListener('click', () => closeQuestsModal());
   }
@@ -6875,13 +7219,37 @@
       if (e.target === questsModalEl) closeQuestsModal();
     });
   }
-  if (lobbyWardrobeBtn) {
-    lobbyWardrobeBtn.addEventListener('click', () => openWardrobeModal());
+  if (lobbyFoxAnchorEl) {
+    lobbyFoxAnchorEl.addEventListener('click', () => petLobbyFox());
   }
-  if (lobbyRoamStageEl) {
-    lobbyRoamStageEl.addEventListener('click', (e) => handleLobbyStageTap(e));
-  } else if (lobbyKingImgEl) {
-    lobbyKingImgEl.addEventListener('click', () => petLobbyFox());
+  if (hallPinWardrobeEl) {
+    hallPinWardrobeEl.addEventListener('click', () => openWardrobeModal());
+  }
+  if (hallPinChestEl) {
+    hallPinChestEl.addEventListener('click', () => openQuestsModal());
+  }
+  if (hallChandHitEl) {
+    hallChandHitEl.addEventListener('click', () => collectChandelierBlessing());
+  }
+  // Gentle horizontal touch-glance parallax across the 9:16 CGI Throne Hall!
+  if (throneHallViewportEl && hallSceneBoxEl) {
+    let hallDragStartX = null;
+    throneHallViewportEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      hallDragStartX = e.clientX;
+    });
+    throneHallViewportEl.addEventListener('pointermove', (e) => {
+      if (hallDragStartX === null) return;
+      const dx = Math.max(-24, Math.min(24, (e.clientX - hallDragStartX) * 0.28));
+      hallSceneBoxEl.style.setProperty('--hall-pan-x', `${dx.toFixed(1)}px`);
+    });
+    const resetHallPan = () => {
+      if (hallDragStartX === null) return;
+      hallDragStartX = null;
+      hallSceneBoxEl.style.setProperty('--hall-pan-x', '0px');
+    };
+    throneHallViewportEl.addEventListener('pointerup', resetHallPan);
+    throneHallViewportEl.addEventListener('pointercancel', resetHallPan);
   }
   if (foxCallBadgeEl) {
     foxCallBadgeEl.addEventListener('click', () => {
@@ -6903,9 +7271,6 @@
   if (menuEndlessBtn) {
     menuEndlessBtn.addEventListener('click', () => startEndlessMarathon());
   }
-  if (lobbyEndlessBtn) {
-    lobbyEndlessBtn.addEventListener('click', () => startEndlessMarathon());
-  }
   if (wardrobeCloseBtn) {
     wardrobeCloseBtn.addEventListener('click', () => closeWardrobeModal());
   }
@@ -6918,26 +7283,37 @@
     lobbyPlayBtn.addEventListener('click', () => openPreLevelBriefing(progress.currentLevel || 1));
   }
   if (lobbyRankChipBtn) {
-    lobbyRankChipBtn.addEventListener('click', () => openMapModal('palace'));
+    lobbyRankChipBtn.addEventListener('click', () => openThroneHallModal());
   }
-  if (lobbyPalaceCardBtn) {
-    lobbyPalaceCardBtn.addEventListener('click', () => openMapModal('palace'));
+  if (hallBuildPinEl) {
+    hallBuildPinEl.addEventListener('click', () => {
+      const next = getNextHallItem();
+      if (next && getTotalStars() >= next.starsReq) {
+        buildThroneHallItem(next.id);
+      } else {
+        openThroneHallModal();
+      }
+    });
+  }
+  if (throneHallCloseBtn) {
+    throneHallCloseBtn.addEventListener('click', () => closeThroneHallModal());
+  }
+  if (throneHallModalEl) {
+    throneHallModalEl.addEventListener('click', (e) => {
+      if (e.target === throneHallModalEl) closeThroneHallModal();
+    });
+  }
+  if (hallOpenKingdomsBtn) {
+    hallOpenKingdomsBtn.addEventListener('click', () => {
+      closeThroneHallModal();
+      openMapModal('palace');
+    });
   }
   if (lobbyNavBookBtn) {
     lobbyNavBookBtn.addEventListener('click', () => openMapModal('map'));
   }
   if (lobbyNavPalaceBtn) {
-    lobbyNavPalaceBtn.addEventListener('click', () => openMapModal('palace'));
-  }
-  if (lobbyNavDailyBtn) {
-    lobbyNavDailyBtn.addEventListener('click', () => startDailyChallenge());
-  }
-  if (lobbyNavDuelBtn) {
-    lobbyNavDuelBtn.addEventListener('click', () => {
-      shareDuelLink(progress.stars[progress.currentLevel] || 3);
-      const lbl = lobbyNavDuelBtn.querySelector('.lobby-nav-lbl');
-      if (lbl) { const o = lbl.textContent; lbl.textContent = 'HAZIR!'; setTimeout(() => { lbl.textContent = o; }, 1600); }
-    });
+    lobbyNavPalaceBtn.addEventListener('click', () => openThroneHallModal());
   }
   if (lobbySoundBtn) {
     lobbySoundBtn.addEventListener('click', () => {
@@ -7084,8 +7460,8 @@
   if (menuQuestsIconEl) menuQuestsIconEl.innerHTML = ICONS.questScroll(18);
   if (menuWardrobeIconEl) menuWardrobeIconEl.innerHTML = ICONS.wardrobe(18);
   if (menuEndlessIconEl) menuEndlessIconEl.innerHTML = ICONS.marathon(18);
-  if (lobbyEndlessIconEl) lobbyEndlessIconEl.innerHTML = ICONS.marathon(20);
-  if (lobbyWardrobeIconEl) lobbyWardrobeIconEl.innerHTML = ICONS.wardrobe(15);
+  if (lobbyWardrobeIconEl) lobbyWardrobeIconEl.innerHTML = ICONS.wardrobe(13);
+  if (hallPinChestIconEl) hallPinChestIconEl.innerHTML = ICONS.chest(14);
   if (wardrobeCloseBtn) wardrobeCloseBtn.innerHTML = ICONS.close(14);
   menuStreakIconEl.innerHTML = ICONS.flame(20);
   duelBannerIconEl.innerHTML = ICONS.swords(17);
@@ -7096,12 +7472,9 @@
   if (lobbyStarIconEl) lobbyStarIconEl.innerHTML = ICONS.star(true, 17);
   if (lobbyFlameIconEl) lobbyFlameIconEl.innerHTML = ICONS.flame(16);
   if (lobbyHammerIconEl) lobbyHammerIconEl.innerHTML = ICONS.hammer(16);
-  if (lobbyCrownEmblemEl) lobbyCrownEmblemEl.innerHTML = ICONS.crown(46);
-  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(26);
-  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(26);
-  if (lobbyNavQuestsIconEl) lobbyNavQuestsIconEl.innerHTML = ICONS.questScroll(26);
-  if (lobbyNavDailyIconEl) lobbyNavDailyIconEl.innerHTML = ICONS.daily(26);
-  if (lobbyNavDuelIconEl) lobbyNavDuelIconEl.innerHTML = ICONS.swords(24);
+  if (throneHallCloseBtn) throneHallCloseBtn.innerHTML = ICONS.close(14);
+  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(24);
+  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(24);
   if (questsCloseBtn) questsCloseBtn.innerHTML = ICONS.close(14);
   if (preLevelCloseBtn) preLevelCloseBtn.innerHTML = ICONS.close(14);
   hammerIconEl.innerHTML = ICONS.hammer(18);
