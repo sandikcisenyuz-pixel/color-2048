@@ -124,58 +124,52 @@
       </svg>`;
     },
 
-    // Iconic 3D Spiky Sphere Bomb with Braided Fuse & Starburst Spark (synced with 3D bomb!)
+    // AAA Armored Royal Forge Bomb Icon (Hammered Iron + Gold Armor Belt + Ruby Crystal Spikes + Flame!)
     booster(size = 26) {
-      const gBall = uid('bmB'), gRed = uid('bmR'), gSpark = uid('bmS'), gCore = uid('bmC');
+      const gBall = uid('bmB'), gGold = uid('bmG'), gRed = uid('bmR'), gFlame = uid('bmF');
       return `<svg width="${size}" height="${size}" viewBox="0 0 38 38" fill="none" aria-hidden="true">
         <defs>
           <radialGradient id="${gBall}" cx="36%" cy="32%" r="68%">
-            <stop offset="0%" stop-color="#565E6D"/>
-            <stop offset="46%" stop-color="#252932"/>
-            <stop offset="100%" stop-color="#0E1015"/>
+            <stop offset="0%" stop-color="#5B6578"/>
+            <stop offset="48%" stop-color="#252B36"/>
+            <stop offset="100%" stop-color="#0E1118"/>
           </radialGradient>
-          <linearGradient id="${gRed}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#FF5462"/>
-            <stop offset="45%" stop-color="#EC1528"/>
-            <stop offset="100%" stop-color="#960816"/>
+          <linearGradient id="${gGold}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFF2A6"/>
+            <stop offset="50%" stop-color="#F5B82E"/>
+            <stop offset="100%" stop-color="#A65806"/>
           </linearGradient>
-          <radialGradient id="${gSpark}" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stop-color="#FFF49E"/>
-            <stop offset="55%" stop-color="#FFCA24"/>
-            <stop offset="100%" stop-color="#FF7F00"/>
-          </radialGradient>
-          <radialGradient id="${gCore}" cx="35%" cy="30%" r="68%">
-            <stop offset="0%" stop-color="#FF7E8A"/>
-            <stop offset="45%" stop-color="#F21428"/>
-            <stop offset="100%" stop-color="#990616"/>
+          <linearGradient id="${gRed}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FF7B5C"/>
+            <stop offset="45%" stop-color="#EB152A"/>
+            <stop offset="100%" stop-color="#8A0716"/>
+          </linearGradient>
+          <radialGradient id="${gFlame}" cx="50%" cy="62%" r="54%">
+            <stop offset="0%" stop-color="#FFFCE0"/>
+            <stop offset="45%" stop-color="#FFD038"/>
+            <stop offset="100%" stop-color="#F9640A"/>
           </radialGradient>
         </defs>
-        <!-- Outer perimeter crimson conical spikes -->
-        <polygon points="15.5,11 13.5,4.2 18.8,10.2" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="10.2,13.5 4.8,9.2 12.6,11.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="8.4,19.2 2.2,19.8 8.8,22.4" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="10.2,25.5 5.2,30.2 12.8,27.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="15.6,28.8 14.8,35.4 19.0,29.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="21.4,28.2 24.4,34.0 24.2,26.6" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="24.8,23.2 30.8,25.0 25.4,19.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.2" stroke-linejoin="round"/>
-        <!-- Iron Fuse Collar + Braided Striped Fuse -->
-        <path d="M21.2 14.4L24.0 11.4L27.2 14.6L24.4 17.6Z" fill="#3B424F" stroke="#12141A" stroke-width="1.4" stroke-linejoin="round"/>
-        <ellipse cx="25.6" cy="13.0" rx="2.4" ry="1.3" transform="rotate(44 25.6 13.0)" fill="#181C24" stroke="#E2E8F0" stroke-width="1"/>
-        <path d="M25.6 12.8C27.2 10.6 29.0 9.6 31.4 9.5" stroke="#171A21" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M25.6 12.8C27.2 10.6 29.0 9.6 31.4 9.5" stroke="#F6F4EE" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="2.1 2.1"/>
-        <!-- Glossy Dark Cast-Iron Sphere Core -->
-        <circle cx="16.8" cy="20.4" r="9.6" fill="url(#${gBall})" stroke="#101218" stroke-width="1.5"/>
-        <ellipse cx="14.2" cy="16.2" rx="3.2" ry="1.8" transform="rotate(-24 14.2 16.2)" fill="#FFFFFF" opacity="0.22"/>
-        <!-- Front-facing 3D crimson conical spikes -->
-        <polygon points="15.0,16.5 16.2,10.2 18.8,16.0" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
-        <polygon points="11.2,19.4 9.6,14.8 14.2,17.8" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
-        <polygon points="19.6,19.8 23.6,16.2 21.8,21.6" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1" stroke-linejoin="round"/>
-        <circle cx="16.2" cy="22.8" r="2.3" fill="url(#${gRed})" stroke="#260A0E" stroke-width="1.1"/>
-        <circle cx="15.6" cy="22.1" r="0.75" fill="#FF9FA8"/>
-        <!-- Blazing Golden-Orange Starburst Spark + Red Core -->
-        <polygon points="32.2,3.4 33.4,6.8 36.8,5.8 34.4,8.6 37.4,10.6 34.0,11.2 35.4,14.4 32.2,12.4 30.4,15.2 29.8,11.8 26.8,12.2 29.0,9.6 26.8,7.2 30.2,7.4 30.0,4.2 31.8,6.6" fill="url(#${gSpark})"/>
-        <circle cx="31.8" cy="9.5" r="2.5" fill="url(#${gCore})"/>
-        <circle cx="31.1" cy="8.7" r="0.8" fill="#FFD1D8"/>
+        <!-- Faceted ruby-ember crystal spikes -->
+        <polygon points="14.5,11.2 12.8,5.2 18.2,10.5" fill="url(#${gRed})" stroke="#3D0A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="8.6,15.4 3.4,12.2 10.6,12.2" fill="url(#${gRed})" stroke="#3D0A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="9.2,26.0 4.6,30.2 12.2,28.4" fill="url(#${gRed})" stroke="#3D0A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="21.4,28.2 25.0,33.4 24.4,26.0" fill="url(#${gRed})" stroke="#3D0A0E" stroke-width="1.1" stroke-linejoin="round"/>
+        <!-- Machined Brass Fuse Turret + Braided Rope Wick -->
+        <path d="M20.8 14.2L23.6 11.2L27.0 14.4L24.2 17.4Z" fill="url(#${gGold})" stroke="#3E1E06" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M25.4 12.8C27.0 10.6 28.8 9.6 31.2 9.5" stroke="#362417" stroke-width="3.0" stroke-linecap="round"/>
+        <path d="M25.4 12.8C27.0 10.6 28.8 9.6 31.2 9.5" stroke="#EFE4CE" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.0 2.0"/>
+        <!-- Hammered Cast-Iron Sphere -->
+        <circle cx="16.8" cy="20.4" r="9.6" fill="url(#${gBall})" stroke="#10131B" stroke-width="1.5"/>
+        <ellipse cx="14.2" cy="15.8" rx="3.2" ry="1.8" transform="rotate(-24 14.2 15.8)" fill="#FFFFFF" opacity="0.24"/>
+        <!-- Sculpted Brushed-Gold Equatorial Armor Belt & Rivets -->
+        <path d="M7.3 19.6C11.2 21.8 22.4 21.8 26.3 19.6L26.2 22.6C22.2 24.8 11.4 24.8 7.4 22.6Z" fill="url(#${gGold})" stroke="#4A2406" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="11.2" cy="22.1" r="1.15" fill="#FFF4B8" stroke="#4A2406" stroke-width="0.7"/>
+        <circle cx="16.8" cy="22.8" r="1.25" fill="#FFF4B8" stroke="#4A2406" stroke-width="0.7"/>
+        <circle cx="22.4" cy="22.1" r="1.15" fill="#FFF4B8" stroke="#4A2406" stroke-width="0.7"/>
+        <!-- Volumetric Flame Plume -->
+        <path d="M31.6 11.6C29.0 11.2 28.2 8.4 30.2 6.4C31.2 5.4 31.6 3.6 31.8 2.8C33.4 4.8 35.4 7.4 34.4 9.8C33.8 11.0 32.8 11.8 31.6 11.6Z" fill="url(#${gFlame})"/>
+        <circle cx="31.6" cy="9.4" r="1.6" fill="#FFFCE8"/>
       </svg>`;
     },
 

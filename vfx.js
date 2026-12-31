@@ -452,7 +452,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       (overlays.relicBadges && overlays.relicBadges.length) ||
       (overlays.countdowns && overlays.countdowns.length) ||
       (overlays.bombFuses && overlays.bombFuses.length) ||
-      (overlays.electricCubes && overlays.electricCubes.length)
+      (overlays.electricCubes && overlays.electricCubes.length) ||
+      (overlays.jokerGems && overlays.jokerGems.length)
     );
     if (!hasActive() && !hasBoardOverlays) { lastTs = now; return; }
 
@@ -773,71 +774,65 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
           ctx.save();
           ctx.translate(p.x, p.y);
 
-          // 1) Soft incandescent halo bloom
-          const halo = ctx.createRadialGradient(0, 0, coreR * 0.4, 0, 0, outerR * 1.55 * flicker);
-          halo.addColorStop(0, 'rgba(255, 224, 96, 0.72)');
-          halo.addColorStop(0.45, 'rgba(255, 145, 18, 0.34)');
-          halo.addColorStop(1, 'rgba(255, 90, 0, 0)');
+          // 1) Volumetric Pixar Fire Plume & Soft Heat Bloom (zero flat cartoon spiky cutouts!)
+          ctx.globalCompositeOperation = 'lighter';
+          const halo = ctx.createRadialGradient(0, -coreR * 0.35, coreR * 0.25, 0, -coreR * 0.2, outerR * 1.45 * flicker);
+          halo.addColorStop(0, 'rgba(255, 232, 130, 0.78)');
+          halo.addColorStop(0.38, 'rgba(255, 138, 22, 0.42)');
+          halo.addColorStop(0.75, 'rgba(220, 46, 12, 0.14)');
+          halo.addColorStop(1, 'rgba(180, 20, 0, 0)');
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(0, 0, outerR * 1.55 * flicker, 0, Math.PI * 2);
+          ctx.arc(0, -coreR * 0.2, outerR * 1.45 * flicker, 0, Math.PI * 2);
           ctx.fill();
 
-          // 2) Live crackling 14-point golden-orange starburst flame
-          const rays = 14;
-          const baseRot = tSec * 1.45 + bf.seed;
-          const starGrad = ctx.createRadialGradient(0, 0, coreR * 0.3, 0, 0, outerR * 1.15);
-          starGrad.addColorStop(0, '#FFF8B0');
-          starGrad.addColorStop(0.48, '#FFD228');
-          starGrad.addColorStop(0.84, '#FF9400');
-          starGrad.addColorStop(1, '#F96B00');
-          ctx.fillStyle = starGrad;
+          // 2) Organic rising volumetric flame tear-drop (amber-orange outer -> luminous gold -> white-hot core)
+          const sway = Math.sin(tSec * 15.0 + bf.seed * 4.0) * coreR * 0.32;
+          const fH = outerR * (0.98 + 0.16 * Math.sin(tSec * 19.0 + bf.seed));
+          const fW = coreR * (1.28 + 0.12 * flicker);
+          const flGrad = ctx.createRadialGradient(sway * 0.25, -coreR * 0.35, coreR * 0.15, sway * 0.4, -fH * 0.38, fH * 1.05);
+          flGrad.addColorStop(0, 'rgba(255, 254, 232, 0.98)');
+          flGrad.addColorStop(0.32, 'rgba(255, 214, 72, 0.92)');
+          flGrad.addColorStop(0.68, 'rgba(255, 108, 16, 0.64)');
+          flGrad.addColorStop(1, 'rgba(220, 32, 8, 0)');
+          ctx.fillStyle = flGrad;
           ctx.beginPath();
-          for (let k = 0; k < rays * 2; k++) {
-            const isTip = (k % 2) === 0;
-            const ang = baseRot + (k / (rays * 2)) * Math.PI * 2;
-            const jitter = isTip
-              ? (0.84 + 0.24 * Math.sin(k * 2.15 + tSec * 16.0 + bf.seed) + (k % 4 === 0 ? 0.14 : -0.05))
-              : (0.90 + 0.12 * Math.cos(k * 1.7 - tSec * 12.0));
-            const rad = (isTip ? outerR : innerR) * jitter * flicker;
-            const sx = Math.cos(ang) * rad;
-            const sy = Math.sin(ang) * rad;
-            if (k === 0) ctx.moveTo(sx, sy);
-            else ctx.lineTo(sx, sy);
-          }
+          ctx.moveTo(0, coreR * 0.85);
+          ctx.bezierCurveTo(-fW * 1.25, coreR * 0.2, -fW * 0.95, -fH * 0.55, sway, -fH * 1.05);
+          ctx.bezierCurveTo(fW * 0.95, -fH * 0.55, fW * 1.25, coreR * 0.2, 0, coreR * 0.85);
           ctx.closePath();
           ctx.fill();
 
-          // 3) Glossy crimson-red incandescent center orb (signature highlight!)
-          const orbGrad = ctx.createRadialGradient(-coreR * 0.28, -coreR * 0.32, coreR * 0.1, 0, 0, coreR * 1.05);
-          orbGrad.addColorStop(0, '#FF7682');
-          orbGrad.addColorStop(0.36, '#FF1E32');
-          orbGrad.addColorStop(0.85, '#D1091F');
-          orbGrad.addColorStop(1, '#8C0514');
-          ctx.fillStyle = orbGrad;
+          // 3) Incandescent molten white-gold ember core right at fuse contact point
+          const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, coreR * 0.95);
+          coreGrad.addColorStop(0, 'rgba(255, 255, 245, 0.98)');
+          coreGrad.addColorStop(0.55, 'rgba(255, 200, 68, 0.76)');
+          coreGrad.addColorStop(1, 'rgba(255, 92, 16, 0)');
+          ctx.fillStyle = coreGrad;
           ctx.beginPath();
-          ctx.arc(0, 0, coreR * (0.96 + 0.06 * flicker), 0, Math.PI * 2);
+          ctx.arc(0, 0, coreR * 0.95, 0, Math.PI * 2);
           ctx.fill();
 
-          // Glossy specular crescent on upper-left of red core orb
-          ctx.fillStyle = 'rgba(255, 224, 228, 0.88)';
-          ctx.beginPath();
-          ctx.ellipse(-coreR * 0.26, -coreR * 0.28, coreR * 0.34, coreR * 0.19, -0.55, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 4) Three dancing micro-sparks sizzling off the burning wick
-          for (let s = 0; s < 3; s++) {
-            const ph = (tSec * 2.1 + s * 0.333 + bf.seed * 0.37) % 1;
-            const ang = -1.25 + s * 1.35 + Math.sin(bf.seed + s * 2.4) * 0.45;
-            const dist = coreR * 0.8 + ph * outerR * 1.45;
-            const spX = Math.cos(ang) * dist;
-            const spY = Math.sin(ang) * dist + ph * ph * outerR * 0.55;
-            const spR = Math.max(1.0, coreR * 0.24 * (1 - ph));
-            ctx.globalAlpha = Math.max(0, 1 - ph);
-            ctx.fillStyle = ph < 0.45 ? '#FFF9C4' : '#FFB703';
+          // 4) Five curving ballistic incandescent sparks with hot trailing streaks
+          ctx.lineCap = 'round';
+          for (let s = 0; s < 5; s++) {
+            const ph = (tSec * 2.25 + s * 0.20 + bf.seed * 0.41) % 1;
+            const ang = -2.35 + s * 0.48 + Math.sin(bf.seed + s * 3.1) * 0.28;
+            const vx = Math.cos(ang) * outerR * 1.65;
+            const vy = Math.sin(ang) * outerR * 1.55;
+            const grav = outerR * 1.35;
+            const x1 = vx * ph;
+            const y1 = vy * ph + grav * ph * ph;
+            const ph0 = Math.max(0, ph - 0.14);
+            const x0 = vx * ph0;
+            const y0 = vy * ph0 + grav * ph0 * ph0;
+            ctx.globalAlpha = Math.max(0, (1 - ph) * 0.92);
+            ctx.strokeStyle = ph < 0.35 ? '#FFFBEB' : (ph < 0.70 ? '#FCD34D' : '#FB923C');
+            ctx.lineWidth = Math.max(1.0, coreR * 0.24 * (1 - ph * 0.55));
             ctx.beginPath();
-            ctx.arc(spX, spY, spR, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
           }
 
           ctx.restore();
@@ -846,84 +841,99 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
       if (overlays.electricCubes && overlays.electricCubes.length) {
         const tSec = now * 0.001;
-        const snapStep = Math.floor(now / 62);
+        const snapStep = Math.floor(now / 58);
         const hash = (n) => {
           const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
           return s - Math.floor(s);
         };
 
         overlays.electricCubes.forEach((ec) => {
-          const pCen = projectWorldPoint(ec.x, ec.y + 0.14, ec.z);
+          const pCen = projectWorldPoint(ec.x, ec.y + 0.12, ec.z);
           if (!pCen) return;
           const isH = ec.axis === 'h';
+          // Anchor directly on the twin 3D forged brass Tesla emitter domes!
           const pA = isH
-            ? projectWorldPoint(ec.x - 0.50 * ec.sc, ec.y + 0.18, ec.z)
-            : projectWorldPoint(ec.x, ec.y + 0.24, ec.z - 0.50 * ec.sc);
+            ? projectWorldPoint(ec.x - 0.54 * ec.sc, ec.y, ec.z)
+            : projectWorldPoint(ec.x, ec.y, ec.z - 0.54 * ec.sc);
           const pB = isH
-            ? projectWorldPoint(ec.x + 0.50 * ec.sc, ec.y + 0.18, ec.z)
-            : projectWorldPoint(ec.x, ec.y + 0.06, ec.z + 0.50 * ec.sc);
+            ? projectWorldPoint(ec.x + 0.54 * ec.sc, ec.y, ec.z)
+            : projectWorldPoint(ec.x, ec.y, ec.z + 0.54 * ec.sc);
           if (!pA || !pB) return;
 
           const unitPx = Math.max(30, (pCen.scale || 34) * 1.62) * (ec.sc || 1);
-          const pulse = 0.84 + 0.18 * Math.sin(tSec * 7.0 + ec.seed);
+          const pulse = 0.86 + 0.16 * Math.sin(tSec * 7.2 + ec.seed);
 
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
 
-          // 1) Delicate electric turquoise atmospheric glow around the basalt block silhouette
-          const auraR = unitPx * 0.66 * pulse;
-          const aura = ctx.createRadialGradient(pCen.x, pCen.y, unitPx * 0.18, pCen.x, pCen.y, auraR);
-          aura.addColorStop(0, 'rgba(36, 244, 232, 0.16)');
-          aura.addColorStop(0.58, 'rgba(8, 198, 214, 0.10)');
-          aura.addColorStop(1, 'rgba(0, 180, 216, 0)');
-          ctx.fillStyle = aura;
-          ctx.beginPath();
-          ctx.arc(pCen.x, pCen.y, auraR, 0, Math.PI * 2);
-          ctx.fill();
+          // 1) Soft localized turquoise plasma glow directly on the 3D Tesla emitter domes
+          const domeR = Math.max(4.5, unitPx * 0.14) * pulse;
+          [pA, pB].forEach((ep) => {
+            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, domeR * 1.55);
+            g.addColorStop(0, 'rgba(235, 255, 254, 0.82)');
+            g.addColorStop(0.40, 'rgba(22, 240, 230, 0.44)');
+            g.addColorStop(1, 'rgba(0, 195, 220, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(ep.x, ep.y, domeR * 1.55, 0, Math.PI * 2);
+            ctx.fill();
+          });
 
-          // 2) Single sleek crackling high-voltage micro-arc zipping along the main glowing canyon
+          // 2) Delicate high-voltage organic plasma arc leaping cleanly between the two 3D brass Tesla coils!
           const dx = pB.x - pA.x, dy = pB.y - pA.y;
           const len = Math.hypot(dx, dy) || 1;
           const nx = -dy / len, ny = dx / len;
-          const segs = 6;
+          const segs = 7;
           const pts = [];
           const arcKey = snapStep * 13.7 + ec.seed * 7.3;
           for (let k = 0; k <= segs; k++) {
             const u = k / segs;
             const env = Math.sin(u * Math.PI);
             const jag = (hash(arcKey + k * 4.19) - 0.5) * unitPx * 0.11 * env;
+            const archLift = -unitPx * 0.08 * env;
             pts.push({
               x: pA.x + dx * u + nx * jag,
-              y: pA.y + dy * u + ny * jag
+              y: pA.y + dy * u + ny * jag + archLift
             });
           }
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = 'rgba(20, 242, 230, 0.48)';
-          ctx.lineWidth = Math.max(2.0, unitPx * 0.048);
+          ctx.strokeStyle = 'rgba(24, 244, 232, 0.50)';
+          ctx.lineWidth = Math.max(2.0, unitPx * 0.044);
           ctx.beginPath();
           ctx.moveTo(pts[0].x, pts[0].y);
           for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
           ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(235, 255, 253, 0.85)';
-          ctx.lineWidth = Math.max(1.0, unitPx * 0.018);
+          ctx.strokeStyle = 'rgba(242, 255, 254, 0.92)';
+          ctx.lineWidth = Math.max(0.95, unitPx * 0.016);
           ctx.stroke();
 
-          // 3) Crisp glowing plasma exit nodes on both firing ends (instant H vs V clarity without covering the basalt stone!)
-          const endR = Math.max(4.0, unitPx * 0.115) * pulse;
-          [pA, pB].forEach((ep, idx) => {
-            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, endR * 1.35);
-            g.addColorStop(0, 'rgba(238, 255, 254, 0.92)');
-            g.addColorStop(0.45, 'rgba(24, 242, 230, 0.58)');
-            g.addColorStop(1, 'rgba(0, 200, 220, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(ep.x, ep.y, endR * 1.35, 0, Math.PI * 2);
-            ctx.fill();
-            drawStar4(ep.x, ep.y, endR * 0.82, endR * 0.22, tSec * (idx === 0 ? 2.0 : -2.0) + ec.seed, '#E6FFFD', 0.84);
-          });
+          ctx.restore();
+        });
+      }
 
+      if (overlays.jokerGems && overlays.jokerGems.length) {
+        const tSec = now * 0.001;
+        overlays.jokerGems.forEach((jg) => {
+          const pCen = projectWorldPoint(jg.x, jg.y + 0.24, jg.z);
+          if (!pCen) return;
+          const unitPx = Math.max(28, (pCen.scale || 34) * 1.62) * (jg.sc || 1);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          // Delicate luxury diamond glints twinkling cleanly on the upper crystal crown facets!
+          const glints = [
+            { ox: -0.18, oy: -0.16, sp: 2.3, ph: 0.0, col: '#FFFFFF' },
+            { ox:  0.22, oy: -0.05, sp: 2.9, ph: 2.1, col: '#FFF4B8' }
+          ];
+          glints.forEach((gl) => {
+            const tw = Math.pow(0.5 + 0.5 * Math.sin(tSec * gl.sp + jg.seed + gl.ph), 3.0);
+            if (tw < 0.08) return;
+            const gx = pCen.x + gl.ox * unitPx;
+            const gy = pCen.y + gl.oy * unitPx;
+            const gr = unitPx * (0.09 + 0.10 * tw);
+            drawStar4(gx, gy, gr, gr * 0.18, tSec * 0.7 + gl.ph, gl.col, tw * 0.92);
+          });
           ctx.restore();
         });
       }
