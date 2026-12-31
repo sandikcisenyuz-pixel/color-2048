@@ -900,187 +900,131 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
-  // ---- AAA 3D Brass-Coiled Tesla Rune Basalt Electric Cube Mesh (beam_h / beam_v!) ----
-  const ELEC_SEEDS = [
-    [ 0.02,  0.10,  0.34],
-    [-0.46,  0.28, -0.06],
-    [ 0.48,  0.26, -0.08],
-    [-0.04,  0.46, -0.42],
-    [-0.36, -0.42,  0.22],
-    [ 0.38, -0.40,  0.20]
-  ];
-
+  // ---- AAA 3D FRACTURED CHARCOAL-SLATE PLASMA MONOLITH ELECTRIC CUBE (Afanasenko.art Masterpiece!) ----
+  // True high-contrast multi-chunk sculpted 3D architecture:
+  //  1) Blazing recessed Inner Cyan-Turquoise Plasma Energy Core (maxAbs <= 0.438)
+  //  2) 10 irregular jagged chiseled dark charcoal-slate stone slabs reaching cleanly to 0.486
+  //     (outer faces stay 100% crisp dark matte stone, zero blue wash; jagged asymmetric canyons
+  //     zig-zag organically across the top & sides with a bold primary firing rift along H or V!)
+  //  3) Twin sleek glowing cyan crystal directional blades emerging from the firing rift exits!
   function createFracturedElectricCubeMesh(axis) {
     const isHoriz = axis === 'h';
-    const hx = 0.448, hy = 0.448, hz = 0.448;
-    const r = 0.046;
-    const cx = hx - r, cy = hy - r, cz = hz - r;
-    const gridN = 21;
-    const stops = [];
-    for (let i = 0; i < gridN; i++) stops.push(-1 + (2 * i) / (gridN - 1));
-
-    function smoothstepJS(e0, e1, v) {
-      const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
-      return t * t * (3 - 2 * t);
-    }
-    function triWave(v) {
-      const f = v - Math.floor(v);
-      return Math.abs(f - 0.5) * 2.0 - 0.5;
-    }
-
-    function evalElecDisp(x, y, z) {
-      const m = Math.max(0.001, Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z))));
-      const px = x * (0.5 / m), py = y * (0.5 / m), pz = z * (0.5 / m);
-      const wx = px + 0.056 * triWave(py * 1.35 + pz * 0.85 + 0.25);
-      const wy = py + 0.056 * triWave(pz * 1.35 + px * 0.85 + 0.60);
-      const wz = pz + 0.056 * triWave(px * 1.35 + py * 0.85 + 0.10);
-
-      let d1 = 99, d2 = 99, cid = 0;
-      for (let s = 0; s < ELEC_SEEDS.length; s++) {
-        const sd = ELEC_SEEDS[s];
-        const dx = wx - sd[0], dy = wy - sd[1], dz = wz - sd[2];
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d < d1) { d2 = d1; d1 = d; cid = s; }
-        else if (d < d2) { d2 = d; }
-      }
-      const vEdge = Math.sqrt(d2) - Math.sqrt(d1);
-
-      let dAxis;
-      if (isHoriz) {
-        const jagH = 0.068 * triWave(px * 1.45 + 0.22);
-        dAxis = Math.min(
-          Math.abs(pz - jagH) + Math.max(0, 0.34 - Math.abs(py)) * 1.7,
-          Math.abs(py - jagH * 0.85) + Math.max(0, 0.34 - Math.abs(pz)) * 1.7
-        );
-      } else {
-        const jagVz = 0.068 * triWave(pz * 1.45 + 0.22);
-        const jagVy = 0.068 * triWave(py * 1.45 + 0.22);
-        dAxis = Math.min(
-          Math.abs(px - jagVz) + Math.max(0, 0.34 - Math.abs(py)) * 1.7,
-          Math.abs(px - jagVy) + Math.max(0, 0.34 - Math.abs(pz)) * 1.7
-        );
-      }
-      const crackD = Math.min(vEdge, dAxis * 1.55);
-      const trench = smoothstepJS(0.084, 0.014, crackD);
-      const plateBump = 0.010 * Math.sin(cid * 2.15 + 0.4);
-      return plateBump * (1.0 - trench) - trench * 0.058;
-    }
-
-    const eps = 0.008;
-    const faces = [
-      { n: [0, 1, 0],  u: [1, 0, 0],  v: [0, 0, -1] },
-      { n: [0, -1, 0], u: [1, 0, 0],  v: [0, 0, 1]  },
-      { n: [0, 0, 1],  u: [1, 0, 0],  v: [0, 1, 0]  },
-      { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0]  },
-      { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0]  },
-      { n: [-1, 0, 0], u: [0, 0, 1],  v: [0, 1, 0]  }
-    ];
-
     const positions = [];
     const normals = [];
     const indices = [];
-    let vertOffset = 0;
 
-    for (let fi = 0; fi < faces.length; fi++) {
-      const f = faces[fi];
-      for (let j = 0; j < gridN; j++) {
-        const tv = stops[j];
-        for (let i = 0; i < gridN; i++) {
-          const tu = stops[i];
-          const qx = (f.n[0] + f.u[0] * tu + f.v[0] * tv) * hx;
-          const qy = (f.n[1] + f.u[1] * tu + f.v[1] * tv) * hy;
-          const qz = (f.n[2] + f.u[2] * tu + f.v[2] * tv) * hz;
-          const px = Math.max(-cx, Math.min(cx, qx));
-          const py = Math.max(-cy, Math.min(cy, qy));
-          const pz = Math.max(-cz, Math.min(cz, qz));
-          const dx = qx - px, dy = qy - py, dz = qz - pz;
-          const len = Math.hypot(dx, dy, dz) || 1;
-          const nx0 = dx / len, ny0 = dy / len, nz0 = dz / len;
-          const bx = px + nx0 * r, by = py + ny0 * r, bz = pz + nz0 * r;
-          const d = evalElecDisp(bx, by, bz);
-          const gx = (evalElecDisp(bx + eps, by, bz) - evalElecDisp(bx - eps, by, bz)) / (2 * eps);
-          const gy = (evalElecDisp(bx, by + eps, bz) - evalElecDisp(bx, by - eps, bz)) / (2 * eps);
-          const gz = (evalElecDisp(bx, by, bz + eps) - evalElecDisp(bx, by, bz - eps)) / (2 * eps);
-          let nx = nx0 - gx * 0.85, ny = ny0 - gy * 0.85, nz = nz0 - gz * 0.85;
-          const nl = Math.hypot(nx, ny, nz) || 1;
-          positions.push(bx + nx0 * d, by + ny0 * d, bz + nz0 * d);
-          normals.push(nx / nl, ny / nl, nz / nl);
+    function pushTransformedMesh(mesh, tx, ty, tz, rx, ry, rz, sx = 1, sy = 1, sz = 1, rockWarp = 0) {
+      const m = mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz);
+      const nm = mat3NormalFromMat4(m);
+      const off = positions.length / 3;
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        let x = mesh.positions[i], y = mesh.positions[i + 1], z = mesh.positions[i + 2];
+        // Subtle angular rock-chiseling warp so slabs feel like hand-carved stone fragments, not boxes!
+        if (rockWarp > 0) {
+          const ch1 = Math.sin(x * 9.5 + y * 7.2 + tx * 11.0) * Math.cos(z * 8.8 - x * 6.4);
+          const ch2 = Math.cos(y * 10.4 - z * 7.6 + tz * 9.0) * Math.sin(x * 7.8 + z * 6.2);
+          x += mesh.normals[i]     * ch1 * rockWarp;
+          y += mesh.normals[i + 1] * ch2 * rockWarp * 0.7;
+          z += mesh.normals[i + 2] * (ch1 - ch2) * 0.5 * rockWarp;
         }
-      }
-      for (let j = 0; j < gridN - 1; j++) {
-        for (let i = 0; i < gridN - 1; i++) {
-          const a = vertOffset + j * gridN + i;
-          const b = a + 1, c = a + gridN + 1, d = a + gridN;
-          indices.push(a, b, c, a, c, d);
+        let wx = m[0] * x + m[4] * y + m[8]  * z + m[12];
+        let wy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+        let wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+        let nx = mesh.normals[i], ny = mesh.normals[i + 1], nz = mesh.normals[i + 2];
+        let wnx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
+        let wny = nm[1] * nx + nm[4] * ny + nm[7] * nz;
+        let wnz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
+        const nl = Math.hypot(wnx, wny, wnz) || 1;
+        wnx /= nl; wny /= nl; wnz /= nl;
+
+        if (!isHoriz) {
+          const rxp = -wz, rzp = wx;
+          const rnx = -wnz, rnz = wnx;
+          wx = rxp; wz = rzp;
+          wnx = rnx; wnz = rnz;
         }
+        positions.push(wx, wy, wz);
+        normals.push(wnx, wny, wnz);
       }
-      vertOffset += gridN * gridN;
+      for (let i = 0; i < mesh.indices.length; i++) indices.push(off + mesh.indices[i]);
     }
 
-    // Twin 3D Forged Brass Tesla Conductor Coils + Glowing Plasma Emitter Domes on Firing Axis!
-    function pushTriOutward(i0, i1, i2, ox, oy, oz) {
-      const p0x = positions[i0 * 3], p0y = positions[i0 * 3 + 1], p0z = positions[i0 * 3 + 2];
-      const e1x = positions[i1 * 3] - p0x, e1y = positions[i1 * 3 + 1] - p0y, e1z = positions[i1 * 3 + 2] - p0z;
-      const e2x = positions[i2 * 3] - p0x, e2y = positions[i2 * 3 + 1] - p0y, e2z = positions[i2 * 3 + 2] - p0z;
-      const cxp = e1y * e2z - e1z * e2y, cyp = e1z * e2x - e1x * e2z, czp = e1x * e2y - e1y * e2x;
-      if (cxp * ox + cyp * oy + czp * oz >= 0) indices.push(i0, i1, i2);
-      else indices.push(i0, i2, i1);
+    function pushFlatTri(p0, p1, p2, ox, oy, oz) {
+      const rot = (p) => (isHoriz ? p : [-p[2], p[1], p[0]]);
+      const a = rot(p0), b = rot(p1), c = rot(p2);
+      const o = rot([ox, oy, oz]);
+      const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+      const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      let pb = b, pc = c;
+      if (nx * o[0] + ny * o[1] + nz * o[2] < 0) {
+        pb = c; pc = b;
+        nx = -nx; ny = -ny; nz = -nz;
+      }
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const base = positions.length / 3;
+      positions.push(a[0], a[1], a[2], pb[0], pb[1], pb[2], pc[0], pc[1], pc[2]);
+      normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      indices.push(base, base + 1, base + 2);
     }
 
-    const coilDirs = isHoriz ? [[1, 0, 0], [-1, 0, 0]] : [[0, 0, 1], [0, 0, -1]];
-    const cSegs = 14;
-    // Lathe profile: [axisDist, radius, normAxis, normRad]
-    const coilProfile = [
-      [0.420, 0.232, 0.0, 1.0],
-      [0.456, 0.232, 0.3, 0.95],
-      [0.464, 0.184, 0.85, 0.52],
-      [0.484, 0.184, 0.0, 1.0],
-      [0.488, 0.130, 0.0, 1.0],
-      [0.504, 0.130, 0.0, 1.0],
-      [0.508, 0.152, 0.3, 0.95],
-      [0.524, 0.146, 0.7, 0.7],
-      [0.526, 0.095, 0.85, 0.52],
-      [0.546, 0.068, 0.90, 0.44],
-      [0.558, 0.022, 0.98, 0.20]
+    // 1) Blazing Recessed Inner Turquoise-Cyan Plasma Core (strictly inside maxAbs <= 0.436!)
+    const coreMesh = createRoundedBoxMesh(0.434, 0.434, 0.434, 0.068, 4);
+    pushTransformedMesh(coreMesh, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0);
+
+    // 2) 10 Asymmetric Sculpted Dark-Slate Rock Slabs (outer faces reach 0.484..0.489, sharp chiseled bevels!)
+    // Carefully composed to avoid any straight '+' gift-box cross: staggered sizes & diagonal tilts create
+    // an authentic Afanasenko.art zig-zagging turquoise plasma chasm along X (rotated to Z for beam_v)!
+    const rockSlabs = [
+      // Upper-Front-Center-Left HERO MONOLITH (iconic chunky dark cube slab facing camera!)
+      { c: [-0.105,  0.224,  0.278], h: [0.275, 0.258, 0.204], r: 0.036, rot: [ 0.025,  0.075,  0.018] },
+      // Upper-Front-Far-Left Chiseled Corner Wedge
+      { c: [-0.388,  0.236,  0.305], h: [0.098, 0.244, 0.174], r: 0.028, rot: [ 0.048, -0.140,  0.042] },
+      // Upper-Front-Right Diagonal Shattered Slab (creates sweeping angled canyon on front-right!)
+      { c: [ 0.328,  0.232,  0.295], h: [0.156, 0.248, 0.184], r: 0.032, rot: [ 0.042, -0.165, -0.036] },
+      // Upper-Back-Left Broad Angled Slab (staggered opposite hero front slab -> zig-zag lightning rift!)
+      { c: [-0.258,  0.228, -0.278], h: [0.226, 0.254, 0.202], r: 0.035, rot: [-0.035, -0.110,  0.028] },
+      // Upper-Back-Right Chiseled Monolith Slab
+      { c: [ 0.215,  0.226, -0.280], h: [0.264, 0.256, 0.200], r: 0.036, rot: [-0.028,  0.125, -0.024] },
+      // Lower-Front-Left Shattered Base Slab
+      { c: [-0.272, -0.248,  0.282], h: [0.208, 0.234, 0.198], r: 0.034, rot: [-0.028,  0.085, -0.024] },
+      // Lower-Front-Right Heavy Base Slab
+      { c: [ 0.208, -0.246,  0.278], h: [0.268, 0.236, 0.202], r: 0.035, rot: [-0.022, -0.095,  0.026] },
+      // Lower-Back-Left Heavy Base Slab
+      { c: [-0.208, -0.246, -0.278], h: [0.268, 0.236, 0.202], r: 0.035, rot: [ 0.022,  0.095, -0.024] },
+      // Lower-Back-Right Shattered Base Slab
+      { c: [ 0.272, -0.248, -0.282], h: [0.208, 0.234, 0.198], r: 0.034, rot: [ 0.028, -0.085,  0.024] },
+      // Small Dramatic Angular Floating Rock Splinter bridging back-center edge slightly
+      { c: [ 0.025,  0.295, -0.345], h: [0.105, 0.175, 0.125], r: 0.026, rot: [-0.065,  0.220,  0.045] }
     ];
 
-    for (let cd = 0; cd < coilDirs.length; cd++) {
-      const [dx, dy, dz] = coilDirs[cd];
-      const ux = isHoriz ? 0 : 1, uy = 0, uz = isHoriz ? 1 : 0;
-      const vx = 0, vy = 1, vz = 0;
-      const pLen = coilProfile.length;
-      const cStart = positions.length / 3;
-      for (let k = 0; k < cSegs; k++) {
-        const ang = (k / cSegs) * Math.PI * 2;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const rx = ux * ca + vx * sa, ry = uy * ca + vy * sa, rz = uz * ca + vz * sa;
-        for (let p = 0; p < pLen; p++) {
-          const [ad, ar, na, nr] = coilProfile[p];
-          positions.push(dx * ad + rx * ar, dy * ad + ry * ar, dz * ad + rz * ar);
-          let nx = dx * na + rx * nr, ny = dy * na + ry * nr, nz = dz * na + rz * nr;
-          const nl = Math.hypot(nx, ny, nz) || 1;
-          normals.push(nx / nl, ny / nl, nz / nl);
-        }
-      }
-      const tipIdx = positions.length / 3;
-      positions.push(dx * 0.562, dy * 0.562, dz * 0.562);
-      normals.push(dx, dy, dz);
+    for (let i = 0; i < rockSlabs.length; i++) {
+      const s = rockSlabs[i];
+      const slabMesh = createRoundedBoxMesh(s.h[0], s.h[1], s.h[2], s.r, 2);
+      pushTransformedMesh(slabMesh, s.c[0], s.c[1], s.c[2], s.rot[0], s.rot[1], s.rot[2], 1, 1, 1, 0.014);
+    }
 
-      for (let k = 0; k < cSegs; k++) {
-        const k2 = (k + 1) % cSegs;
-        for (let p = 0; p < pLen - 1; p++) {
-          const a0 = cStart + k * pLen + p, a1 = a0 + 1;
-          const b0 = cStart + k2 * pLen + p, b1 = b0 + 1;
-          const ox = normals[a0 * 3] + normals[b0 * 3] + normals[a1 * 3];
-          const oy = normals[a0 * 3 + 1] + normals[b0 * 3 + 1] + normals[a1 * 3 + 1];
-          const oz = normals[a0 * 3 + 2] + normals[b0 * 3 + 2] + normals[a1 * 3 + 2];
-          pushTriOutward(a0, b0, b1, ox, oy, oz);
-          pushTriOutward(a0, b1, a1, ox, oy, oz);
-        }
-        const t0 = cStart + k * pLen + (pLen - 1);
-        const t1 = cStart + k2 * pLen + (pLen - 1);
-        pushTriOutward(t0, t1, tipIdx, dx, dy, dz);
-      }
+    // 3) Twin Sleek Glowing Cyan Crystal Arrowheads emerging cleanly from the +/-X firing rift mouths!
+    const arrowSides = [1, -1];
+    for (let a = 0; a < arrowSides.length; a++) {
+      const sgn = arrowSides[a];
+      const tip  = [sgn * 0.542, 0.135,  0.000];
+      const bTop = [sgn * 0.435, 0.218,  0.000];
+      const bBot = [sgn * 0.435, 0.052,  0.000];
+      const bLft = [sgn * 0.445, 0.135, -0.092];
+      const bRgt = [sgn * 0.445, 0.135,  0.092];
+      const rear = [sgn * 0.390, 0.135,  0.000];
+      pushFlatTri(tip, bTop, bRgt, sgn,  0.6,  0.6);
+      pushFlatTri(tip, bRgt, bBot, sgn, -0.6,  0.6);
+      pushFlatTri(tip, bBot, bLft, sgn, -0.6, -0.6);
+      pushFlatTri(tip, bLft, bTop, sgn,  0.6, -0.6);
+      pushFlatTri(rear, bRgt, bTop, -sgn,  0.6,  0.6);
+      pushFlatTri(rear, bBot, bRgt, -sgn, -0.6,  0.6);
+      pushFlatTri(rear, bLft, bBot, -sgn, -0.6, -0.6);
+      pushFlatTri(rear, bTop, bLft, -sgn,  0.6, -0.6);
     }
 
     return {
@@ -1666,85 +1610,84 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                 + vec3(1.0, 0.58, 0.18) * sparkGlowProx * 0.42;
           }
 
-        // ---- SPECIAL POWER CUBE 2 & 3: AAA 3D BRASS-COILED TESLA RUNE BASALT CUBE (H / V!) ----
+        // ---- SPECIAL POWER CUBE 2 & 3: AAA 3D FRACTURED CHARCOAL-SLATE PLASMA MONOLITH (Afanasenko.art!) ----
         } else if (uTileType > 1.5 && uTileType < 3.5) {
           float isHoriz = uTileType < 2.5 ? 1.0 : 0.0;
-          float pulse = 0.55 + 0.45 * sin(uTime * 6.0);
+          float pulse = 0.55 + 0.45 * sin(uTime * 6.4);
+          float maxAbs = max(abs(vLocalPos.x), max(abs(vLocalPos.y), abs(vLocalPos.z)));
           float axCoord = isHoriz > 0.5 ? abs(vLocalPos.x) : abs(vLocalPos.z);
-          float axRad   = isHoriz > 0.5 ? length(vLocalPos.yz) : length(vLocalPos.xy);
+          float perpCoord = isHoriz > 0.5 ? abs(vLocalPos.z) : abs(vLocalPos.x);
+          float flowCoord = isHoriz > 0.5 ? vLocalPos.x : vLocalPos.z;
 
           vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
           float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
-          float d2 = max(dot(N, L2), 0.0) * 0.24;
+          float d2 = max(dot(N, L2), 0.0) * 0.22;
           vec3 H1 = normalize(L1 + V);
           vec3 Htop = normalize(Ltop + V);
           float ndh1 = max(dot(N, H1), 0.0001);
           float ndht = max(dot(N, Htop), 0.0001);
           float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
 
-          if (axCoord > 0.522 && axRad < 0.115) {
-            // 1) BLAZING ELECTRIC TURQUOISE-WHITE TESLA PLASMA EMITTER DOME!
-            float coreHot = pow(ndh1, 24.0) * 0.65 + (0.45 + 0.35 * pulse);
-            vec3 domeCol = mix(vec3(0.05, 0.88, 0.94), vec3(0.92, 1.00, 1.00), clamp(d1 * 0.55 + coreHot * 0.65, 0.0, 1.0));
-            col = domeCol + vec3(0.45, 1.0, 0.98) * pow(nv, 2.0) * 0.45;
+          // 1) Twin Sculpted Cyan Crystal Direction Arrowheads protruding cleanly from rift mouths!
+          float isCrystalTip = step(0.436, axCoord) * step(perpCoord, 0.096) * step(abs(vLocalPos.y - 0.135), 0.088);
 
-          } else if (axCoord > 0.484 && axCoord <= 0.507 && axRad < 0.145) {
-            // 2) RECESSED GLOWING PLASMA INSULATOR NECK RING
-            col = mix(vec3(0.02, 0.68, 0.82), vec3(0.68, 1.00, 0.98), clamp(0.42 + 0.48 * pulse + d1 * 0.25, 0.0, 1.0));
+          if (isCrystalTip > 0.5) {
+            float tipHot = smoothstep(0.440, 0.535, axCoord);
+            float surge = 0.5 + 0.5 * sin(axCoord * 22.0 - uTime * 11.0);
+            vec3 crysBase = mix(vec3(0.02, 0.84, 0.86), vec3(0.58, 1.00, 0.96), clamp(d1 * 0.50 + tipHot * 0.48 + surge * 0.22, 0.0, 1.0));
+            crysBase = mix(crysBase, vec3(0.96, 1.00, 1.00), clamp(pow(ndh1, 24.0) * 0.82 + tipHot * 0.42 + pulse * 0.14, 0.0, 1.0));
+            col = crysBase + vec3(0.32, 1.00, 0.94) * pow(nv, 2.0) * 0.42;
 
-          } else if (axCoord > 0.448) {
-            // 3) FORGED ANTIQUE-BRASS & COPPER TESLA CONDUCTOR COIL FINS + MOUNTING FLANGE
-            float isCopperFlange = 1.0 - smoothstep(0.456, 0.464, axCoord);
-            vec3 brassDark = mix(vec3(0.44, 0.25, 0.05), vec3(0.32, 0.15, 0.06), isCopperFlange);
-            vec3 brassLit  = mix(vec3(1.00, 0.84, 0.34), vec3(0.88, 0.54, 0.26), isCopperFlange);
-            float specM = pow(ndh1, 46.0) * 0.88 + pow(ndht, 26.0) * 0.32;
-            col = mix(brassDark, brassLit, clamp(d1 * 0.86 + d2 + 0.14, 0.0, 1.0))
-                + vec3(1.0, 0.97, 0.84) * specM
-                + vec3(0.18, 0.94, 0.92) * smoothstep(0.485, 0.525, axCoord) * (0.28 + 0.16 * pulse);
+          } else if (maxAbs < 0.438) {
+            // 2) BLAZING TURQUOISE-MINT INNER PLASMA ENERGY CORE (Deep Electric Glow Inside the Cracks!)
+            float surge = 0.5 + 0.5 * sin(abs(flowCoord) * 18.0 - uTime * 9.5);
+            float crossWave = 0.5 + 0.5 * sin((vLocalPos.x * 16.0 + vLocalPos.y * 12.0 - vLocalPos.z * 14.0) + uTime * 5.0);
+            float mainRift = 1.0 - smoothstep(0.012, 0.095, perpCoord);
+            float energyCore = clamp(mainRift * (0.68 + 0.32 * surge) + crossWave * 0.26 + pulse * 0.16, 0.0, 1.0);
+
+            vec3 deepTeal  = vec3(0.00, 0.54, 0.62);
+            vec3 neonMint  = vec3(0.10, 0.98, 0.84);
+            vec3 whiteHot  = vec3(0.94, 1.00, 0.98);
+
+            vec3 pCol = mix(deepTeal, neonMint, clamp(0.48 + crossWave * 0.42 + mainRift * 0.38, 0.0, 1.0));
+            pCol = mix(pCol, whiteHot, smoothstep(0.48, 0.90, energyCore));
+            col = pCol;
 
           } else {
-            // 4) CARVED DARK BASALT RUNE STONE + BLAZING TURQUOISE PLASMA CANYONS + GOLD RUNE TRIM!
-            vec3 ef = evalElecField(vLocalPos, isHoriz);
-            float crackD = ef.x;
-            float dAxis = ef.y;
-            float cid = ef.z;
+            // 3) DEEP MATTE CHARCOAL-SLATE CHISELED STONE SLABS (Exact High-Contrast Afanasenko.art Stone!)
+            // ZERO cyan wash on outer top/front faces — turquoise light strictly hugs inner canyon cliff walls!
+            float quadId = step(0.0, vLocalPos.x) * 1.4 + step(0.0, vLocalPos.z) * 2.3 + step(0.0, vLocalPos.y) * 0.9;
+            float slabTone = 0.92 + 0.11 * sin(quadId * 2.7 + 0.4);
+            float microGrain = sin(vLocalPos.x * 46.0 + vLocalPos.z * 39.0) * cos(vLocalPos.y * 42.0 - vLocalPos.x * 31.0);
+            float rockPit = smoothstep(0.58, 0.94, sin(vLocalPos.x * 22.0 - vLocalPos.z * 19.0) * sin(vLocalPos.y * 24.0 + vLocalPos.z * 16.0));
 
-            // Fine mineral basalt grain bump
-            float grain = sin(vLocalPos.x * 46.0 + vLocalPos.z * 39.0) * cos(vLocalPos.y * 44.0 - vLocalPos.x * 31.0);
-            float plateTone = 0.90 + 0.14 * sin(cid * 2.75 + 0.6);
-            float topFaceBias = smoothstep(0.45, 0.92, ln.y);
-            vec3 basaltDeep = vec3(0.105, 0.120, 0.158);
-            vec3 basaltMid  = vec3(0.275, 0.305, 0.365) * plateTone;
-            vec3 basaltTop  = vec3(0.445, 0.490, 0.560) * plateTone;
-            vec3 stoneBase = mix(basaltDeep, basaltMid, clamp(d1 * 0.84 + d2 + 0.10 + grain * 0.06, 0.0, 1.0));
-            stoneBase = mix(stoneBase, basaltTop, topFaceBias * (0.40 + 0.44 * d1));
+            vec3 charcoalDark = vec3(0.095, 0.108, 0.138);
+            vec3 charcoalMid  = vec3(0.210, 0.232, 0.278) * slabTone;
+            vec3 charcoalTop  = vec3(0.325, 0.355, 0.415) * slabTone;
 
-            float edgeCatch = (1.0 - flatMask) * smoothstep(0.056, 0.095, crackD) * (0.35 + 0.65 * max(N.y, 0.0));
-            stoneBase += vec3(0.68, 0.75, 0.85) * (edgeCatch * 0.32 + pow(ndh1, 38.0) * 0.20);
+            float topSlope = smoothstep(0.46, 0.92, ln.y);
+            vec3 stone = mix(charcoalDark, charcoalMid, clamp(d1 * 0.84 + d2 + 0.07 + microGrain * 0.04, 0.0, 1.0));
+            stone = mix(stone, charcoalTop, topSlope * (0.48 + 0.42 * d1));
+            stone *= (1.0 - rockPit * 0.18);
 
-            // Subtle inlaid antique-gold rune rails framing the primary firing channel on top face
-            float railCoord = isHoriz > 0.5 ? abs(vLocalPos.z) : abs(vLocalPos.x);
-            float goldRail = (1.0 - smoothstep(0.010, 0.022, abs(railCoord - 0.30))) * smoothstep(0.68, 0.92, an.y) * smoothstep(0.052, 0.075, crackD);
-            vec3 goldInlay = mix(vec3(0.46, 0.26, 0.05), vec3(1.00, 0.84, 0.32), clamp(d1 * 0.88 + 0.14, 0.0, 1.0))
-                           + vec3(1.0, 0.98, 0.84) * pow(ndh1, 44.0) * 0.68;
-            stoneBase = mix(stoneBase, goldInlay, goldRail * 0.88);
+            // Crisp stylized cool-silver edge-wear catchlight along outer stone bevels (hand-painted look!)
+            float outerBevel = (1.0 - smoothstep(0.84, 0.985, maxAxis)) * smoothstep(0.458, 0.482, maxAbs);
+            float edgeCatch = outerBevel * (0.35 + 0.65 * max(N.y, 0.0)) * (0.42 + 0.58 * d1);
+            stone += vec3(0.66, 0.72, 0.82) * (edgeCatch * 0.42 + pow(ndh1, 38.0) * 0.22 + pow(ndht, 28.0) * 0.10);
 
-            // Crisp turquoise bounce light on fractured rock lips
-            float cliffRim = (1.0 - smoothstep(0.044, 0.092, crackD)) * smoothstep(0.032, 0.056, crackD);
-            float glowSpill = (1.0 - smoothstep(0.046, 0.125, crackD)) * 0.28;
-            stoneBase += vec3(0.06, 0.95, 0.92) * (cliffRim * 0.88 + glowSpill) * (0.86 + 0.16 * pulse);
+            // STRICTLY LOCALIZED TURQUOISE-MINT CANYON WALL BOUNCE (ONLY inside recessed cleft walls < 0.464!)
+            float deepCliff = 1.0 - smoothstep(0.436, 0.464, maxAbs);
+            // Also detect inward-facing vertical cliff faces (normal pointing toward center of cube!)
+            float inwardWall = clamp(-dot(ln, normalize(vLocalPos + vec3(0.0001))), 0.0, 1.0);
+            float tightRim = (1.0 - smoothstep(0.436, 0.472, maxAbs)) * (0.30 + 0.85 * inwardWall);
+            float cliffLight = clamp(deepCliff * 1.05 + tightRim * 0.80, 0.0, 1.15) * (0.86 + 0.16 * pulse);
 
-            float flowCoord = isHoriz > 0.5 ? vLocalPos.x : (an.y > 0.7 ? vLocalPos.z : vLocalPos.y);
-            float surge = 0.5 + 0.5 * sin(abs(flowCoord) * 16.0 - uTime * 8.5);
-            float fissureMask = 1.0 - smoothstep(0.040, 0.060, crackD);
-            float midPlasma   = 1.0 - smoothstep(0.018, 0.046, crackD);
-            float hotCore     = 1.0 - smoothstep(0.006, 0.024, crackD);
+            vec3 aquaBounce = mix(vec3(0.02, 0.78, 0.78), vec3(0.42, 1.00, 0.92), clamp(deepCliff * 0.90, 0.0, 1.0));
+            stone += aquaBounce * cliffLight * 0.95;
 
-            vec3 plasmaCol = mix(vec3(0.00, 0.56, 0.76), vec3(0.12, 0.98, 0.90), midPlasma);
-            plasmaCol = mix(plasmaCol, vec3(0.94, 1.00, 0.99), clamp(hotCore * (0.84 + 0.22 * surge), 0.0, 1.0));
-            plasmaCol += vec3(0.45, 1.00, 0.96) * (1.0 - smoothstep(0.012, 0.060, dAxis)) * (0.20 + 0.24 * surge);
-
-            col = mix(stoneBase, plasmaCol, fissureMask);
+            // Delicate dark-indigo / cool rim ONLY on steep grazing silhouette
+            stone += vec3(0.18, 0.44, 0.64) * pow(nv, 3.6) * 0.22;
+            col = stone;
           }
 
         // ---- SPECIAL POWER CUBE 4: AAA ROYAL CROWN-CUT CHROMATIC DISPERSION DIAMOND PRISM (joker!) ----

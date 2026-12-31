@@ -1050,73 +1050,107 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
       if (overlays.electricCubes && overlays.electricCubes.length) {
         const tSec = now * 0.001;
-        const snapStep = Math.floor(now / 58);
+        const snapStep = Math.floor(now / 52);
         const hash = (n) => {
           const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
           return s - Math.floor(s);
         };
 
         overlays.electricCubes.forEach((ec) => {
-          const pCen = projectWorldPoint(ec.x, ec.y + 0.12, ec.z);
+          const pCen = projectWorldPoint(ec.x, ec.y + 0.26 * ec.sc, ec.z);
           if (!pCen) return;
           const isH = ec.axis === 'h';
-          // Anchor directly on the twin 3D forged brass Tesla emitter domes!
+          // Anchor cleanly onto the twin crystalline arrow tips emerging from the fractured plasma rift!
           const pA = isH
-            ? projectWorldPoint(ec.x - 0.54 * ec.sc, ec.y, ec.z)
-            : projectWorldPoint(ec.x, ec.y, ec.z - 0.54 * ec.sc);
+            ? projectWorldPoint(ec.x - 0.53 * ec.sc, ec.y + 0.16 * ec.sc, ec.z)
+            : projectWorldPoint(ec.x, ec.y + 0.16 * ec.sc, ec.z - 0.53 * ec.sc);
           const pB = isH
-            ? projectWorldPoint(ec.x + 0.54 * ec.sc, ec.y, ec.z)
-            : projectWorldPoint(ec.x, ec.y, ec.z + 0.54 * ec.sc);
+            ? projectWorldPoint(ec.x + 0.53 * ec.sc, ec.y + 0.16 * ec.sc, ec.z)
+            : projectWorldPoint(ec.x, ec.y + 0.16 * ec.sc, ec.z + 0.53 * ec.sc);
           if (!pA || !pB) return;
 
           const unitPx = Math.max(30, (pCen.scale || 34) * 1.62) * (ec.sc || 1);
-          const pulse = 0.86 + 0.16 * Math.sin(tSec * 7.2 + ec.seed);
+          const pulse = 0.86 + 0.16 * Math.sin(tSec * 7.6 + ec.seed);
 
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
 
-          // 1) Soft localized turquoise plasma glow directly on the 3D Tesla emitter domes
-          const domeR = Math.max(4.5, unitPx * 0.14) * pulse;
-          [pA, pB].forEach((ep) => {
-            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, domeR * 1.55);
-            g.addColorStop(0, 'rgba(235, 255, 254, 0.82)');
-            g.addColorStop(0.40, 'rgba(22, 240, 230, 0.44)');
+          // 1) Subtle deep-core turquoise aura (keeps dark charcoal rock faces razor-sharp & high-contrast!)
+          const coreR = Math.max(10, unitPx * 0.30) * pulse;
+          const cg = ctx.createRadialGradient(pCen.x, pCen.y, 1, pCen.x, pCen.y, coreR);
+          cg.addColorStop(0, 'rgba(130, 255, 240, 0.18)');
+          cg.addColorStop(0.55, 'rgba(10, 230, 214, 0.08)');
+          cg.addColorStop(1, 'rgba(0, 190, 215, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(pCen.x, pCen.y, coreR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2) Twin crystal arrowhead plasma glints at firing exits!
+          const tipR = Math.max(4.5, unitPx * 0.13) * pulse;
+          [pA, pB].forEach((ep, idx) => {
+            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, tipR * 1.35);
+            g.addColorStop(0, 'rgba(245, 255, 255, 0.72)');
+            g.addColorStop(0.45, 'rgba(20, 248, 224, 0.30)');
             g.addColorStop(1, 'rgba(0, 195, 220, 0)');
             ctx.fillStyle = g;
             ctx.beginPath();
-            ctx.arc(ep.x, ep.y, domeR * 1.55, 0, Math.PI * 2);
+            ctx.arc(ep.x, ep.y, tipR * 1.35, 0, Math.PI * 2);
             ctx.fill();
+            const tw = 0.55 + 0.45 * Math.sin(tSec * 8.5 + ec.seed + idx * 1.9);
+            drawStar4(ep.x, ep.y, tipR * 0.80 * tw, tipR * 0.18 * tw, tSec * 1.4 + idx, '#E8FFFF', 0.74 * tw);
           });
 
-          // 2) Delicate high-voltage organic plasma arc leaping cleanly between the two 3D brass Tesla coils!
+          // 3) Twin live high-voltage forked cyan plasma arcs dancing across the fractured canyon!
           const dx = pB.x - pA.x, dy = pB.y - pA.y;
           const len = Math.hypot(dx, dy) || 1;
           const nx = -dy / len, ny = dx / len;
-          const segs = 7;
-          const pts = [];
-          const arcKey = snapStep * 13.7 + ec.seed * 7.3;
-          for (let k = 0; k <= segs; k++) {
-            const u = k / segs;
-            const env = Math.sin(u * Math.PI);
-            const jag = (hash(arcKey + k * 4.19) - 0.5) * unitPx * 0.11 * env;
-            const archLift = -unitPx * 0.08 * env;
-            pts.push({
-              x: pA.x + dx * u + nx * jag,
-              y: pA.y + dy * u + ny * jag + archLift
-            });
-          }
+          const segs = 8;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = 'rgba(24, 244, 232, 0.50)';
-          ctx.lineWidth = Math.max(2.0, unitPx * 0.044);
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
-          ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(242, 255, 254, 0.92)';
-          ctx.lineWidth = Math.max(0.95, unitPx * 0.016);
-          ctx.stroke();
+          for (let strand = 0; strand < 2; strand++) {
+            const pts = [];
+            const arcKey = snapStep * 13.7 + ec.seed * 7.3 + strand * 31.1;
+            const amp = strand === 0 ? 0.115 : 0.085;
+            const lift = strand === 0 ? -0.065 : 0.025;
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const env = Math.sin(u * Math.PI);
+              const jag = (hash(arcKey + k * 4.19) - 0.5) * unitPx * amp * env;
+              pts.push({
+                x: pA.x + dx * u + nx * jag,
+                y: pA.y + dy * u + ny * jag + unitPx * lift * env
+              });
+            }
+            ctx.strokeStyle = strand === 0 ? 'rgba(18, 248, 234, 0.58)' : 'rgba(56, 232, 255, 0.34)';
+            ctx.lineWidth = Math.max(1.8, unitPx * (strand === 0 ? 0.048 : 0.030));
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+            ctx.stroke();
+
+            ctx.strokeStyle = strand === 0 ? 'rgba(245, 255, 255, 0.96)' : 'rgba(204, 255, 252, 0.72)';
+            ctx.lineWidth = Math.max(0.85, unitPx * (strand === 0 ? 0.018 : 0.011));
+            ctx.stroke();
+
+            // Delicate branching micro-spark jumping off the main arc onto a stone fissure edge!
+            if (strand === 0 && hash(arcKey + 99.1) > 0.32) {
+              const fi = 2 + Math.floor(hash(arcKey + 51.3) * 4);
+              const fp = pts[fi];
+              const side = hash(arcKey + 17.7) > 0.5 ? 1 : -1;
+              const bLen = unitPx * (0.14 + 0.08 * hash(arcKey + 63.2));
+              const mx = fp.x + nx * side * bLen * 0.52 + (hash(arcKey + 8.4) - 0.5) * 4;
+              const my = fp.y + ny * side * bLen * 0.52 + (hash(arcKey + 12.6) - 0.5) * 4;
+              const ex = fp.x + nx * side * bLen;
+              const ey = fp.y + ny * side * bLen;
+              ctx.strokeStyle = 'rgba(42, 250, 240, 0.65)';
+              ctx.lineWidth = Math.max(1.2, unitPx * 0.022);
+              ctx.beginPath();
+              ctx.moveTo(fp.x, fp.y); ctx.lineTo(mx, my); ctx.lineTo(ex, ey);
+              ctx.stroke();
+            }
+          }
 
           ctx.restore();
         });
