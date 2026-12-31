@@ -236,6 +236,15 @@
   const lobbyNavPalaceIconEl = document.getElementById('lobbyNavPalaceIcon');
   const lobbyNavPalacePipEl = document.getElementById('lobbyNavPalacePip');
   const lobbyHallCountTagEl = document.getElementById('lobbyHallCountTag');
+  const lobbyTabWardrobeBtn = document.getElementById('lobbyTabWardrobe');
+  const lobbyTabWardrobeIconEl = document.getElementById('lobbyTabWardrobeIcon');
+  const lobbyTabDailyBtn = document.getElementById('lobbyTabDaily');
+  const lobbyTabDailyIconEl = document.getElementById('lobbyTabDailyIcon');
+  const lobbyTabHomeBtn = document.getElementById('lobbyTabHome');
+  const lobbyTabHomeIconEl = document.getElementById('lobbyTabHomeIcon');
+  const lobbyTabQuestsBtn = document.getElementById('lobbyTabQuests');
+  const lobbyTabQuestsIconEl = document.getElementById('lobbyTabQuestsIcon');
+  const lobbyTabQuestsPipEl = document.getElementById('lobbyTabQuestsPip');
 
   // Royal Quests & Reward Chest Modal DOM
   const questsModalEl = document.getElementById('questsModal');
@@ -5407,7 +5416,7 @@
     if (lobbyStreakChipEl) lobbyStreakChipEl.classList.toggle('streak-hot', s >= 1);
     const tools = progress.tools || { hammer: 2, shuffle: 2 };
     if (lobbyToolsNumEl) lobbyToolsNumEl.textContent = `${(tools.hammer || 0) + (tools.shuffle || 0)}`;
-    if (lobbyBookSubTagEl) lobbyBookSubTagEl.textContent = `DÜNYA ${curW.id}`;
+    if (lobbyBookSubTagEl) lobbyBookSubTagEl.textContent = `D${curW.id}`;
 
     renderThroneHall(justBuiltHallId);
 
@@ -5775,6 +5784,10 @@
     if (hallChestPipEl) {
       hallChestPipEl.textContent = `${ready}`;
       hallChestPipEl.classList.toggle('hidden', ready <= 0);
+    }
+    if (lobbyTabQuestsPipEl) {
+      lobbyTabQuestsPipEl.textContent = `${ready}`;
+      lobbyTabQuestsPipEl.classList.toggle('hidden', ready <= 0);
     }
   }
 
@@ -7315,6 +7328,18 @@
   if (lobbyNavPalaceBtn) {
     lobbyNavPalaceBtn.addEventListener('click', () => openThroneHallModal());
   }
+  if (lobbyTabWardrobeBtn) {
+    lobbyTabWardrobeBtn.addEventListener('click', () => openWardrobeModal());
+  }
+  if (lobbyTabDailyBtn) {
+    lobbyTabDailyBtn.addEventListener('click', () => startDailyChallenge());
+  }
+  if (lobbyTabHomeBtn) {
+    lobbyTabHomeBtn.addEventListener('click', () => petLobbyFox());
+  }
+  if (lobbyTabQuestsBtn) {
+    lobbyTabQuestsBtn.addEventListener('click', () => openQuestsModal());
+  }
   if (lobbySoundBtn) {
     lobbySoundBtn.addEventListener('click', () => {
       progress.sound = !progress.sound;
@@ -7473,8 +7498,12 @@
   if (lobbyFlameIconEl) lobbyFlameIconEl.innerHTML = ICONS.flame(16);
   if (lobbyHammerIconEl) lobbyHammerIconEl.innerHTML = ICONS.hammer(16);
   if (throneHallCloseBtn) throneHallCloseBtn.innerHTML = ICONS.close(14);
-  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(24);
-  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(24);
+  if (lobbyNavBookIconEl) lobbyNavBookIconEl.innerHTML = ICONS.book(22);
+  if (lobbyNavPalaceIconEl) lobbyNavPalaceIconEl.innerHTML = ICONS.castle(26);
+  if (lobbyTabWardrobeIconEl) lobbyTabWardrobeIconEl.innerHTML = ICONS.wardrobe(22);
+  if (lobbyTabDailyIconEl) lobbyTabDailyIconEl.innerHTML = ICONS.daily(22);
+  if (lobbyTabHomeIconEl) lobbyTabHomeIconEl.innerHTML = ICONS.crown(26);
+  if (lobbyTabQuestsIconEl) lobbyTabQuestsIconEl.innerHTML = ICONS.questScroll(22);
   if (questsCloseBtn) questsCloseBtn.innerHTML = ICONS.close(14);
   if (preLevelCloseBtn) preLevelCloseBtn.innerHTML = ICONS.close(14);
   hammerIconEl.innerHTML = ICONS.hammer(18);

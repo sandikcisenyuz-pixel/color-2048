@@ -5490,3 +5490,501 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
     padding: 9px 14px;
   }
 }
+
+/* ============================================================================
+   PINTEREST ROYAL MATCH AAA UI OVERHAUL (LOBBY, GAMEPLAY HUD & DIALOGS)
+   Zero AI Slop · Pure Glossy Cobalt, Carved Gold & Warm Parchment
+   ============================================================================ */
+
+/* ---- 1. HOME LOBBY: FLUSH ROYAL-BLUE TOP HEADER & 2-TIER FOOTER ---- */
+.home-lobby {
+  padding: 0;
+}
+
+.home-lobby .lobby-inner {
+  max-width: 480px;
+  gap: 0;
+}
+
+.home-lobby .lobby-top-stack {
+  width: 100%;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    8px
+    max(10px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #3D8BFF 0%, #2058C7 56%, #133A8E 100%);
+  border-bottom: 3px solid #F7C948;
+  box-shadow:
+    0 4px 0 #0A1E52,
+    0 8px 20px rgba(0, 0, 0, 0.44),
+    inset 0 2px 0 rgba(196, 224, 255, 0.56);
+}
+
+.home-lobby .lobby-pill {
+  padding: 4px 10px 4px 6px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #FFFDF5 0%, #F4E6C4 100%);
+  border: 2.2px solid #F7C948;
+  box-shadow:
+    0 2.5px 0 #0C235E,
+    inset 0 2px 4px rgba(105, 62, 14, 0.24);
+}
+
+.home-lobby .lobby-pill-val {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #16306B;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92);
+  -webkit-text-stroke: 0;
+}
+
+.home-lobby .lobby-streak-pill.streak-hot {
+  background: linear-gradient(180deg, #FFF0B3 0%, #F6B93B 100%);
+  border-color: #FFF49A;
+}
+.home-lobby .lobby-streak-pill.streak-hot .lobby-pill-val {
+  color: #7A1A04;
+}
+
+.home-lobby .lobby-sound-btn {
+  width: 34px;
+  height: 34px;
+  border-color: #FFE48A;
+  box-shadow:
+    0 3px 0 #0A1E52,
+    inset 0 2px 0 rgba(255, 255, 255, 0.56);
+}
+
+/* Standing Royal Fox Centerpiece Above 2-Tier Royal Match Footer */
+.hall-fox-anchor {
+  top: 67.5%;
+  width: 146px;
+  height: 146px;
+  z-index: 8;
+}
+
+/* Sleek Royal Match Cream-Gold In-Room Furniture Micro-Tags */
+.hall-3d-tag.hall-tag-anchored {
+  background: linear-gradient(180deg, #FFFDF4 0%, #F3DFB0 100%);
+  border: 2px solid #E5A926;
+  color: #3E1C07;
+  box-shadow:
+    0 3px 0 #5C2B08,
+    0 6px 14px rgba(0, 0, 0, 0.42),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.90);
+}
+
+/* Compact Speech Bubble Cleanly Under Royal-Blue Top Bar */
+.lobby-center-stage.lobby-hall-window {
+  padding-top: 8px;
+}
+
+/* Two-Tier Royal Match Lobby Footer */
+.lobby-rm-footer {
+  width: 100%;
+  padding: 0;
+  gap: 8px;
+}
+
+.lobby-rm-action-row {
+  width: 100%;
+  padding: 0 12px 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px;
+  align-items: end;
+  gap: 10px;
+}
+
+.lobby-play-btn.lobby-rm-play {
+  height: 62px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 3.4px solid #FFE474;
+  background: linear-gradient(180deg, #7FF554 0%, #37C429 54%, #1D8D19 100%);
+  box-shadow:
+    0 0 0 2px #5A2804,
+    0 6px 0 #0F5210,
+    0 12px 24px rgba(0, 0, 0, 0.50),
+    inset 0 3px 0 rgba(236, 255, 224, 0.72);
+}
+.lobby-play-btn.lobby-rm-play:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 0 0 2px #5A2804,
+    0 3px 0 #0F5210,
+    0 6px 12px rgba(0, 0, 0, 0.45);
+}
+
+.lobby-rm-area-card {
+  position: relative;
+  height: 62px;
+  padding: 6px 8px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #FFF3C2 0%, #F6C556 54%, #D98E1B 100%);
+  border: 3px solid #FFE474;
+  box-shadow:
+    0 0 0 2px #5A2804,
+    0 6px 0 #7C3D04,
+    0 12px 22px rgba(0, 0, 0, 0.48),
+    inset 0 2.5px 0 rgba(255, 255, 240, 0.85);
+  cursor: pointer;
+  transition: transform 95ms ease, filter 120ms ease;
+}
+.lobby-rm-area-card:hover { filter: brightness(1.06); }
+.lobby-rm-area-card:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 2px #5A2804, 0 3px 0 #7C3D04;
+}
+
+.lobby-rm-area-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(74, 32, 4, 0.42));
+}
+
+.lobby-rm-area-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lobby-rm-area-lbl {
+  font-size: 11px;
+  color: #FFFFFF;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+
+.lobby-rm-area-pill {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #4E2206;
+  border: 1.4px solid rgba(255, 232, 148, 0.65);
+  color: #FFE878;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Signature Flush Royal-Blue & Gold 5-Tab Navigation Bar */
+.lobby-rm-tabbar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  padding: 4px 6px max(8px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #357DF0 0%, #1E54BF 54%, #11327C 100%);
+  border-top: 3px solid #F7C948;
+  box-shadow:
+    0 -5px 20px rgba(0, 0, 0, 0.48),
+    inset 0 2px 0 rgba(196, 224, 255, 0.50);
+}
+
+.lobby-rm-tab {
+  position: relative;
+  height: 52px;
+  padding: 4px 2px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: transparent;
+  border: 0;
+  border-right: 1.5px solid rgba(11, 30, 82, 0.48);
+  cursor: pointer;
+  transition: transform 95ms ease, filter 120ms ease;
+}
+.lobby-rm-tab:last-child { border-right: 0; }
+.lobby-rm-tab:hover { filter: brightness(1.12); }
+.lobby-rm-tab:active { transform: translateY(2px); }
+
+.lobby-rm-tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  filter: drop-shadow(0 2px 3px rgba(8, 22, 62, 0.52));
+}
+
+.lobby-rm-tab-lbl {
+  font-size: 9px;
+  color: #EAF3FF;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.lobby-rm-tab-sub {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: #0F2763;
+  border: 1px solid rgba(255, 226, 120, 0.65);
+  color: #FFE67C;
+  font-family: var(--font-display);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+/* Raised Golden-Crimson Center Home Crest Tab */
+.lobby-rm-tab-home.is-active {
+  height: 62px;
+  margin-top: -12px;
+  margin-left: 2px;
+  margin-right: 2px;
+  border-right: 0;
+  border-radius: 15px 15px 10px 10px;
+  background: linear-gradient(180deg, #F43F5E 0%, #C81E3A 56%, #8C0F24 100%);
+  border: 2.6px solid #FFE274;
+  box-shadow:
+    0 4px 0 #4F0712,
+    0 8px 18px rgba(0, 0, 0, 0.48),
+    inset 0 2px 0 rgba(255, 224, 232, 0.60);
+}
+.lobby-rm-tab-home.is-active .lobby-rm-tab-lbl {
+  color: #FFF6C8;
+  font-size: 9.6px;
+}
+
+/* ---- 2. GAMEPLAY TOP HUD: ROYAL BLUE GOLD ARCH + CREAM PARCHMENT WELLS ---- */
+.top-royal-arch {
+  padding: 6px 8px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #3D8BFF 0%, #2058C7 56%, #133A8E 100%);
+  border: 2.8px solid #F7C948;
+  box-shadow:
+    0 4px 0 #0A1E52,
+    0 10px 22px rgba(0, 0, 0, 0.48),
+    inset 0 2px 0 rgba(196, 224, 255, 0.54);
+}
+
+.top-royal-arch .menu-trigger-btn,
+.top-royal-arch .hud-book-btn {
+  border-color: #FFE48A;
+  box-shadow:
+    0 3.5px 0 #0A1E52,
+    inset 0 2px 0 rgba(255, 255, 255, 0.56);
+}
+
+/* Royal Match Warm Cream-Parchment Objective Well (Matches "Target" Box!) */
+.top-royal-arch .mini-objectives {
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF4 0%, #F5E5BC 100%);
+  border: 2.2px solid #E5A926;
+  box-shadow:
+    inset 0 3px 6px rgba(105, 62, 14, 0.28),
+    0 2.5px 0 #0C235E;
+  gap: 8px;
+}
+
+.top-royal-arch .mini-obj {
+  background: linear-gradient(180deg, #F3DBA8 0%, #DFBC78 100%);
+  border: 2px solid #C88B22;
+  box-shadow:
+    inset 0 2px 4px rgba(92, 46, 8, 0.24),
+    0 2px 0 #8F5A12;
+}
+
+.top-royal-arch .mini-obj.obj-done {
+  border-color: #36C231;
+  background: linear-gradient(180deg, #DFFCE0 0%, #9CF09A 100%);
+}
+
+/* Royal Match Cream-Parchment Moves Plaque with Cobalt Top Ribbon (Matches "Moves" Box!) */
+.moves-crest {
+  width: 58px;
+  height: 54px;
+  margin: -5px -1px -7px 0;
+  padding: 0;
+  border-radius: 15px;
+  justify-content: flex-start;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFDF6 0%, #F4E2B6 100%);
+  border: 2.8px solid #F7C948;
+  box-shadow:
+    0 4px 0 #0A1E52,
+    0 8px 16px rgba(0, 0, 0, 0.48),
+    inset 0 2px 4px rgba(112, 68, 18, 0.22);
+}
+
+.moves-crest-label {
+  width: 100%;
+  padding: 3px 2px 2px;
+  text-align: center;
+  background: linear-gradient(180deg, #4BA8FF 0%, #1F62D4 100%);
+  border-bottom: 1.8px solid #F7C948;
+  font-size: 8.2px;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+  text-shadow: 0 1px 0 #0C2560;
+}
+
+.moves-crest-num {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #16306B;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92);
+  -webkit-text-stroke: 0;
+}
+
+.moves-crest.moves-unlimited {
+  background: linear-gradient(180deg, #FFFDF4 0%, #F7DF9C 100%);
+}
+.moves-crest.moves-unlimited .moves-crest-label {
+  background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
+}
+.moves-crest.moves-unlimited .moves-crest-num {
+  color: #5C2804;
+}
+
+.moves-crest.moves-low {
+  background: linear-gradient(180deg, #FFF2F2 0%, #FECACA 100%);
+  border-color: #FEF08A;
+}
+.moves-crest.moves-low .moves-crest-label {
+  background: linear-gradient(180deg, #FF6B73 0%, #C81024 100%);
+}
+.moves-crest.moves-low .moves-crest-num {
+  color: #B91C1C;
+}
+
+/* Royal-Blue Carved Gold Dropdown Menu Panel */
+.royal-menu-panel {
+  background: linear-gradient(180deg, #2B69DB 0%, #17419C 58%, #0E296B 100%);
+  border: 3px solid #F7C948;
+  box-shadow:
+    0 6px 0 #0A1B47,
+    0 18px 36px rgba(0, 0, 0, 0.62),
+    inset 0 2px 0 rgba(196, 224, 255, 0.44);
+}
+
+/* ---- 3. GAMEPLAY BOTTOM DOCK: ROYAL BLUE GOLD TRAY + CIRCULAR BOOSTER ORBS ---- */
+.scepter-tray.bottom-thumb-dock {
+  background: linear-gradient(180deg, #367EF2 0%, #1E54BF 56%, #11327C 100%);
+  border: 2.8px solid #F7C948;
+  border-radius: 22px;
+  box-shadow:
+    0 4px 0 #0A1E52,
+    0 10px 22px rgba(0, 0, 0, 0.50),
+    inset 0 2px 0 rgba(196, 224, 255, 0.50);
+}
+
+.bottom-thumb-dock .next-caption {
+  color: #FFF4BA;
+  text-shadow: 0 1px 0 #0A1E52;
+}
+
+.bottom-thumb-dock .next-socket {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFFDF4 0%, #F0D9A3 100%);
+  border: 2.6px solid #FFE278;
+  box-shadow:
+    inset 0 2.5px 5px rgba(92, 46, 8, 0.34),
+    0 3px 0 #0C235E;
+}
+
+.bottom-thumb-dock .tool-btn-undo,
+.bottom-thumb-dock .tool-btn-hammer,
+.bottom-thumb-dock .tool-btn-shuffle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.8px solid #FFE278;
+  box-shadow:
+    0 4px 0 #0C235E,
+    0 6px 14px rgba(0, 0, 0, 0.42),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.58);
+}
+
+.bottom-thumb-dock .tool-btn-undo {
+  background: radial-gradient(circle at 36% 24%, #7DD3FC 0%, #2563EB 58%, #1E3A8A 100%);
+}
+.bottom-thumb-dock .tool-btn-hammer {
+  background: radial-gradient(circle at 36% 24%, #FDE047 0%, #F59E0B 56%, #B45309 100%);
+}
+.bottom-thumb-dock .tool-btn-shuffle {
+  background: radial-gradient(circle at 36% 24%, #67E8F9 0%, #0EA5E9 56%, #0369A1 100%);
+}
+
+.bottom-thumb-dock .tool-count {
+  background: linear-gradient(180deg, #6CE850 0%, #24A320 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 0 #0F5210, 0 3px 8px rgba(0, 0, 0, 0.40);
+}
+
+.scepter-super-orb {
+  background: radial-gradient(circle at 50% 42%, #2965D8 0%, #0E286B 100%);
+  border: 3.6px solid #FFE474;
+  box-shadow:
+    0 5px 0 #0A1E52,
+    0 12px 24px rgba(0, 0, 0, 0.56),
+    inset 0 3px 6px rgba(6, 18, 52, 0.72);
+}
+
+/* ---- 4. DOUBLE-FRAMED ROYAL MATCH DIALOG CARDS ---- */
+.royal-dialog {
+  border: 4px solid #F7C948;
+  box-shadow:
+    0 0 0 3px #1B4FB8,
+    0 0 0 5.5px #0A1D4D,
+    0 20px 44px rgba(0, 0, 0, 0.66),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.90);
+}
+
+.dialog-ribbon {
+  border: 3px solid #FFE474;
+  box-shadow:
+    0 4px 0 #0A1E52,
+    0 8px 18px rgba(0, 0, 0, 0.46),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.62);
+}
+
+.prelevel-goals-box {
+  background: linear-gradient(180deg, #F3DFB4 0%, #E3C382 100%);
+  border: 2.2px solid #D49A2A;
+  box-shadow: inset 0 3px 6px rgba(105, 62, 14, 0.24);
+}
+.prelevel-goals-kicker {
+  color: #5C2B08;
+}
+
+@media (max-height: 700px) {
+  .hall-fox-anchor {
+    top: 66%;
+    width: 130px;
+    height: 130px;
+  }
+  .lobby-play-btn.lobby-rm-play,
+  .lobby-rm-area-card {
+    height: 56px;
+  }
+  .lobby-rm-tab {
+    height: 46px;
+  }
+  .lobby-rm-tab-home.is-active {
+    height: 56px;
+    margin-top: -10px;
+  }
+}

@@ -401,32 +401,60 @@
             <div id="lobbyKingBubble" class="lobby-king-bubble lobby-bubble-below hidden" role="status" aria-live="polite"></div>
           </div>
 
-          <!-- Ultra-Clean Royal Match 3-Button Bottom Dock: DEKORE ET | BÖLÜM X OYNA | HARİTA -->
-          <div class="lobby-bottom-zone lobby-bottom-clean">
+          <!-- Authentic Royal Match 2-Tier Footer: Floating Play + Area Row & Sculpted Royal-Blue 5-Tab Nav Bar -->
+          <div class="lobby-bottom-zone lobby-bottom-clean lobby-rm-footer">
             <div id="lobbyStreakGiftHint" class="lobby-gift-hint hidden"></div>
-            <div class="lobby-dock-trio">
-              <button id="lobbyNavPalace" type="button" class="lobby-side-btn lobby-dekore-btn" title="Taht Salonu Dekorasyonu ve Güçler">
-                <span id="lobbyNavPalaceIcon" class="lobby-side-icon"></span>
-                <span class="lobby-side-lbl txt-outline">DEKORE ET</span>
-                <span id="lobbyHallCountTag" class="lobby-side-sub">0/8</span>
-                <span id="lobbyNavPalacePip" class="palace-ready-pip hidden">1</span>
-              </button>
 
+            <!-- Row 1: Iconic Carved-Gold Emerald Play Pill + Warm Cream-Gold Area/Salon Card -->
+            <div class="lobby-rm-action-row">
               <div class="lobby-hero-play-slot">
                 <span id="lobbyPlayDiffTag" class="lobby-play-diff hidden">ZOR BÖLÜM</span>
-                <button id="lobbyPlayBtn" type="button" class="royal-btn btn-green lobby-play-btn lobby-play-hero">
+                <button id="lobbyPlayBtn" type="button" class="royal-btn btn-green lobby-play-btn lobby-play-hero lobby-rm-play">
                   <span id="lobbyPlayLabel" class="lobby-play-main txt-outline">BÖLÜM 1</span>
                   <span id="lobbyPlaySub" class="lobby-play-sub">OYNA</span>
                 </button>
               </div>
 
-              <button id="lobbyNavBook" type="button" class="lobby-side-btn lobby-harita-btn" title="500 Bölümlük Krallık Kitabı, Günlük Yarış ve Düello">
-                <span id="lobbyNavBookIcon" class="lobby-side-icon"></span>
-                <span class="lobby-side-lbl txt-outline">HARİTA</span>
-                <span id="lobbyBookSubTag" class="lobby-side-sub">DÜNYA 1</span>
-                <span id="lobbyNavBookPip" class="palace-ready-pip hidden">1</span>
+              <button id="lobbyNavPalace" type="button" class="lobby-rm-area-card" title="Taht Salonu Dekorasyonu ve Güçler">
+                <span id="lobbyNavPalaceIcon" class="lobby-rm-area-icon"></span>
+                <span class="lobby-rm-area-text">
+                  <span class="lobby-rm-area-lbl txt-outline">SALON</span>
+                  <span id="lobbyHallCountTag" class="lobby-rm-area-pill">0/8</span>
+                </span>
+                <span id="lobbyNavPalacePip" class="palace-ready-pip hidden">1</span>
               </button>
             </div>
+
+            <!-- Row 2: Sculpted Royal-Blue & Gold 5-Tab Navigation Bar (Royal Match Signature Dock!) -->
+            <nav class="lobby-rm-tabbar" aria-label="Ana Lobi Gezinme">
+              <button id="lobbyTabWardrobe" type="button" class="lobby-rm-tab" title="Tilki Gardırobu">
+                <span id="lobbyTabWardrobeIcon" class="lobby-rm-tab-icon"></span>
+                <span class="lobby-rm-tab-lbl txt-outline">KOSTÜM</span>
+              </button>
+
+              <button id="lobbyTabDaily" type="button" class="lobby-rm-tab" title="Günlük Kraliyet Yarışı">
+                <span id="lobbyTabDailyIcon" class="lobby-rm-tab-icon"></span>
+                <span class="lobby-rm-tab-lbl txt-outline">GÜNLÜK</span>
+              </button>
+
+              <button id="lobbyTabHome" type="button" class="lobby-rm-tab lobby-rm-tab-home is-active" title="Kraliyet Taht Salonu">
+                <span id="lobbyTabHomeIcon" class="lobby-rm-tab-icon"></span>
+                <span class="lobby-rm-tab-lbl txt-outline">SARAY</span>
+              </button>
+
+              <button id="lobbyTabQuests" type="button" class="lobby-rm-tab" title="Kraliyet Görevleri">
+                <span id="lobbyTabQuestsIcon" class="lobby-rm-tab-icon"></span>
+                <span class="lobby-rm-tab-lbl txt-outline">GÖREV</span>
+                <span id="lobbyTabQuestsPip" class="palace-ready-pip hidden">1</span>
+              </button>
+
+              <button id="lobbyNavBook" type="button" class="lobby-rm-tab" title="500 Bölümlük Krallık Kitabı">
+                <span id="lobbyNavBookIcon" class="lobby-rm-tab-icon"></span>
+                <span class="lobby-rm-tab-lbl txt-outline">HARİTA</span>
+                <span id="lobbyBookSubTag" class="lobby-rm-tab-sub">D1</span>
+                <span id="lobbyNavBookPip" class="palace-ready-pip hidden">1</span>
+              </button>
+            </nav>
           </div>
         </div>
       </div>
