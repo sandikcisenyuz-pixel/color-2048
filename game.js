@@ -134,8 +134,14 @@
   const tutorialOkBtn = document.getElementById('tutorialOkBtn');
 
   const kingPanelEl = document.getElementById('kingPanel');
+  const kingTrailLayerEl = document.getElementById('kingTrailLayer');
+  const foxCallBadgeEl = document.getElementById('foxCallBadge');
+  const foxCallImgEl = document.getElementById('foxCallImg');
+  const kingSpeechWrapEl = document.getElementById('kingSpeechWrap');
+  const foxDiscoveryBtn = document.getElementById('foxDiscoveryBtn');
   const kingBtn = document.getElementById('kingBtn');
   const kingLeanEl = document.getElementById('kingLean');
+  const kingFacingEl = document.getElementById('kingFacing');
   const kingRigEl = document.getElementById('kingRig');
   const kingBubbleEl = document.getElementById('kingBubble');
   const kingFxLayerEl = document.getElementById('kingFxLayer');
@@ -182,6 +188,10 @@
   const lobbySoundBtn = document.getElementById('lobbySoundBtn');
   const lobbyCrownEmblemEl = document.getElementById('lobbyCrownEmblem');
   const lobbyWorldBannerEl = document.getElementById('lobbyWorldBanner');
+  const lobbyRoamStageEl = document.getElementById('lobbyRoamStage');
+  const lobbyTrailLayerEl = document.getElementById('lobbyTrailLayer');
+  const lobbyFoxActorEl = document.getElementById('lobbyFoxActor');
+  const lobbyFoxFacingEl = document.getElementById('lobbyFoxFacing');
   const lobbyKingImgEl = document.getElementById('lobbyKingImg');
   const lobbyKingBubbleEl = document.getElementById('lobbyKingBubble');
   const lobbyKingFxEl = document.getElementById('lobbyKingFx');
@@ -280,7 +290,8 @@
     quests: null,       // { wave: 1, items: [...], chestClaimed: false, bonusStars: 0 }
     foxSkin: 'royal',   // 'royal' | 'glacier' | 'volcano' | 'cosmos'
     endlessBest: 0,
-    endlessBestWorld: 1
+    endlessBestWorld: 1,
+    mapTreasuresClaimed: {}
   };
 
   function loadProgress() {
@@ -314,6 +325,9 @@
         }
         if (typeof d.endlessBestWorld === 'number' && d.endlessBestWorld >= 1) {
           progress.endlessBestWorld = Math.floor(d.endlessBestWorld);
+        }
+        if (d.mapTreasuresClaimed && typeof d.mapTreasuresClaimed === 'object') {
+          progress.mapTreasuresClaimed = d.mapTreasuresClaimed;
         }
       }
     } catch (_) {}
@@ -1046,6 +1060,7 @@
 
   function setKingBubble(text, sticky = false) {
     if (!text) return;
+    if (!foxOnStage && levelStatus === 'playing') return;
     clearTimeout(kingBubbleHideTimer);
     kingBubbleEl.textContent = text;
     kingBubbleEl.classList.remove('bubble-hidden', 'pop');
@@ -1191,7 +1206,7 @@
       if (questsModalEl && !questsModalEl.classList.contains('hidden')) return;
       if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) return;
       showFoxHint(false);
-    }, 7800);
+    }, 11500);
   }
 
   function evaluateSwipeDirection(dir) {
@@ -1330,20 +1345,21 @@
     if (!hint) return;
 
     if (hint.isBoosterTap) {
-      setKingBubble(fromPet ? 'Hehe! Güç Küpüne dokunup ortalığı patlatalım!' : 'İpucu: Parlayan Güç Küpüne dokunabilirsin!');
+      const msg = fromPet ? 'Hehe! Güç Küpüne dokunup ortalığı patlatalım!' : 'İpucu: Parlayan Güç Küpüne dokunabilirsin!';
+      summonFoxCameo('walk', { side: 'left', line: msg, mood: fromPet ? 'boop' : 'cheer', stayMs: 3200, fxCount: fromPet ? 8 : 0, withHearts: fromPet, forceWalk: true });
       if (swipeHintCueEl) {
         swipeHintCueEl.className = 'swipe-hint-cue hint-tap';
         swipeHintCueEl.innerHTML = `<span class="txt-outline">GÜÇ KÜPÜNE DOKUN!</span>`;
       }
     } else {
-      glanceKingDirection(hint.dir);
       let msg;
       if (hint.boosterCombo) msg = `${hint.label} kaydır! Efsane Güç Birleşimi hazır!`;
       else if (hint.maxGroup >= 4) msg = `${hint.label} kaydır! 4’lü dev kombo hazır!`;
       else if (hint.maxGroup === 3) msg = `${hint.label} kaydır, 3’lü harika eşleşme var!`;
       else if (hint.score >= 14) msg = `${hint.label} kaydırıp renkleri patlatalım!`;
       else msg = `${hint.label} kaydırarak yeni alan açabilirsin!`;
-      setKingBubble(msg);
+      summonFoxCameo('walk', { side: 'left', line: msg, mood: fromPet ? 'boop' : 'idle', stayMs: 3200, fxCount: fromPet ? 8 : 0, withHearts: fromPet, forceWalk: true });
+      glanceKingDirection(hint.dir);
       if (swipeHintCueEl) {
         swipeHintCueEl.className = `swipe-hint-cue hint-${hint.dir}`;
         swipeHintCueEl.innerHTML = `${buildHintArrowSvg(hint.dir)}<span class="txt-outline">${hint.label.toUpperCase()} KAYDIR</span>`;
@@ -1356,28 +1372,336 @@
   function petGameplayFox() {
     if (levelStatus !== 'playing') return;
     if (!tutorialOverlayEl.classList.contains('hidden')) return;
+    if (discoveryActive) {
+      catchFoxDiscovery();
+      return;
+    }
     if (kingReady) {
       castKingScepter();
       return;
     }
     playFoxChirp(true);
     haptic([10, 18, 12]);
-    clearTimeout(kingReactionTimer);
-    setKingMoodClass('boop');
-    spawnKingFx(8, true, kingFxLayerEl);
     showFoxHint(true);
-    kingReactionTimer = setTimeout(() => {
-      if (levelStatus === 'playing') syncKingBoardMood(false);
-    }, 1500);
+  }
+
+  // ---- ELEGANT 3D CAMEO FOX ENGINE (Serene Sky by Default; 3D Depth-Walk & Curved Swoop-Flight Cameos!) ----
+  const PAW_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="15.5" rx="5.2" ry="4.4" fill="#FDE047" stroke="#78350F" stroke-width="1.6"/><circle cx="6.2" cy="9.4" r="2.3" fill="#FEF08A" stroke="#78350F" stroke-width="1.4"/><circle cx="10.2" cy="6.6" r="2.3" fill="#FEF08A" stroke="#78350F" stroke-width="1.4"/><circle cx="14.2" cy="6.6" r="2.3" fill="#FEF08A" stroke="#78350F" stroke-width="1.4"/><circle cx="18.0" cy="9.4" r="2.3" fill="#FEF08A" stroke="#78350F" stroke-width="1.4"/></svg>';
+  const FROST_TRAIL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2V22M2 12H22M5 5L19 19M19 5L5 19" stroke="#BAE6FD" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="#FFFFFF"/></svg>';
+  const BUBBLE_TRAIL_SVG = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" fill="rgba(153,246,228,0.42)" stroke="#5EEAD4" stroke-width="1.8"/><circle cx="7.4" cy="7.2" r="2" fill="#FFFFFF"/></svg>';
+  const STAR_TRAIL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z" fill="#FEF08A" stroke="#A855F7" stroke-width="1.4"/></svg>';
+  const FLIGHT_STAR_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2Z" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/></svg>';
+  const BUTTERFLY_SVG = '<svg width="38" height="38" viewBox="0 0 44 44" fill="none"><defs><linearGradient id="bfWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFBEB"/><stop offset="45%" stop-color="#FACC15"/><stop offset="100%" stop-color="#F97316"/></linearGradient></defs><path d="M22 22C16 10 4 9 5 20C6 28 15 27 22 22Z" fill="url(#bfWing)" stroke="#7C2D12" stroke-width="2" stroke-linejoin="round"/><path d="M22 22C28 10 40 9 39 20C38 28 29 27 22 22Z" fill="url(#bfWing)" stroke="#7C2D12" stroke-width="2" stroke-linejoin="round"/><path d="M22 23C16 25 9 31 12 36C16 39 21 33 22 25Z" fill="#FDE047" stroke="#7C2D12" stroke-width="1.8"/><path d="M22 23C28 25 35 31 32 36C28 39 23 33 22 25Z" fill="#FDE047" stroke="#7C2D12" stroke-width="1.8"/><ellipse cx="22" cy="24" rx="2.6" ry="7.2" fill="#FFF7ED" stroke="#7C2D12" stroke-width="1.8"/><circle cx="13" cy="18" r="2.2" fill="#FFFFFF" opacity="0.88"/><circle cx="31" cy="18" r="2.2" fill="#FFFFFF" opacity="0.88"/></svg>';
+  const MAP_TREASURE_SVG = '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M14 2L17.2 10.6L26 14L17.2 17.4L14 26L10.8 17.4L2 14L10.8 10.6Z" fill="#FEF08A" stroke="#92400E" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="14" r="3.4" fill="#FFFFFF"/></svg>';
+
+  function getWorldTrailSvg(worldId) {
+    if (worldId === 2 || worldId === 9) return FROST_TRAIL_SVG;
+    if (worldId === 4) return BUBBLE_TRAIL_SVG;
+    if (worldId === 5 || worldId === 6 || worldId === 10) return STAR_TRAIL_SVG;
+    return PAW_SVG;
+  }
+
+  function spawnTrailMark(layerEl, xPx, yPx, worldId, customSvg = null) {
+    if (!layerEl) return;
+    const el = document.createElement('span');
+    el.className = 'fox-paw-step';
+    el.innerHTML = customSvg || getWorldTrailSvg(worldId);
+    el.style.left = `${xPx.toFixed(1)}px`;
+    el.style.top = `${yPx.toFixed(1)}px`;
+    layerEl.appendChild(el);
+    setTimeout(() => el.remove(), 1180);
+  }
+
+  function spawnFlightRibbon(fromX, toX, enter = true) {
+    if (!kingTrailLayerEl || !kingPanelEl) return;
+    const wId = worldDef ? worldDef.id : 1;
+    const steps = 6;
+    for (let i = 0; i < steps; i++) {
+      const f = i / (steps - 1);
+      setTimeout(() => {
+        const x = fromX + (toX - fromX) * f;
+        const arcY = enter
+          ? (16 + Math.sin((1 - f) * Math.PI * 0.5) * 4 + (1 - f) * 20)
+          : (42 - f * 38);
+        spawnTrailMark(kingTrailLayerEl, x, Math.max(8, arcY), wId, FLIGHT_STAR_SVG);
+      }, Math.round(f * 540));
+    }
+  }
+
+  let arenaFoxX = 0;
+  let foxOnStage = false;
+  let foxCameoMode = 'walk'; // 'walk' | 'fly'
+  let foxCameoSide = 'left'; // 'left' | 'right'
+  let foxDepartTimer = null;
+  let foxAnimTimer = null;
+  let arenaWalkEndTimer = null;
+  let discoveryActive = false;
+  let discoveryTimer = null;
+  let movesSinceDiscovery = 0;
+
+  const CAMEO_ANIM_CLASSES = [
+    'cameo-walk-in', 'cameo-walk-in-right',
+    'cameo-walk-out', 'cameo-walk-out-right',
+    'cameo-fly-in', 'cameo-fly-in-right',
+    'cameo-fly-out', 'cameo-fly-out-right'
+  ];
+
+  function getArenaFoxMaxX() {
+    const pw = (kingPanelEl && kingPanelEl.clientWidth) || 360;
+    const fw = (kingBtn && kingBtn.offsetWidth) || 100;
+    return Math.max(40, pw - fw - 10);
+  }
+
+  function syncArenaBubblePlacement(targetX) {
+    if (!kingPanelEl || !kingSpeechWrapEl) return;
+    const pw = kingPanelEl.clientWidth || 360;
+    const fw = (kingBtn && kingBtn.offsetWidth) || 100;
+    const maxX = Math.max(40, pw - fw - 10);
+    const onRight = targetX > maxX * 0.48;
+    kingPanelEl.classList.toggle('fox-on-right', onRight);
+    if (onRight) {
+      const rightPad = Math.max(fw + 12, Math.min(pw - 156, pw - targetX + 4));
+      kingSpeechWrapEl.style.left = '6px';
+      kingSpeechWrapEl.style.right = `${Math.round(rightPad)}px`;
+    } else {
+      const leftPad = Math.max(fw + 12, Math.min(pw - 156, targetX + fw + 10));
+      kingSpeechWrapEl.style.left = `${Math.round(leftPad)}px`;
+      kingSpeechWrapEl.style.right = '6px';
+    }
+  }
+
+  function setFoxInstantAway() {
+    clearTimeout(foxDepartTimer);
+    clearTimeout(foxAnimTimer);
+    clearTimeout(arenaWalkEndTimer);
+    foxOnStage = false;
+    if (kingBtn) {
+      kingBtn.classList.remove(...CAMEO_ANIM_CLASSES, 'fox-flying');
+    }
+    if (kingRigEl) kingRigEl.classList.remove('is-roaming');
+    if (kingPanelEl) kingPanelEl.classList.add('fox-away');
+    if (kingBubbleEl) kingBubbleEl.classList.add('bubble-hidden');
+  }
+
+  function dismissFoxCameo(overrideMode = null) {
+    if (!foxOnStage) return;
+    if (levelStatus === 'won' || levelStatus === 'celebrating' || levelStatus === 'lost') return;
+    if (discoveryActive) return;
+
+    clearTimeout(foxDepartTimer);
+    clearTimeout(foxAnimTimer);
+    const mode = overrideMode || foxCameoMode;
+    const onRight = foxCameoSide === 'right';
+    const pw = (kingPanelEl && kingPanelEl.clientWidth) || 360;
+    const fw = (kingBtn && kingBtn.offsetWidth) || 100;
+
+    if (kingBubbleEl) kingBubbleEl.classList.add('bubble-hidden');
+    if (kingBtn) {
+      kingBtn.classList.remove(...CAMEO_ANIM_CLASSES);
+      void kingBtn.offsetWidth;
+      const outCls = mode === 'fly'
+        ? (onRight ? 'cameo-fly-out-right' : 'cameo-fly-out')
+        : (onRight ? 'cameo-walk-out-right' : 'cameo-walk-out');
+      kingBtn.classList.add(outCls);
+      if (mode === 'fly') {
+        kingBtn.classList.add('fox-flying');
+        spawnFlightRibbon(arenaFoxX + fw * 0.5, onRight ? pw + 40 : -30, false);
+      } else if (kingRigEl) {
+        if (kingFacingEl) kingFacingEl.classList.toggle('face-left', !onRight);
+        kingRigEl.classList.add('is-roaming');
+      }
+    }
+
+    foxAnimTimer = setTimeout(() => {
+      foxOnStage = false;
+      if (kingBtn) kingBtn.classList.remove(...CAMEO_ANIM_CLASSES, 'fox-flying');
+      if (kingRigEl) kingRigEl.classList.remove('is-roaming');
+      if (kingPanelEl) kingPanelEl.classList.add('fox-away');
+    }, mode === 'fly' ? 790 : 750);
+  }
+
+  function summonFoxCameo(mode = 'walk', opts = {}) {
+    if (!kingBtn || !kingPanelEl) return;
+    const wId = worldDef ? worldDef.id : 1;
+    // In celestial / sky / cosmos worlds, regular walks naturally glide in 3D flight unless forceWalk is set!
+    const effMode = (!opts.forceWalk && (wId === 5 || wId === 6 || wId === 10)) ? 'fly' : (mode === 'fly' ? 'fly' : 'walk');
+    const maxX = getArenaFoxMaxX();
+    const chosenSide = opts.side === 'right'
+      ? 'right'
+      : opts.side === 'left'
+        ? 'left'
+        : (foxOnStage ? foxCameoSide : (foxCameoSide === 'left' ? 'right' : 'left'));
+    const targetX = chosenSide === 'right' ? maxX : 0;
+
+    clearTimeout(foxDepartTimer);
+    clearTimeout(foxAnimTimer);
+    clearTimeout(arenaWalkEndTimer);
+
+    const alreadySameSpot = foxOnStage && foxCameoSide === chosenSide && !kingPanelEl.classList.contains('fox-away');
+    foxOnStage = true;
+    foxCameoMode = effMode;
+    foxCameoSide = chosenSide;
+    arenaFoxX = targetX;
+
+    kingBtn.style.setProperty('--fox-move-ms', '0ms');
+    kingBtn.style.setProperty('--fox-x', `${targetX.toFixed(1)}px`);
+    syncArenaBubblePlacement(targetX);
+    if (kingFacingEl) kingFacingEl.classList.toggle('face-left', chosenSide === 'right');
+
+    kingPanelEl.classList.remove('fox-away');
+    kingBtn.classList.toggle('fox-flying', effMode === 'fly');
+
+    if (!alreadySameSpot) {
+      kingBtn.classList.remove(...CAMEO_ANIM_CLASSES);
+      void kingBtn.offsetWidth;
+      const inCls = effMode === 'fly'
+        ? (chosenSide === 'right' ? 'cameo-fly-in-right' : 'cameo-fly-in')
+        : (chosenSide === 'right' ? 'cameo-walk-in-right' : 'cameo-walk-in');
+      kingBtn.classList.add(inCls);
+
+      const pw = kingPanelEl.clientWidth || 360;
+      const fw = kingBtn.offsetWidth || 100;
+      const baseY = (kingPanelEl.clientHeight || 100) - 10;
+
+      if (effMode === 'fly') {
+        spawnFlightRibbon(chosenSide === 'right' ? pw * 0.25 : pw * 0.75, targetX + fw * 0.5, true);
+      } else if (kingRigEl) {
+        kingRigEl.classList.add('is-roaming');
+        // Perspective-approaching pawprints from horizon to perch!
+        const startX = chosenSide === 'right' ? pw + 10 : -10;
+        const endX = targetX + fw * 0.5;
+        [0.25, 0.55, 0.82].forEach((f, idx) => {
+          setTimeout(() => {
+            if (!foxOnStage) return;
+            spawnTrailMark(kingTrailLayerEl, startX + (endX - startX) * f, baseY - (idx % 2) * 4, wId);
+          }, Math.round(780 * f));
+        });
+        arenaWalkEndTimer = setTimeout(() => {
+          if (kingRigEl) kingRigEl.classList.remove('is-roaming');
+        }, 840);
+      }
+
+      foxAnimTimer = setTimeout(() => {
+        if (kingBtn) kingBtn.classList.remove(...CAMEO_ANIM_CLASSES);
+      }, 900);
+    }
+
+    if (opts.mood) setKingMoodClass(opts.mood);
+    if (opts.line) setKingBubble(KING_LINES[opts.line] ? pickLine(opts.line) : opts.line);
+    if (opts.fxCount > 0) spawnKingFx(opts.fxCount, Boolean(opts.withHearts), kingFxLayerEl);
+
+    if (!opts.keepStaying) {
+      const stay = opts.stayMs || 2800;
+      foxDepartTimer = setTimeout(() => dismissFoxCameo(effMode), stay);
+    }
+  }
+
+  function clearFoxDiscovery(animated = false) {
+    clearTimeout(discoveryTimer);
+    discoveryActive = false;
+    if (!foxDiscoveryBtn) return;
+    if (animated && !foxDiscoveryBtn.classList.contains('hidden')) {
+      foxDiscoveryBtn.classList.add('disc-leave');
+      setTimeout(() => {
+        foxDiscoveryBtn.classList.add('hidden');
+        foxDiscoveryBtn.classList.remove('disc-leave');
+      }, 390);
+    } else {
+      foxDiscoveryBtn.classList.add('hidden');
+      foxDiscoveryBtn.classList.remove('disc-leave');
+    }
+  }
+
+  function spawnFoxDiscovery() {
+    if (!foxDiscoveryBtn || levelStatus !== 'playing') return;
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) return;
+    if (!overlayEl.classList.contains('hidden') || !tutorialOverlayEl.classList.contains('hidden')) return;
+    if (discoveryActive) return;
+
+    discoveryActive = true;
+    movesSinceDiscovery = 0;
+    const onRightSide = foxCameoSide === 'left';
+    const discPct = onRightSide ? 58 : 42;
+    foxDiscoveryBtn.innerHTML = BUTTERFLY_SVG;
+    foxDiscoveryBtn.style.setProperty('--disc-x', `${discPct}%`);
+    foxDiscoveryBtn.classList.remove('hidden', 'disc-leave');
+
+    // Fox swoops gracefully in 3D flight beside the fluttering Golden Butterfly!
+    summonFoxCameo('fly', {
+      side: onRightSide ? 'right' : 'left',
+      mood: 'cheer',
+      line: 'Bak! Altın kelebek — çabuk dokun!',
+      keepStaying: true
+    });
+    playFoxChirp(false);
+
+    clearTimeout(discoveryTimer);
+    discoveryTimer = setTimeout(() => {
+      if (discoveryActive) {
+        clearFoxDiscovery(true);
+        dismissFoxCameo('fly');
+      }
+    }, 4500);
+  }
+
+  function catchFoxDiscovery() {
+    if (!discoveryActive) return;
+    clearFoxDiscovery(false);
+    playFoxChirp(true);
+    playCoinShimmer();
+    haptic([14, 22, 24]);
+    spawnKingFx(12, true, kingFxLayerEl);
+    spawnFoxStaffFlash();
+    addKingCharge(1, 2);
+    if (isEndlessMode) {
+      addEndlessScore(300);
+      showToast('TİLKİ KEŞFİ! +2 ASA & +300 PUAN!');
+    } else {
+      showToast('TİLKİ KEŞFİ! +2 ALTIN ASA!');
+    }
+    summonFoxCameo('fly', {
+      side: foxCameoSide,
+      mood: 'ecstatic',
+      line: 'Yaşasın! Altın kelebeği yakaladık!',
+      stayMs: 2200,
+      fxCount: 10
+    });
   }
 
   function triggerKingReaction(mood, lineOrKey, durationMs = 1350, fxCount = 0) {
     clearTimeout(kingReactionTimer);
-    setKingMoodClass(mood);
-    if (lineOrKey) setKingBubble(KING_LINES[lineOrKey] ? pickLine(lineOrKey) : lineOrKey);
-    if (fxCount > 0) spawnKingFx(fxCount);
+    const bigFlightEvent = (mood === 'ecstatic' || mood === 'cast' || lineOrKey === 'scepter' || lineOrKey === 'ready' || lineOrKey === 'clear4' || lineOrKey === 'combo' || lineOrKey === 'chest');
+    const warnEvent = (mood === 'panic');
+
+    // Keep the sky completely SERENE on routine 2-matches & minor bumps unless Fox is already on stage!
+    if (!bigFlightEvent && !warnEvent && !foxOnStage) {
+      return;
+    }
+
+    if (bigFlightEvent) {
+      summonFoxCameo('fly', {
+        side: foxCameoSide,
+        mood,
+        line: lineOrKey,
+        stayMs: Math.max(2400, durationMs + 700),
+        fxCount
+      });
+    } else if (warnEvent) {
+      summonFoxCameo('walk', {
+        side: 'left',
+        mood: 'panic',
+        line: lineOrKey,
+        stayMs: Math.max(2600, durationMs + 800),
+        forceWalk: true
+      });
+    } else {
+      setKingMoodClass(mood);
+      if (lineOrKey) setKingBubble(KING_LINES[lineOrKey] ? pickLine(lineOrKey) : lineOrKey);
+      if (fxCount > 0) spawnKingFx(fxCount);
+    }
+
     kingReactionTimer = setTimeout(() => {
-      if (levelStatus === 'playing') syncKingBoardMood(false);
+      if (levelStatus === 'playing' && foxOnStage) syncKingBoardMood(false);
     }, durationMs);
   }
 
@@ -1552,6 +1876,7 @@
     scepterOrbBtn.classList.toggle('ready', kingReady);
     kingReadyRibbonEl.classList.toggle('hidden', !kingReady);
     kingPanelEl.classList.toggle('king-power-ready', kingReady);
+    if (foxCallBadgeEl) foxCallBadgeEl.classList.toggle('is-ready', kingReady);
   }
 
   function updateSoundButton() {
@@ -2905,6 +3230,12 @@
     pendingPostMoveCheck = true;
     updateUndoButton();
     resetIdleHintTimer();
+    movesSinceDiscovery++;
+    if (movesSinceDiscovery >= 12 && !discoveryActive && levelStatus === 'playing') {
+      setTimeout(() => {
+        if (levelStatus === 'playing' && !discoveryActive && !foxOnStage) spawnFoxDiscovery();
+      }, 450);
+    }
     ensureLoop();
   }
 
@@ -3144,6 +3475,12 @@
     pendingPostMoveCheck = true;
     updateUndoButton();
     resetIdleHintTimer();
+    movesSinceDiscovery++;
+    if (movesSinceDiscovery >= 12 && !discoveryActive && levelStatus === 'playing') {
+      setTimeout(() => {
+        if (levelStatus === 'playing' && !discoveryActive && !foxOnStage) spawnFoxDiscovery();
+      }, 450);
+    }
     ensureLoop();
   }
 
@@ -3554,18 +3891,30 @@
             triggerHitStop(48);
             vfx.spawnFloatingText(fp.x, fp.z, 'EFSANE x4!', 'fire', 1.16);
             showToast('DÖRTLÜ! GÜNEŞ BOMBASI!');
-            triggerKingReaction('ecstatic', 'clear4', 1550, 9);
+            summonFoxCameo('fly', {
+              side: focusCell && focusCell.c >= 2 ? 'right' : 'left',
+              mood: 'ecstatic',
+              line: 'clear4',
+              stayMs: 2600,
+              fxCount: 9
+            });
           } else if (groupCount >= 2 || totalClearedGems >= 5) {
             triggerShake(0.14);
             triggerHitStop(46);
             vfx.spawnFloatingText(fp.x, fp.z, 'MUHTEŞEM!', 'prism', 1.12);
             showToast(totalClearedGems >= 6 ? 'MEGA KOMBO! JOKER!' : 'ÇİFTE KOMBO! YILDIRIM!');
-            triggerKingReaction('ecstatic', 'combo', 1500, 8);
+            summonFoxCameo('fly', {
+              side: focusCell && focusCell.c >= 2 ? 'right' : 'left',
+              mood: 'ecstatic',
+              line: 'combo',
+              stayMs: 2500,
+              fxCount: 8
+            });
           } else if (largestGroup === 3) {
             triggerHitStop(36);
             vfx.spawnFloatingText(fp.x, fp.z, comboStreak >= 2 ? `SÜPER x${comboStreak + 1}!` : 'HARİKA!', comboStreak >= 2 ? 'fire' : 'gold', comboStreak >= 2 ? 1.06 : 0.96);
             showToast('ÜÇLÜ PATLAMA!');
-            triggerKingReaction('cheer', 'clear3', 1200, 5);
+            if (foxOnStage) triggerKingReaction('cheer', 'clear3', 1200, 5);
           } else {
             if (comboStreak >= 2) {
               vfx.spawnFloatingText(fp.x, fp.z, `KOMBO x${comboStreak + 1}!`, 'gold', 0.92);
@@ -4116,11 +4465,10 @@
 
   function runVictoryFireworks(stars, bonusBlasts, leftoverMoves, hasMaxMoves) {
     levelStatus = 'celebrating';
+    clearFoxDiscovery(false);
     updateUndoButton();
-    syncKingBoardMood(false);
-    setKingBubble('Zafer şöleni başlasın!');
+    summonFoxCameo('fly', { side: 'left', mood: 'ecstatic', line: 'Zafer şöleni başlasın!', keepStaying: true, fxCount: 12 });
     showToast('ZAFER ŞÖLENİ!');
-    spawnKingFx(12);
     playScepterChime(0);
 
     // Pick diverse board targets (prefer occupied non-pillar tiles so fireworks shatter remaining cubes)
@@ -4341,12 +4689,17 @@
 
     playFanfare(false);
     haptic([24, 30, 24]);
-    syncKingBoardMood(false);
-    setKingBubble(
-      reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` :
-      reason === 'moves' ? 'Hamlemiz bitti! 3’lü ve 4’lü kombo kuralım!' :
-      'Tahta kilitlendi! Bir hamle geri alabiliriz.'
-    );
+    clearFoxDiscovery(false);
+    summonFoxCameo('walk', {
+      side: 'left',
+      mood: 'gameover',
+      line:
+        reason === 'rescue' ? `${worldDef.hazardName} yetişti! Tekrar deneyelim!` :
+        reason === 'moves' ? 'Hamlemiz bitti! 3’lü ve 4’lü kombo kuralım!' :
+        'Tahta kilitlendi! Bir hamle geri alabiliriz.',
+      keepStaying: true,
+      forceWalk: true
+    });
 
     overlayShareBtn.classList.add('hidden');
     if (lostStreakBackup > 0 && !isSeededRun()) {
@@ -4521,15 +4874,101 @@
     if (typeof loadLevel === 'function') {
       // keep clean sync
     }
+    clearFoxDiscovery(false);
+    movesSinceDiscovery = 0;
+    setFoxInstantAway();
     if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) {
       if (!isSeededRun()) showTutorialIfNeeded(levelDef.id);
       resetIdleHintTimer();
+      // Graceful 3D Depth-Walk welcome cameo on level start -> smoothly steps back off-stage!
+      const introLine = duelTarget ? `Hedef: ${duelTarget.targetMoves} hamleyi geçip düelloyu kazan!` : levelDef.tip;
+      summonFoxCameo(levelDef.rescue ? 'walk' : 'walk', {
+        side: 'left',
+        mood: levelDef.rescue ? 'panic' : 'cheer',
+        line: introLine,
+        stayMs: 2900,
+        forceWalk: true
+      });
     }
     ensureLoop();
   }
 
   let lobbyQuipTimer = null;
   let lobbyQuipIndex = 0;
+  let lobbyFoxX = 0;
+  let lobbyRoamTimer = null;
+  let lobbyWalkEndTimer = null;
+
+  function moveLobbyFoxTo(offsetPx, durationMs = 880, dropPaws = true) {
+    if (!lobbyFoxActorEl || !lobbyRoamStageEl) return;
+    const sw = lobbyRoamStageEl.clientWidth || 360;
+    const aw = lobbyFoxActorEl.offsetWidth || 184;
+    const maxOff = Math.max(36, Math.min(92, (sw - aw) * 0.48));
+    const clamped = Math.max(-maxOff, Math.min(maxOff, offsetPx));
+    const prevX = lobbyFoxX;
+    const delta = clamped - prevX;
+    lobbyFoxX = clamped;
+
+    if (lobbyFoxFacingEl && Math.abs(delta) > 4) {
+      lobbyFoxFacingEl.classList.toggle('face-left', delta < 0);
+    }
+    lobbyFoxActorEl.style.setProperty('--lobby-fox-ms', `${durationMs}ms`);
+    lobbyFoxActorEl.style.setProperty('--lobby-fox-x', `${clamped.toFixed(1)}px`);
+
+    if (Math.abs(delta) > 8 && lobbyKingImgEl) {
+      lobbyKingImgEl.classList.add('is-roaming');
+      clearTimeout(lobbyWalkEndTimer);
+      if (dropPaws && lobbyTrailLayerEl) {
+        const cx = sw * 0.5;
+        const baseY = (lobbyRoamStageEl.clientHeight || 180) - 16;
+        const wId = worldDef ? worldDef.id : 1;
+        [0.25, 0.55, 0.82].forEach((f, idx) => {
+          setTimeout(() => {
+            if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) return;
+            spawnTrailMark(lobbyTrailLayerEl, cx + prevX + delta * f, baseY - (idx % 2) * 6, wId);
+          }, Math.round(durationMs * f));
+        });
+      }
+      lobbyWalkEndTimer = setTimeout(() => {
+        if (lobbyKingImgEl) lobbyKingImgEl.classList.remove('is-roaming');
+      }, durationMs + 30);
+    }
+  }
+
+  function stopLobbyRoam() {
+    clearInterval(lobbyRoamTimer);
+    lobbyRoamTimer = null;
+  }
+
+  function startLobbyRoam() {
+    stopLobbyRoam();
+    // Keep Lobby Fox serene & centered — only walks/glides when the player taps the stage!
+    moveLobbyFoxTo(0, 320, false);
+  }
+
+  function handleLobbyStageTap(e) {
+    if (!lobbyRoamStageEl) return;
+    if (e.target.closest('button')) return;
+    if (e.target === lobbyKingImgEl) {
+      petLobbyFox();
+      return;
+    }
+    const rect = lobbyRoamStageEl.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    const targetOffset = relX - rect.width * 0.5;
+    if (lobbyTrailLayerEl) {
+      const ring = document.createElement('span');
+      ring.className = 'fox-call-ring';
+      ring.style.left = `${relX.toFixed(1)}px`;
+      ring.style.top = `${Math.max(24, Math.min(rect.height - 14, relY)).toFixed(1)}px`;
+      lobbyTrailLayerEl.appendChild(ring);
+      setTimeout(() => ring.remove(), 540);
+    }
+    playFoxChirp(false);
+    moveLobbyFoxTo(targetOffset, 620, true);
+    showLobbyFoxBubble('Geliyorum! Burayı birlikte keşfedelim!');
+  }
 
   function buildLobbyFoxLines() {
     const lines = [];
@@ -4604,6 +5043,7 @@
 
   function hideHomeLobby() {
     clearInterval(lobbyQuipTimer);
+    stopLobbyRoam();
     sceneEl.classList.remove('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
@@ -4670,6 +5110,8 @@
 
   function showHomeLobby() {
     closeRoyalMenu();
+    setFoxInstantAway();
+    clearFoxDiscovery(false);
     clearTimeout(idleHintTimer);
     clearFoxHint();
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
@@ -4678,6 +5120,7 @@
     sceneEl.classList.add('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.remove('hidden');
     startLobbyQuipCycle();
+    startLobbyRoam();
   }
 
   let pendingBriefingLevelId = 1;
@@ -5012,11 +5455,7 @@
         playQuestClaim();
         showToast('GÖREV TAMAMLANDI! ÖDÜLÜNÜ AL!');
       }
-      if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) {
-      if (e.key === 'Escape') closeWardrobeModal();
-      return;
-    }
-    if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
+      if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
         renderQuestsModal();
       }
     }
@@ -5276,6 +5715,7 @@
     if (kingSpriteEls.panic) kingSpriteEls.panic.src = activeSkin.sprites.panic;
     if (kingSpriteEls.gameover) kingSpriteEls.gameover.src = activeSkin.sprites.gameover;
     if (lobbyKingImgEl) lobbyKingImgEl.src = activeSkin.sprites.lobby;
+    if (foxCallImgEl) foxCallImgEl.src = activeSkin.sprites.idle;
   }
 
   function equipFoxSkin(skinId) {
@@ -5609,6 +6049,8 @@
     if (dockWorldsBtn) dockWorldsBtn.classList.toggle('dock-active', willShow);
   }
 
+  let mapFoxIdleTimer = null;
+
   function renderBookPage(pageIdx) {
     bookCurrentPage = Math.max(0, Math.min(BOOK_TOTAL_PAGES - 1, pageIdx));
     const startIdx = bookCurrentPage * BOOK_PER_PAGE;
@@ -5657,12 +6099,23 @@
     `;
     mapContentEl.appendChild(roadSvg);
 
-    // Populate the 6 Winding Level Nodes on this page
+    // Populate the 6 Winding Level Nodes on this page + Roaming Explorer Fox + Hidden Map Treasure!
+    clearInterval(mapFoxIdleTimer);
+    mapFoxIdleTimer = null;
+    const unlockedSlots = [];
+    let foxStartSlot = null;
+
     pageLevels.forEach((lv, i) => {
       const slot = BOOK_NODE_SLOTS[i] || BOOK_NODE_SLOTS[0];
       const unlocked = progress.exploreAll || lv.id <= progress.maxUnlocked;
       const stars = progress.stars[lv.id] || 0;
       const isCurrent = (!isDailyMode && lv.id === levelDef.id) || (lv.id === progress.maxUnlocked && stars === 0);
+
+      if (unlocked) {
+        const pt = { xPct: slot.x / 360 * 100, yPct: slot.y / 440 * 100, lv };
+        unlockedSlots.push(pt);
+        if (isCurrent) foxStartSlot = pt;
+      }
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -5693,13 +6146,123 @@
 
       if (unlocked) {
         btn.addEventListener('click', () => {
-          mapModalEl.classList.add('hidden');
-          if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
-          openPreLevelBriefing(lv.id);
+          const tx = slot.x / 360 * 100;
+          const ty = slot.y / 440 * 100;
+          walkMapFoxTo(tx, ty, () => {
+            clearInterval(mapFoxIdleTimer);
+            mapModalEl.classList.add('hidden');
+            if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
+            openPreLevelBriefing(lv.id);
+          });
         });
       }
       mapContentEl.appendChild(btn);
     });
+
+    // Spawn Roaming Explorer Fox on the active / highest unlocked node of this parchment spread!
+    let mapFoxEl = null;
+    let mapFoxPos = { x: 50, y: 50 };
+    let mapFoxBusy = false;
+
+    function walkMapFoxTo(tx, ty, onDone) {
+      if (!mapFoxEl) { if (onDone) onDone(); return; }
+      const dist = Math.hypot(tx - mapFoxPos.x, ty - mapFoxPos.y);
+      if (dist < 2.5) {
+        playFoxChirp(false);
+        if (onDone) setTimeout(onDone, 140);
+        return;
+      }
+      const prevX = mapFoxPos.x, prevY = mapFoxPos.y;
+      mapFoxBusy = true;
+      mapFoxEl.classList.toggle('face-left', tx < prevX);
+      mapFoxEl.classList.add('is-walking');
+      mapFoxPos = { x: tx, y: ty };
+      mapFoxEl.style.left = `${tx.toFixed(2)}%`;
+      mapFoxEl.style.top = `${ty.toFixed(2)}%`;
+      playFoxChirp(false);
+
+      // Leave 4 glowing golden pawprints along the parchment road!
+      [0.20, 0.44, 0.68, 0.90].forEach((f, idx) => {
+        setTimeout(() => {
+          if (!mapContentEl || mapModalEl.classList.contains('hidden')) return;
+          const paw = document.createElement('span');
+          paw.className = 'map-pawprint';
+          paw.innerHTML = PAW_SVG;
+          paw.style.left = `${(prevX + (tx - prevX) * f).toFixed(2)}%`;
+          paw.style.top = `${(prevY + (ty - prevY) * f - (idx % 2) * 1.4).toFixed(2)}%`;
+          mapContentEl.appendChild(paw);
+          setTimeout(() => paw.remove(), 1320);
+        }, Math.round(450 * f));
+      });
+
+      setTimeout(() => {
+        if (mapFoxEl) mapFoxEl.classList.remove('is-walking');
+        mapFoxBusy = false;
+        if (onDone) onDone();
+      }, 490);
+    }
+
+    if (unlockedSlots.length > 0) {
+      const startPt = foxStartSlot || unlockedSlots[unlockedSlots.length - 1];
+      mapFoxPos = { x: startPt.xPct, y: startPt.yPct };
+      mapFoxEl = document.createElement('div');
+      mapFoxEl.className = 'map-fox-walker';
+      mapFoxEl.style.left = `${startPt.xPct.toFixed(2)}%`;
+      mapFoxEl.style.top = `${startPt.yPct.toFixed(2)}%`;
+      mapFoxEl.innerHTML = `<span class="map-fox-shadow"></span><img class="map-fox-sprite" src="${getActiveFoxSkin().sprites.idle}" alt="Kaşif Tilki" />`;
+      mapContentEl.appendChild(mapFoxEl);
+
+      // Hidden Discoverable Map Treasure Sparkle on even pages (Page 1, 3, 5...)!
+      if (!progress.mapTreasuresClaimed) progress.mapTreasuresClaimed = {};
+      if (bookCurrentPage % 2 === 0 && !progress.mapTreasuresClaimed[bookCurrentPage]) {
+        const spots = [
+          { x: 182, y: 112 },
+          { x: 286, y: 182 },
+          { x: 86,  y: 204 }
+        ];
+        const sp = spots[bookCurrentPage % spots.length];
+        const spX = sp.x / 360 * 100;
+        const spY = sp.y / 440 * 100;
+        const trBtn = document.createElement('button');
+        trBtn.type = 'button';
+        trBtn.className = 'map-secret-treasure';
+        trBtn.style.left = `${spX.toFixed(2)}%`;
+        trBtn.style.top = `${spY.toFixed(2)}%`;
+        trBtn.title = 'Gizli Tilki Hazinesi! Dokun ve keşfet!';
+        trBtn.setAttribute('aria-label', 'Gizli Tilki Hazinesi');
+        trBtn.innerHTML = MAP_TREASURE_SVG;
+        trBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (progress.mapTreasuresClaimed[bookCurrentPage]) return;
+          trBtn.disabled = true;
+          walkMapFoxTo(spX, spY, () => {
+            progress.mapTreasuresClaimed[bookCurrentPage] = true;
+            const kind = bookCurrentPage % 3;
+            let rewardMsg = '+1 ALTIN ÇEKİÇ!';
+            if (kind === 0) {
+              progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + 1);
+            } else if (kind === 1) {
+              progress.tools.shuffle = Math.min(9, (progress.tools.shuffle || 0) + 1);
+              rewardMsg = '+1 KARIŞTIRICI!';
+            } else {
+              const q = ensureQuestsState();
+              q.bonusStars = (q.bonusStars || 0) + 1;
+              rewardMsg = '+1 BONUS YILDIZ!';
+            }
+            saveProgress();
+            playQuestClaim();
+            playFoxChirp(true);
+            haptic([14, 22, 26]);
+            trBtn.remove();
+            renderToolbelt();
+            syncBookHeaderStats();
+            showToast(`TİLKİ HAZİNESİ! ${rewardMsg}`);
+          });
+        });
+        mapContentEl.appendChild(trBtn);
+      }
+      // Explorer Fox calmly rests on active node — only walks with golden pawprints when player clicks a node or treasure!
+    }
   }
 
   function syncBookHeaderStats() {
@@ -6315,8 +6878,24 @@
   if (lobbyWardrobeBtn) {
     lobbyWardrobeBtn.addEventListener('click', () => openWardrobeModal());
   }
-  if (lobbyKingImgEl) {
+  if (lobbyRoamStageEl) {
+    lobbyRoamStageEl.addEventListener('click', (e) => handleLobbyStageTap(e));
+  } else if (lobbyKingImgEl) {
     lobbyKingImgEl.addEventListener('click', () => petLobbyFox());
+  }
+  if (foxCallBadgeEl) {
+    foxCallBadgeEl.addEventListener('click', () => {
+      if (levelStatus !== 'playing') return;
+      petGameplayFox();
+      stageWrap.focus({ preventScroll: true });
+    });
+  }
+  if (foxDiscoveryBtn) {
+    foxDiscoveryBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      catchFoxDiscovery();
+      stageWrap.focus({ preventScroll: true });
+    });
   }
   if (menuWardrobeBtn) {
     menuWardrobeBtn.addEventListener('click', () => openWardrobeModal());
@@ -6402,12 +6981,16 @@
     });
   }
   mapCloseBtn.addEventListener('click', () => {
+    clearInterval(mapFoxIdleTimer);
     mapModalEl.classList.add('hidden');
     if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
   });
   mapModalEl.addEventListener('click', (e) => {
-    if (e.target === mapModalEl) mapModalEl.classList.add('hidden');
+    if (e.target === mapModalEl) {
+      clearInterval(mapFoxIdleTimer);
+      mapModalEl.classList.add('hidden');
+    }
   });
   exploreToggleBtn.addEventListener('click', () => {
     progress.exploreAll = !progress.exploreAll;
@@ -6481,7 +7064,10 @@
     stageWrap.focus({ preventScroll: true });
   });
 
-  window.addEventListener('resize', () => renderNow());
+  window.addEventListener('resize', () => {
+    renderNow();
+    syncArenaBubblePlacement(arenaFoxX);
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) ensureLoop();
   });
