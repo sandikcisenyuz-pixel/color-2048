@@ -160,8 +160,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       const kr = kingBtnEl.getBoundingClientRect();
       if (kr.width > 0 && kr.height > 0) {
         return {
-          x: kr.left + kr.width * 0.48 - stageRect.left,
-          y: kr.top + kr.height * 0.34 - stageRect.top
+          x: kr.left + kr.width * 0.22 - stageRect.left,
+          y: kr.top + kr.height * 0.28 - stageRect.top
         };
       }
     }
@@ -191,6 +191,40 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
     // Launch sparkle burst at King's hand
     emitSparks(src.x, src.y, 12, ['#FFF7B2', '#FACC15', '#FB923C'], 40, 140, 'star');
+  }
+
+  // Direct high-energy golden magic beam fired from Fox's royal staff crystal down onto a 3D cube!
+  function spawnFoxStaffBeam(kingBtnEl, targetWorldX, targetWorldZ, colorOuter = 'rgba(250, 204, 21, 0.70)', colorMid = 'rgba(255, 245, 168, 0.96)') {
+    const now = performance.now();
+    const src = getKingSourceInStage(kingBtnEl);
+    const dst = projectWorldPoint(targetWorldX, 0.56, targetWorldZ);
+    if (!dst) return;
+
+    const spanPx = Math.hypot(dst.x - src.x, dst.y - src.y);
+    const mainJag = Math.max(9, Math.min(22, spanPx * 0.048));
+    const mainPts = buildLightningPath(src.x, src.y, dst.x, dst.y, mainJag, 16);
+    const subPts = buildLightningPath(src.x, src.y, dst.x, dst.y, mainJag * 1.25, 12);
+    const forks = buildForks(mainPts, 3, Math.max(16, spanPx * 0.10));
+
+    bolts.push({
+      pStart: src, pEnd: dst, pOrigin: dst,
+      mainJag, spanPx,
+      mainPts, subPts, forks,
+      lastJitter: now,
+      start: now,
+      duration: 410,
+      outerColor: colorOuter,
+      midColor: colorMid,
+      coreColor: '#FFFFFF'
+    });
+
+    rings.push({
+      x: dst.x, y: dst.y,
+      r0: 8, r1: 58,
+      color: colorMid, core: '#FFFFFF',
+      star: true, start: now, duration: 360
+    });
+    emitSparks(dst.x, dst.y, 14, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 65, 220, 'star');
   }
 
   function spawnScepterStrike(worldX, worldZ, isBombGift = false) {
@@ -1173,6 +1207,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   return {
     spawnLightningBolt,
     spawnScepterComet,
+    spawnFoxStaffBeam,
     spawnScepterStrike,
     spawnBombBlastFX,
     spawnRainbowRibbon,

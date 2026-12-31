@@ -183,7 +183,10 @@
   const lobbyCrownEmblemEl = document.getElementById('lobbyCrownEmblem');
   const lobbyWorldBannerEl = document.getElementById('lobbyWorldBanner');
   const lobbyKingImgEl = document.getElementById('lobbyKingImg');
+  const lobbyKingBubbleEl = document.getElementById('lobbyKingBubble');
+  const lobbyKingFxEl = document.getElementById('lobbyKingFx');
   const lobbyWardrobeBtn = document.getElementById('lobbyWardrobeBtn');
+  const swipeHintCueEl = document.getElementById('swipeHintCue');
   const lobbyWardrobeIconEl = document.getElementById('lobbyWardrobeIcon');
   const lobbyPalaceCardBtn = document.getElementById('lobbyPalaceCard');
   const lobbyPalaceMonIconEl = document.getElementById('lobbyPalaceMonIcon');
@@ -228,6 +231,7 @@
   const wardrobePreviewImgEl = document.getElementById('wardrobePreviewImg');
   const wardrobePreviewNameEl = document.getElementById('wardrobePreviewName');
   const wardrobePreviewDescEl = document.getElementById('wardrobePreviewDesc');
+  const wardrobePerkPillEl = document.getElementById('wardrobePerkPill');
   const wardrobeGridEl = document.getElementById('wardrobeGrid');
 
   const preLevelOverlayEl = document.getElementById('preLevelOverlay');
@@ -785,6 +789,30 @@
     } catch (_) {}
   }
 
+  // Playful synthesized Fennec Fox happy chirp when petted or giving a smart hint!
+  function playFoxChirp(excited = false) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = excited ? [740, 1080, 1420] : [680, 1020];
+      notes.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.052;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f * 0.92, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.12, t + 0.055);
+        gain.gain.setValueAtTime(0.068, t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.075);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.082);
+      });
+    } catch (_) {}
+  }
+
   function playLightningZap() {
     const ctx = getAudio();
     if (!ctx) return;
@@ -1041,57 +1069,70 @@
 
   function setKingMoodClass(mood) {
     currentKingMood = mood;
-    kingRigEl.classList.remove('mood-cheer', 'mood-ecstatic', 'mood-nervous', 'mood-panic', 'mood-blocked', 'mood-gameover');
+    kingRigEl.classList.remove('mood-cheer', 'mood-ecstatic', 'mood-boop', 'mood-cast', 'mood-nervous', 'mood-panic', 'mood-blocked', 'mood-gameover');
     if (mood !== 'idle') {
       void kingRigEl.offsetWidth;
       kingRigEl.classList.add('mood-' + mood);
     }
-    if (mood === 'cheer' || mood === 'ecstatic') setKingSpritePose('cheer');
+    if (mood === 'cheer' || mood === 'ecstatic' || mood === 'boop' || mood === 'cast') setKingSpritePose('cheer');
     else if (mood === 'nervous' || mood === 'panic') setKingSpritePose('panic');
     else if (mood === 'gameover') setKingSpritePose('gameover');
     else setKingSpritePose('idle');
   }
 
   function setKingLook(dx, dy, rotDeg) {
-    const cx = Math.max(-7, Math.min(7, dx));
-    const cy = Math.max(-5, Math.min(5, dy));
-    const r = Math.max(-8, Math.min(8, rotDeg));
+    const cx = Math.max(-8, Math.min(8, dx));
+    const cy = Math.max(-5.5, Math.min(5.5, dy));
+    const r = Math.max(-9, Math.min(9, rotDeg));
     kingLeanEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) rotate(${r.toFixed(1)}deg)`;
   }
 
   function glanceKingDirection(dir) {
-    if (dir === 'left') setKingLook(-5.5, 0, -5);
-    else if (dir === 'right') setKingLook(5.5, 0, 5);
-    else if (dir === 'up') setKingLook(0, -4.5, -2);
-    else if (dir === 'down') setKingLook(0, 4, 2);
+    if (dir === 'left') setKingLook(-7, 0, -7);
+    else if (dir === 'right') setKingLook(7, 0, 7);
+    else if (dir === 'up') setKingLook(0, -5, -2.5);
+    else if (dir === 'down') setKingLook(0, 4.8, 2.5);
     clearTimeout(kingResetLeanTimer);
-    kingResetLeanTimer = setTimeout(() => setKingLook(0, 0, 0), 260);
+    kingResetLeanTimer = setTimeout(() => setKingLook(0, 0, 0), 290);
   }
 
-  function spawnKingFx(count = 6) {
-    if (count >= 8) playCoinShimmer();
+  const HEART_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 21.2C12 21.2 3.2 15.2 3.2 8.8C3.2 5.7 5.6 3.5 8.4 3.5C10.2 3.5 11.4 4.5 12 5.7C12.6 4.5 13.8 3.5 15.6 3.5C18.4 3.5 20.8 5.7 20.8 8.8C20.8 15.2 12 21.2 12 21.2Z" fill="#FB7185" stroke="#881337" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 7.4C7.8 6.4 8.6 5.9 9.5 6" stroke="#FFF1F2" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+  function spawnKingFx(count = 6, withHearts = false, targetLayer = kingFxLayerEl) {
+    if (!targetLayer) return;
+    if (count >= 8 && !withHearts) playCoinShimmer();
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
-      el.className = i % 2 === 0 ? 'king-coin' : 'king-star';
-      const angle = (-155 + (130 * i) / Math.max(1, count - 1)) * (Math.PI / 180);
-      const dist = 34 + Math.random() * 34;
-      el.style.left = `${34 + Math.random() * 32}%`;
-      el.style.top = `${26 + Math.random() * 22}%`;
+      const isHeart = withHearts && i % 2 === 0;
+      el.className = isHeart ? 'king-heart' : (i % 2 === 0 ? 'king-coin' : 'king-star');
+      if (isHeart) el.innerHTML = HEART_SVG;
+      const angle = (-158 + (136 * i) / Math.max(1, count - 1)) * (Math.PI / 180);
+      const dist = 36 + Math.random() * 38;
+      el.style.left = `${30 + Math.random() * 40}%`;
+      el.style.top = `${24 + Math.random() * 24}%`;
       el.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
-      el.style.setProperty('--dy', `${(Math.sin(angle) * dist - 14).toFixed(1)}px`);
-      kingFxLayerEl.appendChild(el);
-      setTimeout(() => el.remove(), 820);
+      el.style.setProperty('--dy', `${(Math.sin(angle) * dist - 16).toFixed(1)}px`);
+      targetLayer.appendChild(el);
+      setTimeout(() => el.remove(), 880);
     }
+  }
+
+  function spawnFoxStaffFlash() {
+    if (!kingFxLayerEl) return;
+    const fl = document.createElement('span');
+    fl.className = 'king-staff-flash';
+    kingFxLayerEl.appendChild(fl);
+    setTimeout(() => fl.remove(), 440);
   }
 
   function syncKingBoardMood(withLine = false) {
     if (levelStatus === 'won' || levelStatus === 'celebrating') {
-      kingPanelEl.classList.remove('danger-glow');
+      kingPanelEl.classList.remove('danger-glow', 'show-sweat');
       setKingMoodClass('ecstatic');
       return;
     }
     if (levelStatus === 'lost') {
-      kingPanelEl.classList.remove('danger-glow');
+      kingPanelEl.classList.remove('danger-glow', 'show-sweat');
       setKingMoodClass('gameover');
       return;
     }
@@ -1099,11 +1140,15 @@
     const rescueRatio = levelDef.rescue ? rescueDanger / levelDef.rescue.maxDanger : 0;
     let filled = 0;
     for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (grid[r][c]) filled++;
+    const maxM = getEffectiveMaxMoves();
+    const movesLeft = maxM ? Math.max(0, maxM - movesUsed) : null;
+    const lowMoves = movesLeft !== null && movesLeft <= 3;
 
-    const inPanic = rescueRatio >= 0.62 || filled >= 14;
-    const inNervous = !inPanic && (rescueRatio >= 0.42 || filled >= 12);
+    const inPanic = rescueRatio >= 0.62 || filled >= 14 || (lowMoves && movesLeft <= 2);
+    const inNervous = !inPanic && (rescueRatio >= 0.42 || filled >= 12 || lowMoves);
 
     kingPanelEl.classList.toggle('danger-glow', inPanic);
+    kingPanelEl.classList.toggle('show-sweat', inPanic || lowMoves);
     kingPanelEl.classList.toggle('king-power-ready', kingReady);
 
     if (kingReady && !inPanic) {
@@ -1119,6 +1164,211 @@
     } else {
       setKingMoodClass('idle');
     }
+  }
+
+  // ---- Fox Smart Move Analyzer & Non-Intrusive Board Swipe Hint ----
+  let idleHintTimer = null;
+  let hintClearTimer = null;
+
+  function clearFoxHint() {
+    clearTimeout(hintClearTimer);
+    if (swipeHintCueEl) {
+      swipeHintCueEl.className = 'swipe-hint-cue hidden';
+      swipeHintCueEl.innerHTML = '';
+    }
+  }
+
+  function resetIdleHintTimer() {
+    clearTimeout(idleHintTimer);
+    clearFoxHint();
+    if (levelStatus !== 'playing') return;
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) return;
+    idleHintTimer = setTimeout(() => {
+      if (levelStatus !== 'playing') return;
+      if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) return;
+      if (!overlayEl.classList.contains('hidden') || !tutorialOverlayEl.classList.contains('hidden')) return;
+      if (mapModalEl && !mapModalEl.classList.contains('hidden')) return;
+      if (questsModalEl && !questsModalEl.classList.contains('hidden')) return;
+      if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) return;
+      showFoxHint(false);
+    }, 7800);
+  }
+
+  function evaluateSwipeDirection(dir) {
+    let moved = false;
+    let score = 0;
+    let maxGroup = 0;
+    let boosterCombo = false;
+    let objColorBonus = 0;
+
+    // Collect remaining objective gem colors for priority weighting
+    const needColors = new Set();
+    if (levelDef && levelDef.objectives) {
+      levelDef.objectives.forEach((o, i) => {
+        if (o.type === 'color' && (objProgress[i] || 0) < o.count) needColors.add(o.color);
+      });
+    }
+
+    for (let lineIdx = 0; lineIdx < SIZE; lineIdx++) {
+      const coords = [];
+      for (let i = 0; i < SIZE; i++) {
+        if (dir === 'left')       coords.push([lineIdx, i]);
+        else if (dir === 'right') coords.push([lineIdx, SIZE - 1 - i]);
+        else if (dir === 'up')    coords.push([i, lineIdx]);
+        else                      coords.push([SIZE - 1 - i, lineIdx]);
+      }
+      const line = coords.map(([r, c]) => grid[r][c]);
+      let segStart = 0;
+      while (segStart < SIZE) {
+        while (segStart < SIZE && isTileAnchored(line[segStart])) segStart++;
+        let segEnd = segStart;
+        while (segEnd < SIZE && !isTileAnchored(line[segEnd])) segEnd++;
+        if (segEnd > segStart) {
+          const items = [];
+          for (let i = segStart; i < segEnd; i++) {
+            if (line[i]) items.push({ tile: line[i], fromIdx: i });
+          }
+          if (items.length > 0 && segStart > 0) {
+            const ahead = line[segStart - 1];
+            const lead = items[0].tile;
+            if (ahead && ahead.kind === 'gem' && (ahead.shell > 0 || ahead.chained) &&
+               (lead.kind === 'joker' || (lead.kind === 'gem' && lead.color === ahead.color))) {
+              moved = true;
+              score += 24;
+            }
+          }
+          let outIdx = segStart;
+          let i = 0;
+          while (i < items.length) {
+            const cur = items[i];
+            if (i + 1 < items.length && isBooster(cur.tile) && isBooster(items[i + 1].tile)) {
+              moved = true;
+              boosterCombo = true;
+              score += 110;
+              outIdx++;
+              i += 2;
+              continue;
+            }
+            if (cur.tile.kind === 'gem' || cur.tile.kind === 'joker') {
+              let gCol = cur.tile.kind === 'gem' ? cur.tile.color : 0;
+              let runEnd = i + 1;
+              while (runEnd < items.length && (runEnd - i) < MAX_CLEAR) {
+                const nxt = items[runEnd].tile;
+                if (nxt.kind === 'joker') runEnd++;
+                else if (nxt.kind === 'gem' && (gCol === 0 || nxt.color === gCol)) {
+                  if (gCol === 0) gCol = nxt.color;
+                  runEnd++;
+                } else break;
+              }
+              const len = runEnd - i;
+              if (len >= MIN_CLEAR) {
+                moved = true;
+                maxGroup = Math.max(maxGroup, len);
+                score += len >= 4 ? 54 : len === 3 ? 30 : 14;
+                if (gCol && needColors.has(gCol)) {
+                  score += 10;
+                  objColorBonus++;
+                }
+                outIdx++;
+                i = runEnd;
+                continue;
+              }
+            }
+            if (cur.fromIdx !== outIdx) {
+              moved = true;
+              if (cur.tile.kind === 'relic' && dir === 'down') score += 20;
+              else score += 1;
+            }
+            outIdx++;
+            i++;
+          }
+        }
+        segStart = segEnd + 1;
+      }
+    }
+    return { dir, moved, score, maxGroup, boosterCombo, objColorBonus };
+  }
+
+  function findBestSmartMove() {
+    const dirs = ['left', 'right', 'up', 'down'];
+    const labels = { left: 'Sola', right: 'Sağa', up: 'Yukarı', down: 'Aşağı' };
+    let best = null;
+    for (let i = 0; i < dirs.length; i++) {
+      const ev = evaluateSwipeDirection(dirs[i]);
+      if (ev.moved && (!best || ev.score > best.score)) best = ev;
+    }
+    let anyBooster = null;
+    for (let r = 0; r < SIZE && !anyBooster; r++) {
+      for (let c = 0; c < SIZE && !anyBooster; c++) {
+        if (isBooster(grid[r][c])) anyBooster = { r, c, kind: grid[r][c].kind };
+      }
+    }
+    if (anyBooster && (!best || best.score < 16)) {
+      return { isBoosterTap: true, booster: anyBooster, score: 40 };
+    }
+    if (!best) return null;
+    return { ...best, label: labels[best.dir], isBoosterTap: false };
+  }
+
+  function buildHintArrowSvg(dir) {
+    const paths = {
+      left:  'M16 4 L6 12 L16 20 M11 4 L2 12 L11 20',
+      right: 'M8 4 L18 12 L8 20 M13 4 L22 12 L13 20',
+      up:    'M4 16 L12 6 L20 16 M4 11 L12 2 L20 11',
+      down:  'M4 8 L12 18 L20 8 M4 13 L12 22 L20 13'
+    };
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFDF5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[dir] || paths.right}"/></svg>`;
+  }
+
+  function showFoxHint(fromPet = false) {
+    if (levelStatus !== 'playing') return;
+    if (kingReady) {
+      setKingBubble('Altın Asam doldu! Dokun da tahtayı temizleyelim!');
+      return;
+    }
+    const hint = findBestSmartMove();
+    if (!hint) return;
+
+    if (hint.isBoosterTap) {
+      setKingBubble(fromPet ? 'Hehe! Güç Küpüne dokunup ortalığı patlatalım!' : 'İpucu: Parlayan Güç Küpüne dokunabilirsin!');
+      if (swipeHintCueEl) {
+        swipeHintCueEl.className = 'swipe-hint-cue hint-tap';
+        swipeHintCueEl.innerHTML = `<span class="txt-outline">GÜÇ KÜPÜNE DOKUN!</span>`;
+      }
+    } else {
+      glanceKingDirection(hint.dir);
+      let msg;
+      if (hint.boosterCombo) msg = `${hint.label} kaydır! Efsane Güç Birleşimi hazır!`;
+      else if (hint.maxGroup >= 4) msg = `${hint.label} kaydır! 4’lü dev kombo hazır!`;
+      else if (hint.maxGroup === 3) msg = `${hint.label} kaydır, 3’lü harika eşleşme var!`;
+      else if (hint.score >= 14) msg = `${hint.label} kaydırıp renkleri patlatalım!`;
+      else msg = `${hint.label} kaydırarak yeni alan açabilirsin!`;
+      setKingBubble(msg);
+      if (swipeHintCueEl) {
+        swipeHintCueEl.className = `swipe-hint-cue hint-${hint.dir}`;
+        swipeHintCueEl.innerHTML = `${buildHintArrowSvg(hint.dir)}<span class="txt-outline">${hint.label.toUpperCase()} KAYDIR</span>`;
+      }
+    }
+    clearTimeout(hintClearTimer);
+    hintClearTimer = setTimeout(() => clearFoxHint(), 2700);
+  }
+
+  function petGameplayFox() {
+    if (levelStatus !== 'playing') return;
+    if (!tutorialOverlayEl.classList.contains('hidden')) return;
+    if (kingReady) {
+      castKingScepter();
+      return;
+    }
+    playFoxChirp(true);
+    haptic([10, 18, 12]);
+    clearTimeout(kingReactionTimer);
+    setKingMoodClass('boop');
+    spawnKingFx(8, true, kingFxLayerEl);
+    showFoxHint(true);
+    kingReactionTimer = setTimeout(() => {
+      if (levelStatus === 'playing') syncKingBoardMood(false);
+    }, 1500);
   }
 
   function triggerKingReaction(mood, lineOrKey, durationMs = 1350, fxCount = 0) {
@@ -1705,7 +1955,12 @@
     recordObjective('shell', 0, 1, r, c);
     recordQuest('obstacle', 1);
     addEndlessScore(110);
-    addKingCharge(t.color, 1);
+    const glacierBonus = getActiveFoxSkin().id === 'glacier';
+    addKingCharge(t.color, glacierBonus ? 2 : 1);
+    if (glacierBonus) {
+      const gp = cellXZ(r, c);
+      vfx.spawnFloatingText(gp.x, gp.z, 'BUZUL +1 ASA!', 'prism', 0.86);
+    }
     playCrackSound();
     haptic(16);
     spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35);
@@ -1719,7 +1974,12 @@
     t.chained = false;
     recordObjective('chain', 0, 1, r, c);
     recordQuest('obstacle', 1);
-    addKingCharge(t.color, 1);
+    const glacierBonus = getActiveFoxSkin().id === 'glacier';
+    addKingCharge(t.color, glacierBonus ? 2 : 1);
+    if (glacierBonus) {
+      const gp = cellXZ(r, c);
+      vfx.spawnFloatingText(gp.x, gp.z, 'BUZUL +1 ASA!', 'prism', 0.86);
+    }
     playCrackSound();
     haptic(16);
     const p = cellXZ(r, c);
@@ -1922,10 +2182,16 @@
   function damageBoss(amount, fromR = 1, fromC = 1, colorCss = null) {
     if (!bossState || !bossState.active || bossState.hp <= 0 || amount <= 0) return;
     const isFever = feverTurnsLeft > 0;
-    const effDmg = isFever ? amount * 2 : amount;
+    const isVolcano = getActiveFoxSkin().id === 'volcano';
+    let effDmg = isFever ? amount * 2 : amount;
+    if (isVolcano) effDmg = Math.ceil(effDmg * 1.20);
     bossState.hp = Math.max(0, bossState.hp - effDmg);
     const p = cellXZ(fromR, fromC);
     vfx.spawnBossHitBolt(p.x, p.z, bossBarWrap, colorCss || bossState.color);
+    if (effDmg >= 24) {
+      spawnFoxStaffFlash();
+      vfx.spawnFoxStaffBeam(kingBtn, p.x, p.z, colorCss || bossState.color);
+    }
     renderBossBar();
     if (bossBarWrap) {
       bossBarWrap.classList.remove('boss-hit');
@@ -1933,7 +2199,7 @@
       bossBarWrap.classList.add('boss-hit');
       const pop = document.createElement('span');
       pop.className = 'boss-dmg-float';
-      pop.textContent = isFever ? `-${effDmg} x2!` : `-${effDmg}`;
+      pop.textContent = isFever ? `-${effDmg} x2!` : (isVolcano ? `-${effDmg}!` : `-${effDmg}`);
       bossBarWrap.appendChild(pop);
       setTimeout(() => pop.remove(), 780);
     }
@@ -2402,7 +2668,10 @@
     kingChargeColors = [];
     renderKingMeter(false);
 
-    triggerKingReaction('ecstatic', 'scepter', 2000, 14);
+    triggerKingReaction('cast', 'scepter', 2000, 14);
+    spawnFoxStaffFlash();
+    clearFoxHint();
+    resetIdleHintTimer();
     showToast('KRALIN ALTIN ASASI!');
     recordQuest('scepter', 1);
     playScepterChime(0);
@@ -2436,9 +2705,10 @@
     }
     urgentCd.concat(candidates, fallback).slice(0, 3).forEach((s) => strikes.push(s));
 
-    // Launch blazing golden royal comet from King's hand to the first strike (or board center)
+    // Launch blazing golden royal comet + direct magic beam from Fox's staff crystal to the first strike!
     const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
     vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 230);
+    vfx.spawnFoxStaffBeam(kingBtn, firstTarget.x, firstTarget.z, 'rgba(250, 204, 21, 0.72)', 'rgba(255, 248, 178, 0.96)');
     vfx.spawnFloatingText(firstTarget.x, firstTarget.z, 'ALTIN ASA!', 'gold', 1.16);
     damageBoss(26, strikes.length ? strikes[0].r : 1, strikes.length ? strikes[0].c : 1, 'rgba(250, 204, 21, 0.95)');
 
@@ -2634,6 +2904,7 @@
     triggerKingReaction('cheer', 'Tahtayı yeniledik, şimdi kombo zamanı!', 1400, 7);
     pendingPostMoveCheck = true;
     updateUndoButton();
+    resetIdleHintTimer();
     ensureLoop();
   }
 
@@ -2800,21 +3071,23 @@
     vineClearedThisTurn = false;
     renderMovesCrest();
 
-    // Consecutive Match Combo Chain & Ateş Modu (Fever Time x2!)
+    // Consecutive Match Combo Chain & Ateş Modu (Fever Time x2! Cosmos Fox triggers every 3 combos!)
     const hadFever = feverTurnsLeft > 0;
+    const feverThreshold = getActiveFoxSkin().id === 'cosmos' ? 3 : 4;
     if (feverTurnsLeft > 0) {
       feverTurnsLeft = Math.max(0, feverTurnsLeft - 1);
     }
     if (impactCount > 0) {
       comboStreak++;
-      if (comboStreak >= 4 && comboStreak % 4 === 0) {
+      if (comboStreak >= feverThreshold && comboStreak % feverThreshold === 0) {
         activateFeverMode(3);
+        spawnFoxStaffFlash();
       } else {
         renderComboFlame(true);
-        if (comboStreak === 3 && !hadFever) {
+        if (comboStreak === feverThreshold - 1 && !hadFever) {
           const bonusCol = getAllowedColors()[comboStreak % getAllowedColors().length];
           addKingCharge(bonusCol, 1);
-          showToast('ALEV MODU x3! 1 KOMBO DAHA: ATEŞ MODU x2!');
+          showToast(`ALEV MODU x${comboStreak}! 1 KOMBO DAHA: ATEŞ MODU x2!`);
           spawnKingFx(8);
         }
       }
@@ -2870,6 +3143,7 @@
 
     pendingPostMoveCheck = true;
     updateUndoButton();
+    resetIdleHintTimer();
     ensureLoop();
   }
 
@@ -2963,6 +3237,7 @@
     if (levelStatus !== 'playing') return;
     if (!tutorialOverlayEl.classList.contains('hidden')) return;
     previewBooster = null;
+    clearFoxHint();
     if (hammerMode) setHammerMode(false);
     flushInstantAnims();
     if (levelStatus !== 'playing') return;
@@ -4145,9 +4420,10 @@
     objProgress = levelDef.objectives.map(() => 0);
     movesUsed = 0;
 
-    // Invisible mercy boost on 2+ campaign retries (never applied in fair Daily/Duel runs)
+    // Invisible mercy boost on 2+ campaign retries + Royal Explorer Fox +20% starter Scepter perk!
     const fails = isSeededRun() ? 0 : (levelFailStreaks[levelDef.id] || 0);
-    const starterCharge = fails >= 2 ? Math.min(4, fails + 1) : 0;
+    const royalPerkCharge = (!isSeededRun() && getActiveFoxSkin().id === 'royal') ? 2 : 0;
+    const starterCharge = Math.max(royalPerkCharge, fails >= 2 ? Math.min(4, fails + 1) : 0);
     kingCharge = starterCharge;
     kingChargeColors = Array.from({ length: starterCharge }, (_, i) => getAllowedColors()[i % getAllowedColors().length]);
     kingReady = false;
@@ -4247,11 +4523,87 @@
     }
     if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) {
       if (!isSeededRun()) showTutorialIfNeeded(levelDef.id);
+      resetIdleHintTimer();
     }
     ensureLoop();
   }
 
+  let lobbyQuipTimer = null;
+  let lobbyQuipIndex = 0;
+
+  function buildLobbyFoxLines() {
+    const lines = [];
+    const totalStars = getTotalStars();
+    const s = progress.winStreak || 0;
+    const best = progress.endlessBest || 0;
+    const skin = getActiveFoxSkin();
+    if (s >= 1) {
+      lines.push(`Harika! ${s} galibiyet serin var, hediye güç küpün hazır!`);
+    }
+    const nextLocked = FOX_SKINS.find((sk) => !isFoxSkinUnlocked(sk));
+    if (nextLocked) {
+      const rem = Math.max(1, nextLocked.starsReq - totalStars);
+      lines.push(`${nextLocked.name} kostümüne sadece ${rem} yıldız kaldı!`);
+    }
+    if (getReadyMonumentCount() > 0) {
+      lines.push('Sarayında inşa edilmeyi bekleyen yeni bir yapı var!');
+    }
+    if (getClaimableQuestCount() > 0) {
+      lines.push('Tamamlanan Kraliyet Görevi ödülün seni bekliyor!');
+    }
+    if (best > 0) {
+      lines.push(`Maraton rekorun ${best.toLocaleString('tr-TR')} puan — geçmeye var mısın?`);
+    }
+    lines.push(`${skin.name} hazır: ${skin.perkDesc}!`);
+    lines.push('Bana dokunup sev, yeni maceraya birlikte çıkalım!');
+    return lines;
+  }
+
+  function showLobbyFoxBubble(text) {
+    if (!lobbyKingBubbleEl || !text) return;
+    lobbyKingBubbleEl.textContent = text;
+    lobbyKingBubbleEl.classList.remove('hidden', 'pop');
+    void lobbyKingBubbleEl.offsetWidth;
+    lobbyKingBubbleEl.classList.add('pop');
+  }
+
+  function startLobbyQuipCycle() {
+    clearInterval(lobbyQuipTimer);
+    const lines = buildLobbyFoxLines();
+    if (lines.length) showLobbyFoxBubble(lines[lobbyQuipIndex % lines.length]);
+    lobbyQuipTimer = setInterval(() => {
+      if (!homeLobbyEl || homeLobbyEl.classList.contains('hidden')) {
+        clearInterval(lobbyQuipTimer);
+        return;
+      }
+      const curLines = buildLobbyFoxLines();
+      if (!curLines.length) return;
+      lobbyQuipIndex = (lobbyQuipIndex + 1) % curLines.length;
+      showLobbyFoxBubble(curLines[lobbyQuipIndex]);
+    }, 6500);
+  }
+
+  function petLobbyFox() {
+    playFoxChirp(true);
+    haptic([10, 18, 12]);
+    if (lobbyKingImgEl) {
+      lobbyKingImgEl.classList.remove('lobby-king-boop');
+      void lobbyKingImgEl.offsetWidth;
+      lobbyKingImgEl.classList.add('lobby-king-boop');
+    }
+    spawnKingFx(8, true, lobbyKingFxEl);
+    const petLines = [
+      'Hehe! Kulaklarım gıdıklandı, hadi oyuna geçelim!',
+      'Çok teşekkürler! Birlikte 3 yıldız toplayacağız!',
+      `${getActiveFoxSkin().name} göreve hazır!`,
+      'Altın Asam parlıyor, bugünün şampiyonu sensin!'
+    ];
+    lobbyQuipIndex = (lobbyQuipIndex + 1) % petLines.length;
+    showLobbyFoxBubble(petLines[lobbyQuipIndex]);
+  }
+
   function hideHomeLobby() {
+    clearInterval(lobbyQuipTimer);
     sceneEl.classList.remove('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
@@ -4318,11 +4670,14 @@
 
   function showHomeLobby() {
     closeRoyalMenu();
+    clearTimeout(idleHintTimer);
+    clearFoxHint();
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
     if (overlayEl) overlayEl.classList.add('hidden');
     renderHomeLobby();
     sceneEl.classList.add('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.remove('hidden');
+    startLobbyQuipCycle();
   }
 
   let pendingBriefingLevelId = 1;
@@ -4829,12 +5184,15 @@
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
   }
 
-  // ---- Royal Fennec Fox Wardrobe ("Tilki Gardırobu" — Unlockable 3D Costumes!) ----
+  // ---- Royal Fennec Fox Wardrobe ("Tilki Gardırobu" — Unlockable 3D Costumes + Passive Perks!) ----
   const FOX_SKINS = [
     {
       id: 'royal',
       name: 'Kraliyet Kaşifi',
       desc: 'Krallığın efsanevi yakut pelerini ve altın tacı',
+      perkTitle: 'Hızlı Başlangıç',
+      perkShort: 'Bölüme %20 Asa ile başla',
+      perkDesc: 'Her bölüme %20 dolu Altın Asa ile başlar',
       starsReq: 0,
       sprites: {
         idle:     'assets/king_idle.png?v=fox2',
@@ -4848,6 +5206,9 @@
       id: 'glacier',
       name: 'Buzul Kaşifi',
       desc: 'Safir kutup pelerini, platin taç ve buzul elması asası',
+      perkTitle: 'Buzul Kıvılcımı',
+      perkShort: 'Engel kırınca +1 ekstra Asa',
+      perkDesc: 'Kabuk ve zincir kırarken +1 ekstra Asa şarjı',
       starsReq: 15,
       sprites: {
         idle:     'assets/fox_glacier_idle.png?v=fox2',
@@ -4861,6 +5222,9 @@
       id: 'volcano',
       name: 'Ejder Şövalyesi',
       desc: 'Obsidyen kraliyet zırhı ve kor alevli magma asası',
+      perkTitle: 'Ejder Öfkesi',
+      perkShort: 'Bosslara +%20 hasar',
+      perkDesc: 'Boss savaşlarında %20 ekstra hasar vurur',
       starsReq: 45,
       sprites: {
         idle:     'assets/fox_volcano_idle.png?v=fox2',
@@ -4874,6 +5238,9 @@
       id: 'cosmos',
       name: 'Kozmos İmparatoru',
       desc: 'Yıldız işlemeli astral pelerin, güneş tacı ve usturlap asası',
+      perkTitle: 'Kozmik Ateş',
+      perkShort: 'Ateş Modu 3 komboda açılır',
+      perkDesc: 'Ateş Modu (x2) 4 yerine 3 kombo serisinde açılır',
       starsReq: 90,
       sprites: {
         idle:     'assets/fox_cosmos.png?v=fox2',
@@ -4887,6 +5254,11 @@
 
   function getFoxSkinDef(id) {
     return FOX_SKINS.find((s) => s.id === id) || FOX_SKINS[0];
+  }
+
+  function getActiveFoxSkin() {
+    const sk = getFoxSkinDef(progress.foxSkin);
+    return isFoxSkinUnlocked(sk) ? sk : FOX_SKINS[0];
   }
 
   function isFoxSkinUnlocked(skin) {
@@ -4918,6 +5290,7 @@
     playQuestClaim();
     haptic([12, 18, 22]);
     renderWardrobeModal();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) startLobbyQuipCycle();
     showToast(`${skin.name.toUpperCase()} GİYİLDİ!`);
   }
 
@@ -4928,6 +5301,7 @@
     if (wardrobePreviewImgEl) wardrobePreviewImgEl.src = cur.sprites.idle;
     if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = cur.name;
     if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = cur.desc;
+    if (wardrobePerkPillEl) wardrobePerkPillEl.textContent = `${cur.perkTitle}: ${cur.perkDesc}`;
 
     if (wardrobeGridEl) {
       wardrobeGridEl.innerHTML = '';
@@ -4947,6 +5321,11 @@
         nm.className = 'wardrobe-card-name';
         nm.textContent = sk.name;
         card.appendChild(nm);
+
+        const pk = document.createElement('div');
+        pk.className = 'wardrobe-card-perk';
+        pk.textContent = sk.perkShort;
+        card.appendChild(pk);
 
         if (equipped) {
           const btn = document.createElement('button');
@@ -5937,7 +6316,7 @@
     lobbyWardrobeBtn.addEventListener('click', () => openWardrobeModal());
   }
   if (lobbyKingImgEl) {
-    lobbyKingImgEl.addEventListener('click', () => openWardrobeModal());
+    lobbyKingImgEl.addEventListener('click', () => petLobbyFox());
   }
   if (menuWardrobeBtn) {
     menuWardrobeBtn.addEventListener('click', () => openWardrobeModal());
@@ -6087,12 +6466,7 @@
 
   kingBtn.addEventListener('click', () => {
     if (levelStatus !== 'playing') return;
-    if (kingReady) {
-      castKingScepter();
-    } else {
-      playClearChord(2, 1);
-      triggerKingReaction('cheer', 'poke', 1200, 4);
-    }
+    petGameplayFox();
     stageWrap.focus({ preventScroll: true });
   });
 
@@ -6157,6 +6531,14 @@
   if (bookSoundBtn) bookSoundBtn.innerHTML = ICONS.bookGear(true, 23);
   palaceRankCrownEl.innerHTML = ICONS.trophy(28);
   mapCloseBtn.innerHTML = ICONS.bookBack(24);
+
+  // Global Tactile Royal UI Click Foley on Interactive Buttons (Zero Overhead!)
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn || btn.disabled) return;
+    if (btn.id === 'kingBtn' || btn.id === 'scepterOrbBtn' || btn.id === 'soundBtn' || btn.id === 'lobbySoundBtn') return;
+    playUiClick(btn.classList.contains('lobby-nav-btn') || btn.classList.contains('book-turn-tab'));
+  }, { passive: true });
 
   // ---- Boot ----
   loadProgress();
