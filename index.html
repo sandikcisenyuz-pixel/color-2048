@@ -118,6 +118,11 @@
           </div>
 
           <!-- Royal Win Streak Reward Status Plaque inside Menu -->
+          <button id="menuWardrobeBtn" type="button" class="royal-btn btn-gold menu-wardrobe-btn">
+            <span id="menuWardrobeIcon"></span>
+            <span class="txt-outline">Tilki Gardırobu</span>
+          </button>
+
           <div id="menuStreakPlaque" class="menu-streak-plaque">
             <span id="menuStreakIcon" class="menu-streak-icon"></span>
             <div class="menu-streak-text">
@@ -133,6 +138,24 @@
         <span id="duelBannerIcon" class="duel-banner-icon"></span>
         <span id="duelBannerText" class="duel-banner-text txt-outline">DÜELLO · Hedef: 12 Hamleyi Geç!</span>
         <button id="duelExitBtn" type="button" class="duel-exit-btn" title="Düellodan çık" aria-label="Düellodan çık"></button>
+      </div>
+
+      <!-- Interactive Kingdom Boss Battle Plaque (Shown on Boss Finale Levels!) -->
+      <div id="bossBarWrap" class="scene-layer boss-bar-wrap hidden" role="status" aria-live="polite">
+        <div id="bossCrestSlot" class="boss-crest-slot"></div>
+        <div class="boss-bar-center">
+          <div class="boss-top-line">
+            <span id="bossNameEl" class="boss-name txt-outline">Kum Firavunu</span>
+            <span id="bossHpText" class="boss-hp-text txt-outline">100 / 100</span>
+          </div>
+          <div class="boss-hp-track">
+            <div id="bossHpFill" class="boss-hp-fill"></div>
+          </div>
+        </div>
+        <div id="bossAtkBadge" class="boss-atk-badge" title="Boss karşı saldırısına kalan hamle">
+          <span class="boss-atk-lbl">SALDIRI</span>
+          <span id="bossAtkNum" class="boss-atk-num txt-outline">4</span>
+        </div>
       </div>
 
       <!-- Main Play Arena: 3D Board + Royal Companion Mascot -->
@@ -279,6 +302,10 @@
             <div class="lobby-king-wrap">
               <span class="lobby-king-halo" aria-hidden="true"></span>
               <img id="lobbyKingImg" class="lobby-king-img" src="assets/king_cheer.png?v=fox2" alt="3D Kraliyet Tilkisi" />
+              <button id="lobbyWardrobeBtn" type="button" class="royal-btn btn-gold lobby-wardrobe-pill" title="Tilki Gardırobunu Aç">
+                <span id="lobbyWardrobeIcon"></span>
+                <span class="txt-outline">KOSTÜM</span>
+              </button>
             </div>
 
             <button id="lobbyPalaceCard" type="button" class="lobby-palace-progress" title="Saraylar ekranını aç">
@@ -511,6 +538,25 @@
       </div>
 
       <div id="questsList" class="quests-list"></div>
+    </div>
+  </div>
+
+  <!-- Royal Fennec Fox Wardrobe / Costume Locker Modal -->
+  <div id="wardrobeModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Kraliyet Tilkisi Gardırobu">
+    <div class="royal-dialog wardrobe-dialog">
+      <button id="wardrobeCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+      <div class="dialog-ribbon ribbon-boss txt-outline">TİLKİ GARDIROBU</div>
+
+      <div class="wardrobe-preview-stage">
+        <span class="wardrobe-stage-halo" aria-hidden="true"></span>
+        <img id="wardrobePreviewImg" class="wardrobe-preview-img" src="assets/king_idle.png?v=fox2" alt="Seçili Tilki Kostümü" />
+        <div class="wardrobe-preview-meta">
+          <div id="wardrobePreviewName" class="wardrobe-preview-name txt-outline">Kraliyet Kaşifi</div>
+          <div id="wardrobePreviewDesc" class="wardrobe-preview-desc">Krallığın efsanevi yakut pelerini</div>
+        </div>
+      </div>
+
+      <div id="wardrobeGrid" class="wardrobe-grid"></div>
     </div>
   </div>
 

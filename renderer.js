@@ -1178,6 +1178,63 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
+  // ---- AAA 3D WINGED ROYAL GOLDEN SEEKER / PROPELLER MESH (seeker!) ----
+  // Sculpted 24K golden octagonal royal compass hub + crimson ruby dome + 4 pitched
+  // aerodynamic gilded propeller wings that spin smoothly in 3D on the board!
+  function createRoyalSeekerMesh() {
+    const positions = [];
+    const normals = [];
+    const indices = [];
+
+    function pushPart(mesh, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      const m = mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz);
+      const nm = mat3NormalFromMat4(m);
+      const off = positions.length / 3;
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        const x = mesh.positions[i], y = mesh.positions[i + 1], z = mesh.positions[i + 2];
+        positions.push(
+          m[0] * x + m[4] * y + m[8] * z + m[12],
+          m[1] * x + m[5] * y + m[9] * z + m[13],
+          m[2] * x + m[6] * y + m[10] * z + m[14]
+        );
+        const nx = mesh.normals[i], ny = mesh.normals[i + 1], nz = mesh.normals[i + 2];
+        const wx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
+        const wy = nm[1] * nx + nm[4] * ny + nm[7] * nz;
+        const wz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
+        const l = Math.hypot(wx, wy, wz) || 1;
+        normals.push(wx / l, wy / l, wz / l);
+      }
+      for (let i = 0; i < mesh.indices.length; i++) indices.push(off + mesh.indices[i]);
+    }
+
+    // 1) Sculpted central 24K gold compass hub + ruby crystal dome cap
+    const hub = createRoundedBoxMesh(0.185, 0.165, 0.185, 0.085, 3);
+    pushPart(hub, 0, 0.01, 0, 0, Math.PI / 4, 0, 1, 1, 1);
+
+    const rubyCap = createRoundedBoxMesh(0.125, 0.115, 0.125, 0.075, 3);
+    pushPart(rubyCap, 0, 0.135, 0, 0, 0, 0, 1, 1, 1);
+
+    // 2) Four sweeping aerodynamic gilded propeller wings radiating outward at 90 deg steps!
+    const blade = createRoundedBoxMesh(0.22, 0.042, 0.105, 0.036, 3);
+    for (let k = 0; k < 4; k++) {
+      const ang = (k * Math.PI) / 2;
+      const dist = 0.255;
+      const bx = Math.cos(ang) * dist;
+      const bz = -Math.sin(ang) * dist;
+      pushPart(blade, bx, 0.035, bz, 0.28, ang, 0.06, 1.0, 1.0, 1.0);
+    }
+
+    // 3) Subtle golden lower base ring so Seeker sits crisply grounded above the slot
+    const base = createRoundedBoxMesh(0.22, 0.055, 0.22, 0.048, 2);
+    pushPart(base, 0, -0.145, 0, 0, Math.PI / 4, 0, 1, 1, 1);
+
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint16Array(indices)
+    };
+  }
+
   // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
   const cubeVS = `
     attribute vec3 aPos;
@@ -1745,6 +1802,39 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             col = gemCol + vec3(1.0, 0.995, 0.98) * diamondGlint;
           }
 
+        // ---- SPECIAL POWER CUBE 9: AAA 3D WINGED ROYAL GOLDEN SEEKER / PROPELLER (seeker!) ----
+        } else if (uTileType > 8.5 && uTileType < 9.5) {
+          vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+          float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+          float d2 = max(dot(N, L2), 0.0) * 0.28;
+          vec3 H1 = normalize(L1 + V);
+          vec3 Htop = normalize(Ltop + V);
+          float ndh1 = max(dot(N, H1), 0.0001);
+          float ndht = max(dot(N, Htop), 0.0001);
+          float ndv = max(dot(N, V), 0.0001);
+          float fresnel = 0.06 + 0.94 * pow(1.0 - ndv, 3.0);
+          float rXZ = length(vLocalPos.xz);
+
+          bool isRubyCore = (vLocalPos.y > 0.075 && rXZ < 0.145);
+          if (isRubyCore) {
+            float pulse = 0.88 + 0.14 * sin(uTime * 6.0);
+            vec3 rubyDark = vec3(0.45, 0.03, 0.10);
+            vec3 rubyBright = vec3(1.00, 0.24, 0.34) * pulse;
+            col = mix(rubyDark, rubyBright, clamp(d1 * 0.85 + d2 + 0.22, 0.0, 1.0))
+                + vec3(1.0, 0.94, 0.90) * (pow(ndh1, 140.0) * 1.45 + pow(ndht, 64.0) * 0.45)
+                + vec3(1.0, 0.65, 0.40) * fresnel * 0.45;
+          } else {
+            // 24K Brushed Royal Gold Propeller Wings & Compass Hub + Luminous Pearl Wing Tips!
+            float tipGlow = smoothstep(0.32, 0.48, rXZ);
+            vec3 goldDeep = vec3(0.48, 0.26, 0.04);
+            vec3 goldMid  = vec3(0.98, 0.78, 0.20);
+            vec3 goldHi   = vec3(1.00, 0.96, 0.68);
+            vec3 bladeCol = mix(goldDeep, mix(goldMid, goldHi, tipGlow * 0.55), clamp(d1 * 0.86 + d2 + 0.16, 0.0, 1.0));
+            col = bladeCol
+                + vec3(1.0, 0.99, 0.86) * (pow(ndh1, 68.0) * 1.15 + pow(ndht, 34.0) * 0.42)
+                + vec3(1.0, 0.90, 0.48) * fresnel * 0.38;
+          }
+
         // ---- NORMAL WORLD-THEMED JEWEL BLOCK (uTileType == 0.0) + OPTIONAL CRUST SHELL ----
         } else if (uWorldId > 1.5 && uWorldId < 2.5) {
           // =========================================================================
@@ -1897,7 +1987,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           vec3 locNY = vec3(nMapY.x * (ln.y >= 0.0 ? 1.0 : -1.0), 0.0, nMapY.y);
           vec3 locNZ = vec3(nMapZ.x * (ln.z >= 0.0 ? 1.0 : -1.0), -nMapZ.y, 0.0);
           vec3 locNX = vec3(0.0, -nMapX.x, nMapX.y * (ln.x >= 0.0 ? -1.0 : 1.0));
-          float bumpAmp = (uWorldId > 5.5 && uWorldId < 6.5) ? 0.16 : 0.36;
+          float bumpAmp = (uWorldId > 5.5 && uWorldId < 6.5) ? 0.20 : 0.44;
           vec3 nLoc = normalize(ln + (locNY * tw.y + locNZ * tw.z + locNX * tw.x) * (bumpAmp * uIceTexReady));
           vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
 
@@ -2191,7 +2281,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
-  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, seekerMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
   let worldCubeMeshesGL = {};
   let worldBombMeshesGL = {};
   let worldMatCache = {};
@@ -2319,20 +2409,53 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
     if (extPaths && extPaths.length >= 2) {
       entry.isExternal4K = true;
-      let loadedCount = 0;
-      const loadPair = (src, cTex, nTex) => {
+      if (id === 2) {
+        // World 2 Glacier: dedicated dual 4K ice textures directly sampled as luminance + normal maps
+        let loadedCount = 0;
+        const loadPair = (src, cTex, nTex) => {
+          const img = new Image();
+          img.onload = () => {
+            if (!gl || gl.isContextLost()) return;
+            uploadTexture2DFromSourceGL(cTex, img);
+            uploadNormalMapFromImageGL(nTex, img);
+            loadedCount++;
+            if (loadedCount >= 2) entry.ready = 1.0;
+          };
+          img.src = src;
+        };
+        loadPair(extPaths[0], entry.texA, entry.normA);
+        loadPair(extPaths[1], entry.texB, entry.normB);
+      } else {
+        // Worlds 1, 3–10: immediate procedural pre-fill (zero flash) -> seamless upgrade to 1024x1024 4K AI PBR!
+        if (mats && typeof mats.bakeWorldMaterialCanvas === 'function') {
+          const cA = mats.bakeWorldMaterialCanvas(id, 0);
+          const cB = mats.bakeWorldMaterialCanvas(id, 1);
+          uploadTexture2DFromSourceGL(entry.texA, cA);
+          uploadTexture2DFromSourceGL(entry.texB, cB);
+          uploadNormalMapFromImageGL(entry.normA, cA);
+          uploadNormalMapFromImageGL(entry.normB, cB);
+          entry.ready = 1.0;
+        }
         const img = new Image();
         img.onload = () => {
           if (!gl || gl.isContextLost()) return;
-          uploadTexture2DFromSourceGL(cTex, img);
-          uploadNormalMapFromImageGL(nTex, img);
-          loadedCount++;
-          if (loadedCount >= 2) entry.ready = 1.0;
+          if (mats && typeof mats.merge4KPhotoIntoPBR === 'function') {
+            const mA = mats.merge4KPhotoIntoPBR(id, img, 0);
+            const mB = mats.merge4KPhotoIntoPBR(id, img, 1);
+            uploadTexture2DFromSourceGL(entry.texA, mA.pbrCanvas);
+            uploadTexture2DFromSourceGL(entry.texB, mB.pbrCanvas);
+            uploadNormalMapFromImageGL(entry.normA, mA.rawCanvas);
+            uploadNormalMapFromImageGL(entry.normB, mB.rawCanvas);
+          } else {
+            uploadTexture2DFromSourceGL(entry.texA, img);
+            uploadTexture2DFromSourceGL(entry.texB, img);
+            uploadNormalMapFromImageGL(entry.normA, img);
+            uploadNormalMapFromImageGL(entry.normB, img);
+          }
+          entry.ready = 1.0;
         };
-        img.src = src;
-      };
-      loadPair(extPaths[0], entry.texA, entry.normA);
-      loadPair(extPaths[1], entry.texB, entry.normB);
+        img.src = extPaths[0];
+      }
     } else if (mats && typeof mats.bakeWorldMaterialCanvas === 'function') {
       const cA = mats.bakeWorldMaterialCanvas(id, 0);
       const cB = mats.bakeWorldMaterialCanvas(id, 1);
@@ -2478,6 +2601,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     beamHMeshGL = uploadMesh(createFracturedElectricCubeMesh('h'));
     beamVMeshGL = uploadMesh(createFracturedElectricCubeMesh('v'));
     jokerMeshGL = uploadMesh(createRoyalPrismGemMesh());
+    seekerMeshGL = uploadMesh(createRoyalSeekerMesh());
     vineMeshGL = uploadMesh(createSpikyCubeMesh(0.41, 0.13, 3, AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.36, baseR: 0.14, tipDist: 0.54 }))));
     worldCubeMeshesGL = {
       1: uploadMesh(createSculptedWorldCubeMesh('sandstone')),
@@ -2575,6 +2699,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       case 'chest':  return 6.0;
       case 'vine':   return 7.0;
       case 'relic':  return 8.0;
+      case 'seeker': return 9.0;
       default:       return 0.0;
     }
   }
@@ -2750,6 +2875,33 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         0.54 + 0.42 * Math.cos(6.283 * (t + 0.33)),
         0.54 + 0.42 * Math.cos(6.283 * (t + 0.67))
       ];
+    } else if (kind === 'seeker') {
+      // Canvas 2D Fallback: 4 Spinning Golden Wings + Crimson Ruby Core!
+      const pCen = projectPt(mvp, 0, 0.06, 0, w, h);
+      const pEdge = projectPt(mvp, 0.44, 0.06, 0, w, h);
+      const rad = Math.max(10, Math.hypot(pEdge.x - pCen.x, pEdge.y - pCen.y));
+      ctx.save();
+      ctx.translate(pCen.x, pCen.y);
+      ctx.rotate(timeSec * 3.8);
+      for (let k = 0; k < 4; k++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = '#F5B82E';
+        ctx.strokeStyle = '#5C2B06';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(rad * 0.48, 0, rad * 0.44, rad * 0.18, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#E11D38';
+      ctx.strokeStyle = '#FFF5B3';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
     } else if (kind === 'pillar') rgb = world.pillarRgb;
     else if (kind === 'chest') rgb = [0.46, 0.25, 0.11];
 
@@ -3175,18 +3327,23 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                     ? beamVMeshGL
                     : (item.kind === 'joker'
                         ? jokerMeshGL
-                        : (item.kind === 'vine'
-                            ? vineMeshGL
-                            : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
-                                ? cubeMeshGL
-                                : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh))))));
+                        : (item.kind === 'seeker'
+                            ? seekerMeshGL
+                            : (item.kind === 'vine'
+                                ? vineMeshGL
+                                : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
+                                    ? cubeMeshGL
+                                    : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))))));
           if (targetMesh !== boundMesh) {
             bindCubeMeshGL(targetMesh);
             boundMesh = targetMesh;
           }
+          const isSeeker = item.kind === 'seeker';
+          const spinY = isSeeker ? ((item.ry || 0) + timeSec * 4.4) : item.ry;
+          const bobY = isSeeker ? (item.y + 0.04 + Math.sin(timeSec * 5.2 + item.x * 2.0) * 0.055) : item.y;
           const m = mat4Multiply(
             boardRot,
-            mat4TRS(item.x, item.y, item.z, item.rx, item.ry, item.rz, item.sx, item.sy, item.sz)
+            mat4TRS(item.x, bobY, item.z, item.rx, spinY, item.rz, item.sx, item.sy, item.sz)
           );
           const tCode = tileTypeCode(item.kind);
           const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;

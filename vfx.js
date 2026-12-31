@@ -419,6 +419,85 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(p.x, p.y, 26, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 90, 320, 'star');
   }
 
+  // ---- 8b) HOMING GOLDEN SEEKER FLIGHT + BOSS BATTLE PROJECTILES ----
+  function spawnSeekerFlight(fromX, fromZ, toX, toZ, durationMs = 340) {
+    const now = performance.now();
+    const src = projectWorldPoint(fromX, 0.56, fromZ);
+    const dst = projectWorldPoint(toX, 0.56, toZ);
+    if (!src || !dst) return;
+    const ctrlX = (src.x + dst.x) * 0.5 + (src.y > dst.y ? 42 : -42);
+    const ctrlY = Math.min(src.y, dst.y) - 64;
+    comets.push({
+      x0: src.x, y0: src.y,
+      cx: ctrlX, cy: ctrlY,
+      x1: dst.x, y1: dst.y,
+      colorOuter: 'rgba(250, 204, 21, 0.92)',
+      colorCore: '#FFFBEB',
+      trail: [],
+      start: now,
+      duration: durationMs
+    });
+    emitSparks(src.x, src.y, 12, ['#FFFFFF', '#FEF08A', '#F59E0B', '#FB7185'], 60, 180, 'star');
+  }
+
+  function spawnBossHitBolt(worldX, worldZ, bossTargetEl, colorCss) {
+    const now = performance.now();
+    const src = projectWorldPoint(worldX, 0.58, worldZ);
+    if (!src) return;
+    const stageRect = stageWrap.getBoundingClientRect();
+    let tx = stageRect.width * 0.5, ty = -24;
+    if (bossTargetEl) {
+      const br = bossTargetEl.getBoundingClientRect();
+      if (br.width > 0 && br.height > 0) {
+        tx = br.left + br.width * 0.5 - stageRect.left;
+        ty = br.top + br.height * 0.5 - stageRect.top;
+      }
+    }
+    comets.push({
+      x0: src.x, y0: src.y,
+      cx: (src.x + tx) * 0.5 + (Math.random() - 0.5) * 65,
+      cy: Math.min(src.y, ty) - 36,
+      x1: tx, y1: ty,
+      colorOuter: colorCss || 'rgba(250, 204, 21, 0.92)',
+      colorCore: '#FFFFFF',
+      trail: [],
+      start: now,
+      duration: 280
+    });
+  }
+
+  function spawnBossCounterBolt(bossSourceEl, targetWorldX, targetWorldZ, colorCss) {
+    const now = performance.now();
+    const dst = projectWorldPoint(targetWorldX, 0.52, targetWorldZ);
+    if (!dst) return;
+    const stageRect = stageWrap.getBoundingClientRect();
+    let sx = stageRect.width * 0.5, sy = -18;
+    if (bossSourceEl) {
+      const br = bossSourceEl.getBoundingClientRect();
+      if (br.width > 0 && br.height > 0) {
+        sx = br.left + br.width * 0.5 - stageRect.left;
+        sy = br.top + br.height * 0.5 - stageRect.top;
+      }
+    }
+    comets.push({
+      x0: sx, y0: sy,
+      cx: (sx + dst.x) * 0.5,
+      cy: Math.min(sy, dst.y) - 32,
+      x1: dst.x, y1: dst.y,
+      colorOuter: colorCss || 'rgba(225, 29, 72, 0.92)',
+      colorCore: '#FFE4E6',
+      trail: [],
+      start: now,
+      duration: 260
+    });
+    rings.push({
+      x: dst.x, y: dst.y, r0: 6, r1: 58,
+      color: colorCss || 'rgba(225, 29, 72, 0.92)', core: '#FECDD3',
+      star: true, start: now + 220, duration: 340
+    });
+    emitSparks(dst.x, dst.y, 16, ['#FFE4E6', '#FB7185', '#E11D48', '#C084FC'], 75, 230, 'streak');
+  }
+
   // ---- 9) 3D-PROJECTED FLOATING COMBO CALLOUTS ----
   function spawnFloatingText(worldX, worldZ, text, theme = 'gold', scale = 1.0) {
     if (!text) return;
@@ -687,7 +766,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
         const styles = {
           bomb:     { fill: `rgba(249, 115, 22, ${(0.24 * pulse).toFixed(3)})`, stroke: `rgba(254, 215, 102, ${(0.92 * pulse).toFixed(3)})`, originStroke: '#FFFBEB' },
           electric: { fill: `rgba(20, 212, 206, ${(0.23 * pulse).toFixed(3)})`, stroke: `rgba(103, 255, 245, ${(0.94 * pulse).toFixed(3)})`, originStroke: '#FFFFFF' },
-          prism:    { fill: `rgba(192, 132, 252, ${(0.25 * pulse).toFixed(3)})`, stroke: `rgba(253, 224, 71, ${(0.94 * pulse).toFixed(3)})`, originStroke: '#FFFFFF' }
+          prism:    { fill: `rgba(192, 132, 252, ${(0.25 * pulse).toFixed(3)})`, stroke: `rgba(253, 224, 71, ${(0.94 * pulse).toFixed(3)})`, originStroke: '#FFFFFF' },
+          seeker:   { fill: `rgba(250, 204, 21, ${(0.26 * pulse).toFixed(3)})`, stroke: `rgba(255, 245, 179, ${(0.96 * pulse).toFixed(3)})`, originStroke: '#FF5A70' }
         };
         const st = styles[bp.theme] || styles.bomb;
         const pad = 0.48;
@@ -1087,6 +1167,9 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnChainBreak,
     spawnVineBurst,
     spawnRelicEscape,
+    spawnSeekerFlight,
+    spawnBossHitBolt,
+    spawnBossCounterBolt,
     spawnFloatingText,
     updateAndRender,
     hasActive,

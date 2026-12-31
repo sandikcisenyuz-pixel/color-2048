@@ -836,6 +836,65 @@
         <path d="M32 26.5L35 29.5L32 32.8L29 29.5L32 26.5Z" fill="#E11D38" stroke="#4D0A14" stroke-width="1.2"/>
         <path d="M16 18C21 15.5 27 14.8 32 14.8" stroke="#FFF6C8" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
       </svg>`;
+    },
+
+    // AAA 4-Winged Royal Golden Seeker / Propeller Icon
+    seeker(size = 26) {
+      const g = uid('skG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFF7B3"/><stop offset="50%" stop-color="#F5B82E"/><stop offset="100%" stop-color="#B85C06"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="18" cy="8.2" rx="4.2" ry="6.2" fill="url(#${g})" stroke="#4D2105" stroke-width="2"/>
+        <ellipse cx="18" cy="27.8" rx="4.2" ry="6.2" fill="url(#${g})" stroke="#4D2105" stroke-width="2"/>
+        <ellipse cx="8.2" cy="18" rx="6.2" ry="4.2" fill="url(#${g})" stroke="#4D2105" stroke-width="2"/>
+        <ellipse cx="27.8" cy="18" rx="6.2" ry="4.2" fill="url(#${g})" stroke="#4D2105" stroke-width="2"/>
+        <circle cx="18" cy="18" r="5.6" fill="#E11D38" stroke="#4D2105" stroke-width="2.1"/>
+        <circle cx="16.4" cy="16.4" r="1.8" fill="#FFD6DC"/>
+      </svg>`;
+    },
+
+    // Fierce Sculpted Kingdom Boss Crest Emblem (10 World Variants!)
+    bossCrest(worldId = 1, size = 30) {
+      const g = uid('bsG');
+      const cols = {
+        1: ['#FDE047', '#B45309'], 2: ['#7DD3FC', '#1D4ED8'], 3: ['#FB923C', '#991B1B'],
+        4: ['#5EEAD4', '#0F766E'], 5: ['#FDE68A', '#3B82F6'], 6: ['#F472B6', '#6D28D9'],
+        7: ['#4ADE80', '#166534'], 8: ['#FBBF24', '#78350F'], 9: ['#E879F9', '#581C87'],
+        10: ['#FEF08A', '#312E81']
+      }[worldId] || ['#FB923C', '#991B1B'];
+      return `<svg width="${size}" height="${size}" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${cols[0]}"/><stop offset="100%" stop-color="${cols[1]}"/>
+          </linearGradient>
+        </defs>
+        <path d="M7 10L13 15L19 5L25 15L31 10L33 23C33 29.5 26.8 34 19 35C11.2 34 5 29.5 5 23L7 10Z" fill="url(#${g})" stroke="#2B0906" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M11.5 20L16.5 22.5L13 24.5Z" fill="#FFFDF0" stroke="#2B0906" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M26.5 20L21.5 22.5L25 24.5Z" fill="#FFFDF0" stroke="#2B0906" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M14.5 28.5H23.5" stroke="#2B0906" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>`;
+    },
+
+    // Royal Fox Wardrobe Cloak & Crown Icon
+    wardrobe(size = 24) {
+      const g1 = uid('wdR'), g2 = uid('wdG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F43F5E"/><stop offset="100%" stop-color="#881337"/>
+          </linearGradient>
+          <linearGradient id="${g2}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF2A6"/><stop offset="100%" stop-color="#D97706"/>
+          </linearGradient>
+        </defs>
+        <path d="M11 14L6 29C9 31.2 13.5 32 18 32C22.5 32 27 31.2 30 29L25 14H11Z" fill="url(#${g1})" stroke="#4A101D" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M10 14C12 17.5 15 18.5 18 18.5C21 18.5 24 17.5 26 14C24.5 11.5 21.5 11 18 11C14.5 11 11.5 11.5 10 14Z" fill="#FFFDF5" stroke="#4A101D" stroke-width="2"/>
+        <circle cx="18" cy="18.2" r="2.6" fill="url(#${g2})" stroke="#4A101D" stroke-width="1.5"/>
+        <path d="M13 10L12 5.5L15.8 7.8L18 4L20.2 7.8L24 5.5L23 10H13Z" fill="url(#${g2})" stroke="#542205" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>`;
     }
   };
 })();

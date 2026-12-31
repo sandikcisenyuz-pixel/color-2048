@@ -7,9 +7,18 @@
 // ============================================================================
 
 window.KRAL_MATERIALS = (() => {
-  // Drop in future 4K AI texture pairs here (1 line per world -> auto-upgrades with 0 shader changes!)
+  // All 10 Worlds 1024x1024 PBR Material Textures (W1, W2, W3, W4, W5, W7, W9 real AI 4K PBR; W6, W8, W10 high-res studio 1024 PBR!)
   const WORLD_4K_TEXTURE_PATHS = {
-    2: ['assets/ice_cube_4k_a.jpg', 'assets/ice_cube_4k_b.jpg']
+    1:  ['assets/cube_w1_desert.jpg',    'assets/cube_w1_desert.jpg'],
+    2:  ['assets/ice_cube_4k_a.jpg',     'assets/ice_cube_4k_b.jpg'],
+    3:  ['assets/cube_w3_volcano.jpg',   'assets/cube_w3_volcano.jpg'],
+    4:  ['assets/cube_w4_atlantis.jpg',  'assets/cube_w4_atlantis.jpg'],
+    5:  ['assets/cube_w5_sky.jpg',       'assets/cube_w5_sky.jpg'],
+    6:  ['assets/cube_w6_moonlight.jpg', 'assets/cube_w6_moonlight.jpg'],
+    7:  ['assets/cube_w7_forest.jpg',    'assets/cube_w7_forest.jpg'],
+    8:  ['assets/cube_w8_clockwork.jpg', 'assets/cube_w8_clockwork.jpg'],
+    9:  ['assets/cube_w9_crystal.jpg',   'assets/cube_w9_crystal.jpg'],
+    10: ['assets/cube_w10_cosmos.jpg',   'assets/cube_w10_cosmos.jpg']
   };
 
   function hash2(ix, iy, seed) {
@@ -230,8 +239,106 @@ window.KRAL_MATERIALS = (() => {
     return canvas;
   }
 
+  // Hybrid 4K PBR Merger: injects real 1024x1024 photoreal AI surface relief (luminance &
+  // organic veins/cracks/caustics/facets) straight into our packed R/G/B PBR channels
+  // while preserving structural world accents (moss, clockwork rivets, astrolabe rings)!
+  function merge4KPhotoIntoPBR(worldId, img, variant = 0) {
+    const N = 512;
+    const photoCanvas = document.createElement('canvas');
+    photoCanvas.width = N;
+    photoCanvas.height = N;
+    const pCtx = photoCanvas.getContext('2d');
+    if (variant === 1) {
+      pCtx.translate(N / 2, N / 2);
+      pCtx.rotate(Math.PI / 2);
+      pCtx.drawImage(img, -N / 2, -N / 2, N, N);
+    } else {
+      pCtx.drawImage(img, 0, 0, N, N);
+    }
+    const pData = pCtx.getImageData(0, 0, N, N).data;
+    const procCanvas = bakeWorldMaterialCanvas(worldId, variant);
+    const ctx = procCanvas.getContext('2d');
+    const dst = ctx.getImageData(0, 0, N, N);
+    const d = dst.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      const pr = pData[i] / 255;
+      const pg = pData[i + 1] / 255;
+      const pb = pData[i + 2] / 255;
+      const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+
+      const procH = d[i] / 255;
+      const procG = d[i + 1] / 255;
+      const procB = d[i + 2] / 255;
+
+      let outH = lum;
+      let outG = procG;
+      let outB = procB;
+
+      if (worldId === 1) {
+        // W1 Desert: real chiseled Egyptian limestone luminance + subtle structural border
+        outH = Math.min(1, lum * 0.84 + procH * 0.18);
+        outB = Math.min(1, 0.28 + lum * 0.45 + procB * 0.25);
+      } else if (worldId === 3) {
+        // W3 Volcano: real fractured obsidian plates + blazing cracks straight from the AI fissure map!
+        const fissure = smoothstep(0.36, 0.82, lum);
+        outH = Math.min(1, lum * 0.88 + procH * 0.12);
+        outG = Math.min(1, fissure * 1.18 + procG * 0.15);
+        outB = (1.0 - fissure) * (0.35 + lum * 0.65);
+      } else if (worldId === 4) {
+        // W4 Atlantis: shimmering underwater caustics straight from the AI sea-glass photo!
+        const caustic = smoothstep(0.68, 0.94, lum);
+        outH = lum;
+        outG = Math.min(1, caustic * 0.92 + procG * 0.22);
+        outB = Math.min(1, 0.60 + caustic * 0.40);
+      } else if (worldId === 5) {
+        // W5 Sky Citadel: genuine Calacatta marble veins extracted from dark vein contrast!
+        const vein = 1.0 - smoothstep(0.58, 0.86, lum);
+        outH = lum;
+        outG = Math.min(1, vein * 0.95 + procG * 0.30);
+        outB = Math.min(1, 0.54 + lum * 0.40);
+      } else if (worldId === 6) {
+        // W6 Moonlight: glossy pearlescent ceramic swirl + sparkle peaks
+        outH = lum * 0.78 + procH * 0.22;
+        outG = Math.max(procG, smoothstep(0.84, 0.98, lum));
+        outB = Math.min(1, 0.82 + lum * 0.18);
+      } else if (worldId === 7) {
+        // W7 Emerald Forest: real carved ancient Mayan temple stone relief + edge moss
+        outH = lum * 0.88 + procH * 0.12;
+        outG = procG;
+        outB = Math.min(1, (1.0 - procG * 0.7) * (0.38 + lum * 0.55));
+      } else if (worldId === 8) {
+        // W8 Clockwork: anisotropic brushed brass plate + machined micro-rivets
+        outH = lum * 0.82 + procH * 0.18;
+        outG = Math.min(1, procG * 0.75 + lum * 0.25);
+        outB = Math.min(1, 0.66 + lum * 0.32);
+      } else if (worldId === 9) {
+        // W9 Crystal Cavern: razor-sharp real quartz geode cleavage planes & specular ridges!
+        const ridge = smoothstep(0.74, 0.96, lum);
+        outH = lum;
+        outG = Math.min(1, ridge * 0.92 + procG * 0.22);
+        outB = Math.min(1, 0.72 + ridge * 0.28);
+      } else if (worldId === 10) {
+        // W10 Eternal Cosmos: swirling nebula glass + sparkling diamond star clusters + astrolabe
+        const starPeak = smoothstep(0.78, 0.97, lum);
+        outH = lum;
+        outG = procG;
+        outB = Math.min(1, starPeak * 0.96 + procB * 0.35);
+      }
+
+      d[i]     = Math.max(0, Math.min(255, Math.round(outH * 255)));
+      d[i + 1] = Math.max(0, Math.min(255, Math.round(outG * 255)));
+      d[i + 2] = Math.max(0, Math.min(255, Math.round(outB * 255)));
+      d[i + 3] = 255;
+    }
+
+    ctx.putImageData(dst, 0, 0);
+    return { pbrCanvas: procCanvas, rawCanvas: photoCanvas };
+  }
+
   return {
     WORLD_4K_TEXTURE_PATHS,
-    bakeWorldMaterialCanvas
+    bakeWorldMaterialCanvas,
+    merge4KPhotoIntoPBR
   };
 })();

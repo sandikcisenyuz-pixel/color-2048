@@ -57,6 +57,8 @@
   const menuQuestsBtn = document.getElementById('menuQuestsBtn');
   const menuQuestsIconEl = document.getElementById('menuQuestsIcon');
   const menuQuestsPipEl = document.getElementById('menuQuestsPip');
+  const menuWardrobeBtn = document.getElementById('menuWardrobeBtn');
+  const menuWardrobeIconEl = document.getElementById('menuWardrobeIcon');
   const menuLobbyBtn = document.getElementById('menuLobbyBtn');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
@@ -67,6 +69,15 @@
   const duelBannerIconEl = document.getElementById('duelBannerIcon');
   const duelBannerTextEl = document.getElementById('duelBannerText');
   const duelExitBtn = document.getElementById('duelExitBtn');
+
+  // Interactive Kingdom Boss Battle Plaque DOM
+  const bossBarWrap = document.getElementById('bossBarWrap');
+  const bossCrestSlot = document.getElementById('bossCrestSlot');
+  const bossNameEl = document.getElementById('bossNameEl');
+  const bossHpTextEl = document.getElementById('bossHpText');
+  const bossHpFillEl = document.getElementById('bossHpFill');
+  const bossAtkBadgeEl = document.getElementById('bossAtkBadge');
+  const bossAtkNumEl = document.getElementById('bossAtkNum');
 
   const mapBtn = document.getElementById('mapBtn');
   const crestCrownSlot = document.getElementById('crestCrownSlot');
@@ -168,6 +179,9 @@
   const lobbySoundBtn = document.getElementById('lobbySoundBtn');
   const lobbyCrownEmblemEl = document.getElementById('lobbyCrownEmblem');
   const lobbyWorldBannerEl = document.getElementById('lobbyWorldBanner');
+  const lobbyKingImgEl = document.getElementById('lobbyKingImg');
+  const lobbyWardrobeBtn = document.getElementById('lobbyWardrobeBtn');
+  const lobbyWardrobeIconEl = document.getElementById('lobbyWardrobeIcon');
   const lobbyPalaceCardBtn = document.getElementById('lobbyPalaceCard');
   const lobbyPalaceMonIconEl = document.getElementById('lobbyPalaceMonIcon');
   const lobbyPalaceNameEl = document.getElementById('lobbyPalaceName');
@@ -201,6 +215,14 @@
   const questsChestFillEl = document.getElementById('questsChestFill');
   const questsChestBtnEl = document.getElementById('questsChestBtn');
   const questsListEl = document.getElementById('questsList');
+
+  // Royal Fox Wardrobe Modal DOM
+  const wardrobeModalEl = document.getElementById('wardrobeModal');
+  const wardrobeCloseBtn = document.getElementById('wardrobeCloseBtn');
+  const wardrobePreviewImgEl = document.getElementById('wardrobePreviewImg');
+  const wardrobePreviewNameEl = document.getElementById('wardrobePreviewName');
+  const wardrobePreviewDescEl = document.getElementById('wardrobePreviewDesc');
+  const wardrobeGridEl = document.getElementById('wardrobeGrid');
 
   const preLevelOverlayEl = document.getElementById('preLevelOverlay');
   const preLevelCloseBtn = document.getElementById('preLevelCloseBtn');
@@ -245,7 +267,8 @@
     tools: { hammer: 2, shuffle: 2 },
     rewardedLevels: {},
     builtMonuments: {}, // { "w1_1": true, ... }
-    quests: null        // { wave: 1, items: [...], chestClaimed: false, bonusStars: 0 }
+    quests: null,       // { wave: 1, items: [...], chestClaimed: false, bonusStars: 0 }
+    foxSkin: 'royal'    // 'royal' | 'glacier' | 'volcano' | 'cosmos'
   };
 
   function loadProgress() {
@@ -270,6 +293,9 @@
         if (d.builtMonuments && typeof d.builtMonuments === 'object') progress.builtMonuments = d.builtMonuments;
         if (d.quests && typeof d.quests === 'object' && Array.isArray(d.quests.items) && d.quests.items.length === 3) {
           progress.quests = d.quests;
+        }
+        if (typeof d.foxSkin === 'string' && ['royal', 'glacier', 'volcano', 'cosmos'].includes(d.foxSkin)) {
+          progress.foxSkin = d.foxSkin;
         }
       }
     } catch (_) {}
@@ -306,6 +332,7 @@
   let runMaxMoves = null;
   let lastRewardNotice = '';
   let boardLockHintShown = false;
+  let bossState = null;        // { active, worldId, name, curse, hp, maxHp, atkEvery, atkLeft }
 
   function isSeededRun() {
     return isDailyMode || Boolean(duelTarget);
@@ -397,7 +424,52 @@
   }
 
   function isBooster(tile) {
-    return tile && (tile.kind === 'bomb' || tile.kind === 'beam_h' || tile.kind === 'beam_v' || tile.kind === 'joker');
+    return tile && (tile.kind === 'bomb' || tile.kind === 'beam_h' || tile.kind === 'beam_v' || tile.kind === 'joker' || tile.kind === 'seeker');
+  }
+
+  function resolveBoosterCombo(k1, k2) {
+    const pair = [k1, k2].sort().join('+');
+    if (pair === 'bomb+bomb') return 'mega_5x5';
+    if (pair === 'joker+joker') return 'mega_prism';
+    if (pair === 'bomb+joker') return 'joker_bomb';
+    if (pair === 'beam_h+joker' || pair === 'beam_v+joker') return 'joker_beam';
+    if (pair === 'joker+seeker') return 'joker_seeker';
+    if (pair === 'beam_h+bomb' || pair === 'beam_v+bomb') return 'mega_3x3_cross';
+    if (pair === 'bomb+seeker') return 'seeker_bomb';
+    if (pair === 'beam_h+seeker' || pair === 'beam_v+seeker') return 'seeker_beam';
+    if (pair === 'seeker+seeker') return 'seeker_swarm';
+    return 'mega_cross';
+  }
+
+  function pickSeekerTarget(excludeSet = null) {
+    let best = null;
+    let bestScore = -1;
+    const neededColors = new Set();
+    if (levelDef && levelDef.objectives) {
+      levelDef.objectives.forEach((obj, idx) => {
+        if (obj.type === 'color' && (objProgress[idx] || 0) < obj.count) neededColors.add(obj.color);
+      });
+    }
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (excludeSet && excludeSet.has(`${r},${c}`)) continue;
+        const t = grid[r][c];
+        if (!t || t.kind === 'pillar' || t.kind === 'relic') continue;
+        let score = 10;
+        if (t.countdown > 0) score = 120 - t.countdown * 5;
+        else if (t.kind === 'chest') score = 95;
+        else if (t.kind === 'vine') score = 88;
+        else if (t.kind === 'gem' && (t.chained || t.shell > 0)) score = 78 + (t.shell || 0) * 4;
+        else if (t.kind === 'gem' && neededColors.has(t.color)) score = 58;
+        else if (t.kind === 'gem') score = 28;
+        else if (isBooster(t)) score = 44;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { r, c, tile: t };
+        }
+      }
+    }
+    return best;
   }
 
   function cloneGridState() {
@@ -436,6 +508,13 @@
     if (t.kind === 'beam_v') {
       for (let rr = 0; rr < SIZE; rr++) addCell(rr, pb.c);
       return { cells, theme: 'electric' };
+    }
+    if (t.kind === 'seeker') {
+      addCell(pb.r, pb.c);
+      const ex = new Set([`${pb.r},${pb.c}`]);
+      const tgt = pickSeekerTarget(ex);
+      if (tgt) addCell(tgt.r, tgt.c);
+      return { cells, theme: 'seeker' };
     }
     if (t.kind === 'joker') {
       const targetCol = pickTopObjectiveColorOnBoard();
@@ -1570,6 +1649,192 @@
     return hits;
   }
 
+  // ---- 10-Kingdom Interactive Boss Battle Engine ----
+  const BOSS_ROSTER = {
+    1:  { name: 'Kum Firavunu',            curse: 'shell',     color: 'rgba(250, 204, 21, 0.92)' },
+    2:  { name: 'Buzul Devi',              curse: 'shell',     color: 'rgba(125, 211, 252, 0.92)' },
+    3:  { name: 'Lav Ejderhası',           curse: 'countdown', color: 'rgba(251, 146, 60, 0.92)' },
+    4:  { name: 'Derinlik Leviathanı',     curse: 'chain',     color: 'rgba(45, 212, 191, 0.92)' },
+    5:  { name: 'Fırtına Kartalı',         curse: 'chain',     color: 'rgba(253, 224, 71, 0.92)' },
+    6:  { name: 'Gece Sihirbazı',          curse: 'chameleon', color: 'rgba(244, 114, 182, 0.92)' },
+    7:  { name: 'Kadim Orman Golemi',      curse: 'vine',      color: 'rgba(74, 222, 128, 0.92)' },
+    8:  { name: 'Büyük Saatçi Otomatı',    curse: 'countdown', color: 'rgba(245, 158, 11, 0.92)' },
+    9:  { name: 'Ametist Kristal Ejderi',  curse: 'chain',     color: 'rgba(232, 121, 249, 0.92)' },
+    10: { name: 'Sonsuz Kozmos Hükümdarı', curse: 'mixed',     color: 'rgba(254, 240, 138, 0.95)' }
+  };
+
+  function initBossForLevel() {
+    if (isSeededRun() || !(levelDef.difficulty === 'boss' || levelDef.id === 10)) {
+      bossState = null;
+      renderBossBar();
+      return;
+    }
+    const wId = levelDef.world || 1;
+    const def = BOSS_ROSTER[wId] || BOSS_ROSTER[1];
+    const isMega50 = levelDef.id % 50 === 0;
+    const maxHp = levelDef.id === 10
+      ? 65
+      : isMega50
+        ? Math.min(240, 115 + Math.floor(levelDef.id / 50) * 14)
+        : Math.min(160, 82 + wId * 8);
+    bossState = {
+      active: true,
+      worldId: wId,
+      name: def.name,
+      curse: def.curse,
+      color: def.color,
+      hp: maxHp,
+      maxHp,
+      atkEvery: 4,
+      atkLeft: 4
+    };
+    renderBossBar();
+  }
+
+  function renderBossBar() {
+    if (!bossBarWrap) return;
+    if (!bossState || !bossState.active) {
+      bossBarWrap.classList.add('hidden');
+      return;
+    }
+    bossBarWrap.classList.remove('hidden');
+    if (bossCrestSlot) bossCrestSlot.innerHTML = ICONS.bossCrest(bossState.worldId, 30);
+    if (bossNameEl) bossNameEl.textContent = bossState.name;
+    const curHp = Math.max(0, Math.round(bossState.hp));
+    if (bossHpTextEl) bossHpTextEl.textContent = `${curHp} / ${bossState.maxHp}`;
+    if (bossHpFillEl) bossHpFillEl.style.width = `${Math.max(0, Math.min(100, (curHp / bossState.maxHp) * 100))}%`;
+    if (bossAtkNumEl) bossAtkNumEl.textContent = `${bossState.atkLeft}`;
+    if (bossAtkBadgeEl) bossAtkBadgeEl.classList.toggle('atk-urgent', bossState.atkLeft <= 1);
+  }
+
+  function damageBoss(amount, fromR = 1, fromC = 1, colorCss = null) {
+    if (!bossState || !bossState.active || bossState.hp <= 0 || amount <= 0) return;
+    bossState.hp = Math.max(0, bossState.hp - amount);
+    const p = cellXZ(fromR, fromC);
+    vfx.spawnBossHitBolt(p.x, p.z, bossBarWrap, colorCss || bossState.color);
+    renderBossBar();
+    if (bossBarWrap) {
+      bossBarWrap.classList.remove('boss-hit');
+      void bossBarWrap.offsetWidth;
+      bossBarWrap.classList.add('boss-hit');
+      const pop = document.createElement('span');
+      pop.className = 'boss-dmg-float';
+      pop.textContent = `-${amount}`;
+      bossBarWrap.appendChild(pop);
+      setTimeout(() => pop.remove(), 780);
+    }
+    if (bossState.hp <= 0) {
+      objProgress = levelDef.objectives.map((o) => o.count);
+      renderObjectives();
+      showToast(`${bossState.name.toUpperCase()} YENİLDİ!`);
+      vfx.spawnFloatingText(0, 0, 'BOSS YENİLDİ!', 'gold', 1.24);
+      playRoyalTrumpet();
+    }
+  }
+
+  function tickBossCounterAttack() {
+    if (!bossState || !bossState.active || bossState.hp <= 0 || levelStatus !== 'playing') return;
+    bossState.atkLeft -= 1;
+    if (bossState.atkLeft > 0) {
+      renderBossBar();
+      return;
+    }
+    bossState.atkLeft = bossState.atkEvery;
+    renderBossBar();
+
+    const freeGems = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const t = grid[r][c];
+        if (t && t.kind === 'gem' && !t.shell && !t.chained && !t.countdown) freeGems.push({ r, c, t });
+      }
+    }
+    const emptyCells = getEmptyCells();
+    if (!freeGems.length && !emptyCells.length) return;
+
+    if (bossBarWrap) {
+      bossBarWrap.classList.add('boss-attacking');
+      setTimeout(() => bossBarWrap.classList.remove('boss-attacking'), 460);
+    }
+    playBoomSound(false);
+    triggerShake(0.20);
+    haptic([20, 20, 24]);
+
+    let curse = bossState.curse;
+    if (curse === 'mixed') {
+      const pool = ['shell', 'chain', 'countdown'];
+      curse = pool[movesUsed % pool.length];
+    }
+
+    if (curse === 'vine' && emptyCells.length > 0) {
+      const pick = emptyCells[Math.floor(rand() * emptyCells.length)];
+      const p = cellXZ(pick.r, pick.c);
+      vfx.spawnBossCounterBolt(bossBarWrap, p.x, p.z, bossState.color);
+      const newVine = { id: nextTileId++, kind: 'vine', color: 0, shell: 0, row: pick.r, col: pick.c };
+      grid[pick.r][pick.c] = newVine;
+      spawnHopAnim(newVine, pick.r, pick.c, 160);
+      showToast(`${bossState.name.toUpperCase()} SARMAŞIK ATTI!`);
+    } else if (freeGems.length > 0) {
+      const pick = freeGems[Math.floor(rand() * freeGems.length)];
+      const p = cellXZ(pick.r, pick.c);
+      vfx.spawnBossCounterBolt(bossBarWrap, p.x, p.z, bossState.color);
+      if (curse === 'chain') {
+        pick.t.chained = true;
+        showToast(`${bossState.name.toUpperCase()} ZİNCİRLEDİ!`);
+      } else if (curse === 'countdown') {
+        pick.t.countdown = 5;
+        showToast(`${bossState.name.toUpperCase()} SAATLİ KÜP ATTI!`);
+      } else if (curse === 'chameleon') {
+        pick.t.chameleon = true;
+        showToast(`${bossState.name.toUpperCase()} RENK BÜYÜSÜ YAPTI!`);
+      } else {
+        pick.t.shell = 1;
+        showToast(`${bossState.name.toUpperCase()} KABUK ATTI!`);
+      }
+      spawnHopAnim(pick.t, pick.r, pick.c, 160);
+    }
+    triggerKingReaction('panic', `${bossState.name} saldırdı! Güçlü kombolarla karşılık ver!`, 1600, 0);
+  }
+
+  // ---- 2x2 Square Auto-Craft into 3D Winged Golden Seeker ----
+  function tryCraft2x2Seeker() {
+    if (levelStatus !== 'playing') return 0;
+    for (let r = 0; r < SIZE - 1; r++) {
+      for (let c = 0; c < SIZE - 1; c++) {
+        const a = grid[r][c], b = grid[r][c + 1], d = grid[r + 1][c], e = grid[r + 1][c + 1];
+        if (!a || !b || !d || !e) continue;
+        if (a.kind !== 'gem' || b.kind !== 'gem' || d.kind !== 'gem' || e.kind !== 'gem') continue;
+        if (a.shell || b.shell || d.shell || e.shell || a.chained || b.chained || d.chained || e.chained) continue;
+        if (a.color === b.color && a.color === d.color && a.color === e.color) {
+          const colId = a.color;
+          const cRgb = getColorDef(colId).rgb;
+          [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].forEach(([rr, cc]) => {
+            const gt = grid[rr][cc];
+            recordSpecialGemClear(gt, rr, cc);
+            grid[rr][cc] = null;
+            spawnShatterFX(rr, cc, cRgb, 6, 1.5);
+          });
+          recordObjective('gem', colId, 4, r, c);
+          recordQuest('clear', 4);
+          addKingCharge(colId, 4);
+          const seekerTile = { id: nextTileId++, kind: 'seeker', color: 0, shell: 0, row: r, col: c };
+          grid[r][c] = seekerTile;
+          spawnHopAnim(seekerTile, r, c, 40);
+          const sp = cellXZ(r, c);
+          vfx.spawnFloatingText(sp.x, sp.z, '2x2 ALTIN ARAYICI!', 'gold', 1.14);
+          playPrismHarp();
+          triggerHitStop(44);
+          triggerShake(0.16);
+          damageBoss(16, r, c, 'rgba(250, 204, 21, 0.92)');
+          showToast('2x2 KARE! ALTIN ARAYICI!');
+          triggerKingReaction('ecstatic', 'Harika 2x2 kare! Altın Arayıcı hedefi bulacak!', 1550, 9);
+          return 4;
+        }
+      }
+    }
+    return 0;
+  }
+
   // ---- Power Cube Detonation & Chain Reaction Engine ----
   function pickTopObjectiveColorOnBoard() {
     // Prefer an uncompleted color objective that has at least 1 gem on board
@@ -1663,11 +1928,133 @@
         vfx.spawnBombBlastFX(bp.x, bp.z, true);
         vfx.spawnFloatingText(bp.x, bp.z, 'MEGA PATLAMA!', 'fire', 1.20);
         spawnShatterFX(r, c, [1.0, 0.80, 0.22], 20, 3.6);
+        damageBoss(32, r, c, 'rgba(249, 115, 22, 0.95)');
         showToast('MEGA GÜNEŞ PATLAMASI!');
         triggerKingReaction('ecstatic', 'bomb', 1700, 12);
         for (let rr = r - 2; rr <= r + 2; rr++) {
           for (let cc = c - 2; cc <= c + 2; cc++) blastCell(rr, cc, nextChains, impact);
         }
+      } else if (kind === 'mega_3x3_cross') {
+        playBoomSound(true);
+        haptic([24, 28, 44]);
+        triggerShake(0.34);
+        triggerHitStop(58);
+        const bp = cellXZ(r, c);
+        for (let d = -1; d <= 1; d++) {
+          if (r + d >= 0 && r + d < SIZE) spawnBeamFX(r + d, c, 'h');
+          if (c + d >= 0 && c + d < SIZE) spawnBeamFX(r, c + d, 'v');
+        }
+        vfx.spawnBombBlastFX(bp.x, bp.z, true);
+        vfx.spawnFloatingText(bp.x, bp.z, '3x3 SÜPER LAZER!', 'electric', 1.24);
+        damageBoss(34, r, c, 'rgba(45, 212, 191, 0.95)');
+        showToast('3x3 DEV SÜPER LAZER!');
+        triggerKingReaction('ecstatic', 'beam', 1750, 14);
+        for (let d = -1; d <= 1; d++) {
+          for (let i = 0; i < SIZE; i++) {
+            if (r + d >= 0 && r + d < SIZE) blastCell(r + d, i, nextChains, impact);
+            if (c + d >= 0 && c + d < SIZE) blastCell(i, c + d, nextChains, impact);
+          }
+        }
+      } else if (kind === 'mega_prism') {
+        playPrismHarp();
+        playBoomSound(true);
+        haptic([24, 28, 44]);
+        triggerShake(0.36);
+        triggerHitStop(60);
+        const originP = cellXZ(r, c);
+        vfx.spawnFloatingText(originP.x, originP.z, 'KOZMİK PRİZMA!', 'prism', 1.26);
+        vfx.spawnBombBlastFX(originP.x, originP.z, true);
+        damageBoss(40, r, c, 'rgba(217, 70, 239, 0.96)');
+        showToast('KOZMİK PRİZMA! TÜM TAHTA!');
+        triggerKingReaction('ecstatic', 'joker', 1900, 16);
+        for (let rr = 0; rr < SIZE; rr++) {
+          for (let cc = 0; cc < SIZE; cc++) {
+            const tp = cellXZ(rr, cc);
+            vfx.spawnRainbowRibbon(originP.x, originP.z, tp.x, tp.z, 'rgba(217, 70, 239, 0.85)');
+            blastCell(rr, cc, nextChains, impact);
+          }
+        }
+      } else if (kind === 'joker_bomb' || kind === 'joker_beam') {
+        const isBombStorm = kind === 'joker_bomb';
+        const targetColor = entry.targetColor || pickTopObjectiveColorOnBoard();
+        const targetRgb = getColorDef(targetColor).rgb;
+        const originP = cellXZ(r, c);
+        const ribbonHue = rgbToRgba(targetRgb, 0.86);
+        playPrismHarp();
+        haptic([22, 26, 38]);
+        triggerShake(0.28);
+        triggerHitStop(56);
+        vfx.spawnFloatingText(originP.x, originP.z, isBombStorm ? 'PRİZMA BOMBA!' : 'PRİZMA TESLA!', isBombStorm ? 'fire' : 'electric', 1.22);
+        damageBoss(34, r, c, ribbonHue);
+        showToast(isBombStorm ? 'PRİZMA BOMBA FIRTINASI!' : 'PRİZMA TESLA FIRTINASI!');
+        triggerKingReaction('ecstatic', isBombStorm ? 'bomb' : 'beam', 1850, 14);
+        let alt = 0;
+        for (let rr = 0; rr < SIZE; rr++) {
+          for (let cc = 0; cc < SIZE; cc++) {
+            const cell = grid[rr][cc];
+            if (cell && cell.kind === 'gem' && cell.color === targetColor && !cell.shell && !cell.chained) {
+              const tp = cellXZ(rr, cc);
+              vfx.spawnRainbowRibbon(originP.x, originP.z, tp.x, tp.z, ribbonHue);
+              const newKind = isBombStorm ? 'bomb' : ((alt++ % 2 === 0) ? 'beam_h' : 'beam_v');
+              const bTile = { id: nextTileId++, kind: newKind, color: 0, shell: 0, row: rr, col: cc };
+              grid[rr][cc] = bTile;
+              spawnHopAnim(bTile, rr, cc, 20);
+              nextChains.push({ r: rr, c: cc, tile: bTile });
+              impact.count += 1;
+            }
+          }
+        }
+        if (nextChains.length === 0) {
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) blastCell(r + dr, c + dc, nextChains, impact);
+        }
+      } else if (kind === 'seeker' || kind === 'seeker_bomb' || kind === 'seeker_beam' || kind === 'seeker_swarm' || kind === 'joker_seeker') {
+        const launchCount = kind === 'joker_seeker' ? 4 : kind === 'seeker_swarm' ? 3 : 1;
+        const originP = cellXZ(r, c);
+        playPrismHarp();
+        haptic([18, 22, 26]);
+        triggerShake(0.20);
+        triggerHitStop(46);
+        const callTxt =
+          kind === 'joker_seeker' ? 'KRALİYET FİLOSU!' :
+          kind === 'seeker_swarm' ? '3x ALTIN FİLO!' :
+          kind === 'seeker_bomb'  ? 'ARAYICI BOMBA!' :
+          kind === 'seeker_beam'  ? 'ARAYICI TESLA!' :
+          'ALTIN ARAYICI!';
+        if (stepIndex === 0) {
+          vfx.spawnFloatingText(originP.x, originP.z, callTxt, 'gold', launchCount > 1 ? 1.18 : 1.08);
+          showToast(callTxt);
+          triggerKingReaction('ecstatic', 'combo', 1550, 9);
+        }
+        damageBoss(launchCount > 1 ? 28 : 18, r, c, 'rgba(250, 204, 21, 0.94)');
+        const chosen = new Set([`${r},${c}`]);
+        const targets = [];
+        for (let k = 0; k < launchCount; k++) {
+          const tgt = pickSeekerTarget(chosen);
+          if (!tgt) break;
+          chosen.add(`${tgt.r},${tgt.c}`);
+          targets.push(tgt);
+          const tp = cellXZ(tgt.r, tgt.c);
+          vfx.spawnSeekerFlight(originP.x, originP.z, tp.x, tp.z, 260 + k * 55);
+        }
+        targets.forEach((tgt) => {
+          const tp = cellXZ(tgt.r, tgt.c);
+          if (kind === 'seeker_bomb') {
+            playBoomSound(false);
+            vfx.spawnBombBlastFX(tp.x, tp.z, false);
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) blastCell(tgt.r + dr, tgt.c + dc, nextChains, impact);
+          } else if (kind === 'seeker_beam') {
+            spawnBeamFX(tgt.r, tgt.c, 'h');
+            spawnBeamFX(tgt.r, tgt.c, 'v');
+            for (let i = 0; i < SIZE; i++) {
+              blastCell(tgt.r, i, nextChains, impact);
+              blastCell(i, tgt.c, nextChains, impact);
+            }
+          } else {
+            vfx.spawnHammerStrike(tp.x, tp.z);
+            blastCell(tgt.r, tgt.c, nextChains, impact);
+            splashDamageNeighbors([[tgt.r, tgt.c]], true);
+          }
+        });
       } else if (kind === 'mega_cross') {
         haptic([24, 28, 42]);
         triggerShake(0.28);
@@ -1677,6 +2064,7 @@
         spawnBeamFX(r, c, 'v');
         vfx.spawnFloatingText(bp.x, bp.z, 'SÜPER KOMBO!', 'electric', 1.18);
         spawnShatterFX(r, c, [0.45, 0.92, 1.0], 16, 2.8);
+        damageBoss(28, r, c, 'rgba(45, 212, 191, 0.92)');
         showToast('ÇAPRAZ SÜPER IŞIN!');
         triggerKingReaction('ecstatic', 'beam', 1600, 10);
         for (let i = 0; i < SIZE; i++) {
@@ -1691,6 +2079,7 @@
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, false);
         spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
+        damageBoss(18, r, c, 'rgba(249, 115, 22, 0.92)');
         if (stepIndex === 0) {
           vfx.spawnFloatingText(bp.x, bp.z, 'BOMBA!', 'fire', 1.12);
           showToast('GÜNEŞ BOMBASI!');
@@ -1705,6 +2094,7 @@
         triggerHitStop(44);
         const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'h');
+        damageBoss(18, r, c, 'rgba(45, 212, 191, 0.92)');
         if (stepIndex === 0) {
           vfx.spawnFloatingText(bp.x, bp.z, 'TESLA ŞİMŞEĞİ!', 'electric', 1.06);
           showToast('YATAY YILDIRIM!');
@@ -1717,6 +2107,7 @@
         triggerHitStop(44);
         const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'v');
+        damageBoss(18, r, c, 'rgba(45, 212, 191, 0.92)');
         if (stepIndex === 0) {
           vfx.spawnFloatingText(bp.x, bp.z, 'TESLA ŞİMŞEĞİ!', 'electric', 1.06);
           showToast('DİKEY YILDIRIM!');
@@ -1733,6 +2124,7 @@
         triggerShake(0.22);
         triggerHitStop(48);
         vfx.spawnFloatingText(originP.x, originP.z, 'ELMAS PRİZMA!', 'prism', 1.14);
+        damageBoss(24, r, c, ribbonHue);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
         showToast('GÖKKUŞAĞI PATLAMASI!');
         triggerKingReaction('ecstatic', 'joker', 1650, 10);
@@ -1831,6 +2223,7 @@
     const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
     vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 230);
     vfx.spawnFloatingText(firstTarget.x, firstTarget.z, 'ALTIN ASA!', 'gold', 1.16);
+    damageBoss(26, strikes.length ? strikes[0].r : 1, strikes.length ? strikes[0].c : 1, 'rgba(250, 204, 21, 0.95)');
 
     const now = performance.now();
     const clearedGemCells = [];
@@ -2041,6 +2434,7 @@
       rescueDanger,
       dailyRngState,
       comboStreak,
+      bossSnap: bossState ? { ...bossState } : null,
       toolsSnap: { hammer: tools.hammer, shuffle: tools.shuffle }
     });
     if (history.length > 20) history.shift();
@@ -2068,6 +2462,8 @@
     rescueDanger = snap.rescueDanger;
     if (typeof snap.dailyRngState === 'number') dailyRngState = snap.dailyRngState;
     comboStreak = snap.comboStreak || 0;
+    bossState = snap.bossSnap ? { ...snap.bossSnap } : null;
+    renderBossBar();
     if (snap.toolsSnap) {
       const tools = getActiveTools();
       tools.hammer = snap.toolsSnap.hammer;
@@ -2082,6 +2478,7 @@
     overlayEl.classList.add('hidden');
     renderObjectives();
     renderRescueBar();
+    initBossForLevel();
     renderMovesCrest();
     renderNextQueue();
     renderKingMeter(false);
@@ -2099,6 +2496,9 @@
 
     // 1) Check if any Golden Crown Relic reached the bottom exit row!
     impactCount += checkRelicEscapes() * 2;
+
+    // 1b) Check for 2x2 matching gem square -> auto-craft 3D Winged Golden Seeker!
+    impactCount += tryCraft2x2Seeker();
 
     // 2) Tick Countdown Clock Gems (dark pulse steals 2 moves or spikes danger if hits 0!)
     for (let r = 0; r < SIZE; r++) {
@@ -2210,6 +2610,9 @@
       handleLevelWin();
       return;
     }
+
+    // Interactive Boss Counter-Attack every 4 moves (if Boss is still alive!)
+    tickBossCounterAttack();
 
     if (levelDef.rescue && rescueDanger >= levelDef.rescue.maxDanger) {
       handleLevelLoss('rescue');
@@ -2345,6 +2748,7 @@
       rescueDanger,
       dailyRngState,
       comboStreak,
+      bossSnap: bossState ? { ...bossState } : null,
       toolsSnap: { hammer: tools.hammer, shuffle: tools.shuffle }
     };
 
@@ -2414,14 +2818,12 @@
           while (i < items.length) {
             const cur = items[i];
 
-            // 1) Booster + Booster Collision -> MEGA COMBO!
+            // 1) Booster + Booster Collision -> LEGENDARY SUPER COMBO!
             if (i + 1 < items.length && isBooster(cur.tile) && isBooster(items[i + 1].tile)) {
               const b1 = cur, b2 = items[i + 1];
               const [tr, tc] = coords[outIdx];
               moved = true;
-              const comboKind =
-                (b1.tile.kind === 'bomb' && b2.tile.kind === 'bomb') ? 'mega_5x5' :
-                (b1.tile.kind === 'joker' || b2.tile.kind === 'joker') ? 'joker' : 'mega_cross';
+              const comboKind = resolveBoosterCombo(b1.tile.kind, b2.tile.kind);
 
               [b1, b2].forEach((m) => {
                 const steps = Math.abs(m.fromIdx - outIdx);
@@ -2634,6 +3036,8 @@
           }
           const focusCell = turnClearedCells[0];
           const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
+          const bossDmg = (largestGroup >= 4 ? 24 : largestGroup === 3 ? 14 : 6) + (groupCount >= 2 ? 12 : 0);
+          damageBoss(bossDmg, focusCell ? focusCell.r : 1, focusCell ? focusCell.c : 1, 'rgba(250, 204, 21, 0.92)');
           if (largestGroup >= 4) {
             triggerShake(0.16);
             triggerHitStop(48);
@@ -3302,6 +3706,11 @@
     lastRewardNotice = '';
     lostStreakBackup = 0;
     recordQuest('win', 1);
+    const wasBossLevel = Boolean(bossState && bossState.active);
+    if (bossState && bossState.active && bossState.hp > 0) {
+      bossState.hp = 0;
+      renderBossBar();
+    }
 
     const stars = movesUsed <= levelDef.parMoves ? 3
       : movesUsed <= Math.ceil(levelDef.parMoves * 1.48) ? 2 : 1;
@@ -3324,7 +3733,12 @@
       // Skill-earned Royal Toolbelt rewards (zero pay-to-win!)
       const mKey = `m${levelDef.id}`;
       const sKey = `s${levelDef.id}`;
-      if (levelDef.id % 5 === 0 && !progress.rewardedLevels[mKey]) {
+      if (wasBossLevel && !progress.rewardedLevels[`b${levelDef.id}`]) {
+        progress.rewardedLevels[`b${levelDef.id}`] = true;
+        progress.tools.hammer = Math.min(9, progress.tools.hammer + 2);
+        progress.tools.shuffle = Math.min(9, progress.tools.shuffle + 2);
+        lastRewardNotice = 'BOSS GANİMETİ: +2 Çekiç & +2 Karıştırıcı!';
+      } else if (levelDef.id % 5 === 0 && !progress.rewardedLevels[mKey]) {
         progress.rewardedLevels[mKey] = true;
         progress.tools.hammer = Math.min(9, progress.tools.hammer + 1);
         progress.tools.shuffle = Math.min(9, progress.tools.shuffle + 1);
@@ -3520,6 +3934,7 @@
     closeRoyalMenu();
     renderObjectives();
     renderRescueBar();
+    initBossForLevel();
     renderMovesCrest();
     renderKingMeter(false);
     renderStreakPlaque();
@@ -3902,7 +4317,11 @@
         playQuestClaim();
         showToast('GÖREV TAMAMLANDI! ÖDÜLÜNÜ AL!');
       }
-      if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
+      if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeWardrobeModal();
+      return;
+    }
+    if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
         renderQuestsModal();
       }
     }
@@ -4068,6 +4487,160 @@
   function closeQuestsModal() {
     if (questsModalEl) questsModalEl.classList.add('hidden');
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+  }
+
+  // ---- Royal Fennec Fox Wardrobe ("Tilki Gardırobu" — Unlockable 3D Costumes!) ----
+  const FOX_SKINS = [
+    {
+      id: 'royal',
+      name: 'Kraliyet Kaşifi',
+      desc: 'Krallığın efsanevi yakut pelerini ve altın tacı',
+      starsReq: 0,
+      sprites: {
+        idle:     'assets/king_idle.png?v=fox2',
+        cheer:    'assets/king_cheer.png?v=fox2',
+        panic:    'assets/king_panic.png?v=fox2',
+        gameover: 'assets/king_gameover.png?v=fox2',
+        lobby:    'assets/king_cheer.png?v=fox2'
+      }
+    },
+    {
+      id: 'glacier',
+      name: 'Buzul Kaşifi',
+      desc: 'Safir kutup pelerini, platin taç ve buzul elması asası',
+      starsReq: 15,
+      sprites: {
+        idle:     'assets/fox_glacier_idle.png?v=fox2',
+        cheer:    'assets/fox_glacier_cheer.png?v=fox2',
+        panic:    'assets/fox_glacier_panic.png?v=fox2',
+        gameover: 'assets/fox_glacier_gameover.png?v=fox2',
+        lobby:    'assets/fox_glacier_cheer.png?v=fox2'
+      }
+    },
+    {
+      id: 'volcano',
+      name: 'Ejder Şövalyesi',
+      desc: 'Obsidyen kraliyet zırhı ve kor alevli magma asası',
+      starsReq: 45,
+      sprites: {
+        idle:     'assets/fox_volcano_idle.png?v=fox2',
+        cheer:    'assets/fox_volcano_cheer.png?v=fox2',
+        panic:    'assets/fox_volcano_panic.png?v=fox2',
+        gameover: 'assets/fox_volcano_gameover.png?v=fox2',
+        lobby:    'assets/fox_volcano_cheer.png?v=fox2'
+      }
+    },
+    {
+      id: 'cosmos',
+      name: 'Kozmos İmparatoru',
+      desc: 'Yıldız işlemeli astral pelerin, güneş tacı ve usturlap asası',
+      starsReq: 90,
+      sprites: {
+        idle:     'assets/fox_cosmos.png?v=fox2',
+        cheer:    'assets/fox_cosmos.png?v=fox2',
+        panic:    'assets/fox_cosmos.png?v=fox2',
+        gameover: 'assets/fox_cosmos.png?v=fox2',
+        lobby:    'assets/fox_cosmos.png?v=fox2'
+      }
+    }
+  ];
+
+  function getFoxSkinDef(id) {
+    return FOX_SKINS.find((s) => s.id === id) || FOX_SKINS[0];
+  }
+
+  function isFoxSkinUnlocked(skin) {
+    if (!skin || skin.starsReq <= 0) return true;
+    if (progress.exploreAll) return true;
+    return getTotalStars() >= skin.starsReq;
+  }
+
+  function applyFoxSkin(skinId) {
+    const skin = getFoxSkinDef(skinId);
+    const activeSkin = isFoxSkinUnlocked(skin) ? skin : FOX_SKINS[0];
+    progress.foxSkin = activeSkin.id;
+    if (kingSpriteEls.idle) kingSpriteEls.idle.src = activeSkin.sprites.idle;
+    if (kingSpriteEls.cheer) kingSpriteEls.cheer.src = activeSkin.sprites.cheer;
+    if (kingSpriteEls.panic) kingSpriteEls.panic.src = activeSkin.sprites.panic;
+    if (kingSpriteEls.gameover) kingSpriteEls.gameover.src = activeSkin.sprites.gameover;
+    if (lobbyKingImgEl) lobbyKingImgEl.src = activeSkin.sprites.lobby;
+  }
+
+  function equipFoxSkin(skinId) {
+    const skin = getFoxSkinDef(skinId);
+    if (!isFoxSkinUnlocked(skin)) {
+      playBumpSound();
+      showToast(`${skin.starsReq} YILDIZLA AÇILIR!`);
+      return;
+    }
+    applyFoxSkin(skin.id);
+    saveProgress();
+    playQuestClaim();
+    haptic([12, 18, 22]);
+    renderWardrobeModal();
+    showToast(`${skin.name.toUpperCase()} GİYİLDİ!`);
+  }
+
+  function renderWardrobeModal() {
+    if (!wardrobeModalEl) return;
+    const cur = getFoxSkinDef(progress.foxSkin);
+    const totalStars = getTotalStars();
+    if (wardrobePreviewImgEl) wardrobePreviewImgEl.src = cur.sprites.idle;
+    if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = cur.name;
+    if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = cur.desc;
+
+    if (wardrobeGridEl) {
+      wardrobeGridEl.innerHTML = '';
+      FOX_SKINS.forEach((sk) => {
+        const unlocked = isFoxSkinUnlocked(sk);
+        const equipped = progress.foxSkin === sk.id;
+        const card = document.createElement('div');
+        card.className = `wardrobe-card ${equipped ? 'skin-equipped' : ''} ${!unlocked ? 'skin-locked' : ''}`;
+
+        const img = document.createElement('img');
+        img.className = 'wardrobe-thumb';
+        img.src = sk.sprites.idle;
+        img.alt = sk.name;
+        card.appendChild(img);
+
+        const nm = document.createElement('div');
+        nm.className = 'wardrobe-card-name';
+        nm.textContent = sk.name;
+        card.appendChild(nm);
+
+        if (equipped) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'royal-btn btn-green wardrobe-card-btn txt-outline';
+          btn.textContent = 'GİYİLİ';
+          btn.disabled = true;
+          card.appendChild(btn);
+        } else if (unlocked) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'royal-btn btn-gold wardrobe-card-btn txt-outline';
+          btn.textContent = 'GİY';
+          btn.addEventListener('click', () => equipFoxSkin(sk.id));
+          card.appendChild(btn);
+        } else {
+          const lock = document.createElement('div');
+          lock.className = 'wardrobe-lock-tag';
+          lock.innerHTML = `${ICONS.star(true, 13)}<span>${Math.min(totalStars, sk.starsReq)} / ${sk.starsReq}</span>`;
+          card.appendChild(lock);
+        }
+        wardrobeGridEl.appendChild(card);
+      });
+    }
+  }
+
+  function openWardrobeModal() {
+    closeRoyalMenu();
+    renderWardrobeModal();
+    if (wardrobeModalEl) wardrobeModalEl.classList.remove('hidden');
+  }
+
+  function closeWardrobeModal() {
+    if (wardrobeModalEl) wardrobeModalEl.classList.add('hidden');
   }
 
   function buildMonument(monId) {
@@ -4834,6 +5407,10 @@
 
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
+    if (wardrobeModalEl && !wardrobeModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeWardrobeModal();
+      return;
+    }
     if (questsModalEl && !questsModalEl.classList.contains('hidden')) {
       if (e.key === 'Escape') closeQuestsModal();
       return;
@@ -5016,6 +5593,23 @@
       if (e.target === questsModalEl) closeQuestsModal();
     });
   }
+  if (lobbyWardrobeBtn) {
+    lobbyWardrobeBtn.addEventListener('click', () => openWardrobeModal());
+  }
+  if (lobbyKingImgEl) {
+    lobbyKingImgEl.addEventListener('click', () => openWardrobeModal());
+  }
+  if (menuWardrobeBtn) {
+    menuWardrobeBtn.addEventListener('click', () => openWardrobeModal());
+  }
+  if (wardrobeCloseBtn) {
+    wardrobeCloseBtn.addEventListener('click', () => closeWardrobeModal());
+  }
+  if (wardrobeModalEl) {
+    wardrobeModalEl.addEventListener('click', (e) => {
+      if (e.target === wardrobeModalEl) closeWardrobeModal();
+    });
+  }
   if (lobbyPlayBtn) {
     lobbyPlayBtn.addEventListener('click', () => openPreLevelBriefing(progress.currentLevel || 1));
   }
@@ -5181,6 +5775,9 @@
   menuDailyIconEl.innerHTML = ICONS.daily(18);
   menuPalaceIconEl.innerHTML = ICONS.castle(18);
   if (menuQuestsIconEl) menuQuestsIconEl.innerHTML = ICONS.questScroll(18);
+  if (menuWardrobeIconEl) menuWardrobeIconEl.innerHTML = ICONS.wardrobe(18);
+  if (lobbyWardrobeIconEl) lobbyWardrobeIconEl.innerHTML = ICONS.wardrobe(15);
+  if (wardrobeCloseBtn) wardrobeCloseBtn.innerHTML = ICONS.close(14);
   menuStreakIconEl.innerHTML = ICONS.flame(20);
   duelBannerIconEl.innerHTML = ICONS.swords(17);
   duelExitBtn.innerHTML = ICONS.close(12);
@@ -5215,6 +5812,7 @@
   // ---- Boot ----
   loadProgress();
   ensureQuestsState();
+  applyFoxSkin(progress.foxSkin);
   renderer.init();
   updateSoundButton();
   renderStreakPlaque();
