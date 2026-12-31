@@ -5158,7 +5158,7 @@
     }
 
     if (lobbyFoxAnchorEl) {
-      lobbyFoxAnchorEl.classList.toggle('fox-on-throne', hasThrone);
+      lobbyFoxAnchorEl.classList.remove('fox-on-throne');
     }
 
     if (hallChandHitEl) {
@@ -5372,7 +5372,7 @@
     triggerLobbyFoxCelebrate(true, 1600);
     const petLines = hasHallUpgrade('throne')
       ? [
-          'Altın Tahtım çok rahat! Birlikte 3 yıldız toplayalım!',
+          'Altın Tahtım arkamda parlıyor! Birlikte 3 yıldız toplayalım!',
           `${getActiveFoxSkin().name} emrinde! Hemen maceraya çıkalım!`,
           'Hehe! Kulaklarım gıdıklandı, salonumuz harika görünüyor!',
           'Altın Asam parlıyor, bugünün şampiyonu sensin!'
@@ -7498,6 +7498,7 @@
     if (btn.id === 'kingBtn' || btn.id === 'scepterOrbBtn' || btn.id === 'soundBtn' || btn.id === 'lobbySoundBtn') return;
     playUiClick(btn.classList.contains('lobby-nav-btn') || btn.classList.contains('book-turn-tab'));
   }, { passive: true });
+
 
   // ---- Boot ----
   loadProgress();
