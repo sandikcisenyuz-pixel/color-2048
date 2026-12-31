@@ -1179,6 +1179,468 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
+  // ---- SHARED 3D SCULPTING HELPER FOR AAA OBSTACLE MESHES ----
+  function makeSculptBuilder() {
+    const positions = [];
+    const normals = [];
+    const indices = [];
+
+    function pushMesh(mesh, tx, ty, tz, rx, ry, rz, sx = 1, sy = 1, sz = 1, rockWarp = 0) {
+      const m = mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz);
+      const nm = mat3NormalFromMat4(m);
+      const off = positions.length / 3;
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        let x = mesh.positions[i], y = mesh.positions[i + 1], z = mesh.positions[i + 2];
+        if (rockWarp > 0) {
+          const w1 = Math.sin(x * 11.0 + y * 8.5 + tx * 9.0) * Math.cos(z * 10.2 - x * 7.4);
+          const w2 = Math.cos(y * 12.0 - z * 9.1 + tz * 7.0) * Math.sin(x * 8.4 + z * 7.2);
+          x += mesh.normals[i]     * w1 * rockWarp;
+          y += mesh.normals[i + 1] * w2 * rockWarp * 0.8;
+          z += mesh.normals[i + 2] * (w1 - w2) * 0.5 * rockWarp;
+        }
+        positions.push(
+          m[0] * x + m[4] * y + m[8]  * z + m[12],
+          m[1] * x + m[5] * y + m[9]  * z + m[13],
+          m[2] * x + m[6] * y + m[10] * z + m[14]
+        );
+        const nx = mesh.normals[i], ny = mesh.normals[i + 1], nz = mesh.normals[i + 2];
+        const wx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
+        const wy = nm[1] * nx + nm[4] * ny + nm[7] * nz;
+        const wz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
+        const l = Math.hypot(wx, wy, wz) || 1;
+        normals.push(wx / l, wy / l, wz / l);
+      }
+      for (let i = 0; i < mesh.indices.length; i++) indices.push(off + mesh.indices[i]);
+    }
+
+    function pushFlatTri(p0, p1, p2, ox, oy, oz) {
+      const e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+      const e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      if (nx * ox + ny * oy + nz * oz < 0) {
+        const t = p1; p1 = p2; p2 = t;
+        nx = -nx; ny = -ny; nz = -nz;
+      }
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const base = positions.length / 3;
+      positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+      normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      indices.push(base, base + 1, base + 2);
+    }
+
+    function addPrismRing(y0, y1, r0, r1, segs, fluteAmp = 0, rotOffset = 0, cx = 0, cz = 0) {
+      const ring = (y, r) => {
+        const pts = [];
+        for (let k = 0; k < segs; k++) {
+          const a = (k / segs) * Math.PI * 2 + rotOffset;
+          const fr = fluteAmp !== 0 ? r * (1.0 + fluteAmp * Math.cos(k * Math.PI)) : r;
+          pts.push([cx + Math.cos(a) * fr, y, cz + Math.sin(a) * fr]);
+        }
+        return pts;
+      };
+      const bot = ring(y0, r0);
+      const top = ring(y1, r1);
+      const cBot = [cx, y0, cz], cTop = [cx, y1, cz];
+      for (let k = 0; k < segs; k++) {
+        const k2 = (k + 1) % segs;
+        const ox = (bot[k][0] + bot[k2][0]) * 0.5 - cx;
+        const oz = (bot[k][2] + bot[k2][2]) * 0.5 - cz;
+        const dy = (r0 - r1) * 0.5;
+        pushFlatTri(bot[k], bot[k2], top[k2], ox, dy, oz);
+        pushFlatTri(bot[k], top[k2], top[k], ox, dy, oz);
+        pushFlatTri(cTop, top[k], top[k2], 0, 1, 0);
+        pushFlatTri(cBot, bot[k2], bot[k], 0, -1, 0);
+      }
+    }
+
+    function addTube(pts, radius, segs = 7) {
+      const rings = [];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const pPrev = pts[Math.max(0, i - 1)];
+        const pNext = pts[Math.min(pts.length - 1, i + 1)];
+        let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
+        const tl = Math.hypot(tx, ty, tz) || 1;
+        tx /= tl; ty /= tl; tz /= tl;
+        let ax = Math.abs(ty) < 0.9 ? 0 : 1, ay = Math.abs(ty) < 0.9 ? 1 : 0, az = 0;
+        let ux = ty * az - tz * ay, uy = tz * ax - tx * az, uz = tx * ay - ty * ax;
+        const ul = Math.hypot(ux, uy, uz) || 1;
+        ux /= ul; uy /= ul; uz /= ul;
+        const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+        const rHere = typeof radius === 'function' ? radius(i / Math.max(1, pts.length - 1)) : radius;
+        const ring = [];
+        for (let k = 0; k < segs; k++) {
+          const a = (k / segs) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          ring.push([
+            p[0] + (ux * ca + vx * sa) * rHere,
+            p[1] + (uy * ca + vy * sa) * rHere,
+            p[2] + (uz * ca + vz * sa) * rHere
+          ]);
+        }
+        rings.push({ p, ring });
+      }
+      for (let i = 0; i < rings.length - 1; i++) {
+        const r0 = rings[i], r1 = rings[i + 1];
+        for (let k = 0; k < segs; k++) {
+          const k2 = (k + 1) % segs;
+          const ox = (r0.ring[k][0] + r0.ring[k2][0]) * 0.5 - r0.p[0];
+          const oy = (r0.ring[k][1] + r0.ring[k2][1]) * 0.5 - r0.p[1];
+          const oz = (r0.ring[k][2] + r0.ring[k2][2]) * 0.5 - r0.p[2];
+          pushFlatTri(r0.ring[k], r0.ring[k2], r1.ring[k2], ox, oy, oz);
+          pushFlatTri(r0.ring[k], r1.ring[k2], r1.ring[k], ox, oy, oz);
+        }
+      }
+    }
+
+    return {
+      pushMesh,
+      pushFlatTri,
+      addPrismRing,
+      addTube,
+      finish() {
+        return {
+          positions: new Float32Array(positions),
+          normals: new Float32Array(normals),
+          indices: new Uint16Array(indices)
+        };
+      }
+    };
+  }
+
+  // ---- 1) AAA 3D SCULPTED ROYAL ARCHED TREASURE CHEST (2HP Sealed & 1HP Cracked Open!) ----
+  function createRoyalChestMesh(cracked = false) {
+    const b = makeSculptBuilder();
+    const boxBase = createRoundedBoxMesh(0.42, 0.235, 0.34, 0.045, 2);
+    b.pushMesh(boxBase, 0, -0.215, 0, 0, 0, 0);
+
+    // Lower golden base plinth trim & corner armor brackets
+    const footTrim = createRoundedBoxMesh(0.445, 0.042, 0.365, 0.02, 1);
+    b.pushMesh(footTrim, 0, -0.425, 0, 0, 0, 0);
+    const lipTrim = createRoundedBoxMesh(0.448, 0.040, 0.372, 0.018, 1);
+    b.pushMesh(lipTrim, 0, 0.018, 0, 0, 0, 0);
+
+    // Side golden carry handles
+    const handle = createRoundedBoxMesh(0.036, 0.085, 0.14, 0.018, 1);
+    b.pushMesh(handle, -0.445, -0.18, 0, 0, 0, 0);
+    b.pushMesh(handle,  0.445, -0.18, 0, 0, 0, 0);
+
+    // Lower vertical front/back gold armor straps
+    const strapLo = createRoundedBoxMesh(0.056, 0.23, 0.376, 0.014, 1);
+    b.pushMesh(strapLo, -0.30, -0.21, 0, 0, 0, 0);
+    b.pushMesh(strapLo,  0.30, -0.21, 0, 0, 0, 0);
+
+    // Glowing golden treasure mound peeking out when HP == 1 (cracked open!)
+    if (cracked) {
+      const goldMound = createRoundedBoxMesh(0.35, 0.075, 0.26, 0.05, 2);
+      b.pushMesh(goldMound, 0, 0.055, 0.02, 0, 0, 0);
+    }
+
+    // Arched Vaulted Barrel Lid (tilts open backward by 16 deg when cracked == true!)
+    const lidPitch = cracked ? -0.29 : 0.0;
+    const hingeY = 0.045, hingeZ = -0.34;
+    const cP = Math.cos(lidPitch), sP = Math.sin(lidPitch);
+    const rotLidPt = (x, y, z) => {
+      const dy = y - hingeY, dz = z - hingeZ;
+      return [x, hingeY + dy * cP - dz * sP, hingeZ + dy * sP + dz * cP];
+    };
+
+    const lidSegs = 10;
+    const lidR = 0.345;
+    const lidX = 0.422;
+    const arcPts = (xPos, rad) => {
+      const arr = [];
+      for (let k = 0; k <= lidSegs; k++) {
+        const ang = (k / lidSegs) * Math.PI; // 0 = front (+Z), PI = back (-Z)
+        arr.push(rotLidPt(xPos, hingeY + Math.sin(ang) * rad, Math.cos(ang) * rad));
+      }
+      return arr;
+    };
+    const leftArc = arcPts(-lidX, lidR);
+    const rightArc = arcPts(lidX, lidR);
+    const cLeft = rotLidPt(-lidX, hingeY, 0);
+    const cRight = rotLidPt(lidX, hingeY, 0);
+    for (let k = 0; k < lidSegs; k++) {
+      const aMid = ((k + 0.5) / lidSegs) * Math.PI;
+      const ony = Math.sin(aMid), onz = Math.cos(aMid);
+      b.pushFlatTri(leftArc[k], rightArc[k], rightArc[k + 1], 0, ony, onz);
+      b.pushFlatTri(leftArc[k], rightArc[k + 1], leftArc[k + 1], 0, ony, onz);
+      // Side endcaps
+      b.pushFlatTri(cLeft, leftArc[k + 1], leftArc[k], -1, 0, 0);
+      b.pushFlatTri(cRight, rightArc[k], rightArc[k + 1], 1, 0, 0);
+    }
+    // Underside of barrel lid so opening gap looks solid
+    b.pushFlatTri(leftArc[0], leftArc[lidSegs], rightArc[lidSegs], 0, -1, 0);
+    b.pushFlatTri(leftArc[0], rightArc[lidSegs], rightArc[0], 0, -1, 0);
+
+    // 3 Protruding Arched Sculpted Gold Bands wrapping over the barrel lid!
+    [-0.31, 0.0, 0.31].forEach((bx) => {
+      const halfW = bx === 0 ? 0.044 : 0.048;
+      const bL = arcPts(bx - halfW, lidR + 0.028);
+      const bR = arcPts(bx + halfW, lidR + 0.028);
+      const iL = arcPts(bx - halfW, lidR - 0.002);
+      const iR = arcPts(bx + halfW, lidR - 0.002);
+      for (let k = 0; k < lidSegs; k++) {
+        const aMid = ((k + 0.5) / lidSegs) * Math.PI;
+        const ony = Math.sin(aMid), onz = Math.cos(aMid);
+        b.pushFlatTri(bL[k], bR[k], bR[k + 1], 0, ony, onz);
+        b.pushFlatTri(bL[k], bR[k + 1], bL[k + 1], 0, ony, onz);
+        b.pushFlatTri(iL[k], bL[k], bL[k + 1], -1, 0, 0);
+        b.pushFlatTri(iL[k], bL[k + 1], iL[k + 1], -1, 0, 0);
+        b.pushFlatTri(iR[k], bR[k + 1], bR[k], 1, 0, 0);
+        b.pushFlatTri(iR[k], iR[k + 1], bR[k + 1], 1, 0, 0);
+      }
+    });
+
+    // Protruding Front Royal Gold Escutcheon Lock Plate + Faceted Ruby Center Jewel!
+    const lockPlate = createRoundedBoxMesh(0.145, 0.145, 0.048, 0.024, 2);
+    const lpCenter = rotLidPt(0, 0.06, 0.362);
+    b.pushMesh(lockPlate, lpCenter[0], lpCenter[1], lpCenter[2], lidPitch, 0, 0);
+    const gemStud = createRoundedBoxMesh(0.068, 0.068, 0.036, 0.022, 1);
+    const gmCenter = rotLidPt(0, 0.06, 0.394);
+    b.pushMesh(gemStud, gmCenter[0], gmCenter[1], gmCenter[2], lidPitch, 0, Math.PI / 4);
+
+    return b.finish();
+  }
+
+  // ---- 2) AAA 3D ARCHITECTURAL PALACE PILLAR / 10-WORLD OBELISK MESH ----
+  function createRoyalPillarMesh() {
+    const b = makeSculptBuilder();
+    // Stepped square architectural marble base plinth
+    b.pushMesh(createRoundedBoxMesh(0.45, 0.075, 0.45, 0.025, 2), 0, -0.395, 0, 0, 0, 0);
+    b.pushMesh(createRoundedBoxMesh(0.39, 0.055, 0.39, 0.022, 2), 0, -0.295, 0, 0, 0, 0);
+
+    // Lower golden collar ring
+    b.addPrismRing(-0.26, -0.19, 0.37, 0.34, 16, 0, 0);
+
+    // 16-Fluted Classical Sculpted Column Shaft (true physical concave/convex fluting!)
+    b.addPrismRing(-0.20, 0.22, 0.33, 0.315, 24, 0.075, 0);
+
+    // Upper gilded necking collar & flared Corinthian capital
+    b.addPrismRing(0.21, 0.28, 0.33, 0.40, 16, 0, 0);
+    b.pushMesh(createRoundedBoxMesh(0.435, 0.068, 0.435, 0.024, 2), 0, 0.338, 0, 0, 0, 0);
+
+    // Crowned Chamfered Top Obelisk / Royal Seal Pedestal (immediately reads from above!)
+    b.addPrismRing(0.38, 0.485, 0.31, 0.14, 4, 0, Math.PI / 4);
+    b.pushMesh(createRoundedBoxMesh(0.115, 0.055, 0.115, 0.024, 1), 0, 0.475, 0, 0, Math.PI / 4, 0);
+
+    return b.finish();
+  }
+
+  // ---- 3) AAA 3D ORGANIC LIVING JUNGLE VINE MESH (Twisted Tendrils + Arching Emerald Leaves + Buds!) ----
+  function createOrganicVineMesh() {
+    const b = makeSculptBuilder();
+    // Dark mossy gnarled root core
+    b.pushMesh(createRoundedBoxMesh(0.31, 0.29, 0.31, 0.14, 3), 0, -0.06, 0, 0.15, 0.4, 0.1, 1, 1, 1, 0.028);
+
+    // 4 Thick Sweeping 3D Helical Vine Tendrils wrapping organically around the cell
+    for (let v = 0; v < 4; v++) {
+      const baseA = (v / 4) * Math.PI * 2 + 0.35;
+      const pts = [];
+      const steps = 11;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const ang = baseA + t * Math.PI * 1.15;
+        const rad = 0.39 - Math.abs(t - 0.5) * 0.12 + Math.sin(t * Math.PI * 2) * 0.03;
+        const yy = -0.38 + t * 0.78;
+        pts.push([Math.cos(ang) * rad, yy, Math.sin(ang) * rad]);
+      }
+      b.addTube(pts, (t) => 0.072 * (1.0 - t * 0.32), 7);
+    }
+
+    // 8 Sculpted Arching 3D Emerald Leaves fanning out around the crown & sides!
+    const makeLeaf = (ang, yOff, tilt, len, wid) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const tx = -sa, tz = ca;
+      const pBase = [ca * 0.08, yOff, sa * 0.08];
+      const pMidL = [ca * (0.08 + len * 0.48) - tx * wid, yOff + len * 0.30 * tilt, sa * (0.08 + len * 0.48) - tz * wid];
+      const pMidR = [ca * (0.08 + len * 0.48) + tx * wid, yOff + len * 0.30 * tilt, sa * (0.08 + len * 0.48) + tz * wid];
+      const pMidC = [ca * (0.08 + len * 0.48), yOff + len * 0.38 * tilt + 0.045, sa * (0.08 + len * 0.48)];
+      const pTip  = [ca * (0.08 + len), yOff + len * 0.12 * tilt - 0.04, sa * (0.08 + len)];
+      const pMidB = [ca * (0.08 + len * 0.48), yOff + len * 0.30 * tilt - 0.04, sa * (0.08 + len * 0.48)];
+      // Top glossy leaf facets
+      b.pushFlatTri(pBase, pMidL, pMidC, -tx * 0.3, 1, -tz * 0.3);
+      b.pushFlatTri(pBase, pMidC, pMidR,  tx * 0.3, 1,  tz * 0.3);
+      b.pushFlatTri(pMidL, pTip,  pMidC,  ca * 0.4, 0.9, sa * 0.4);
+      b.pushFlatTri(pMidC, pTip,  pMidR,  ca * 0.4, 0.9, sa * 0.4);
+      // Thick underside for clean back-face culling
+      b.pushFlatTri(pBase, pMidB, pMidL, 0, -1, 0);
+      b.pushFlatTri(pBase, pMidR, pMidB, 0, -1, 0);
+      b.pushFlatTri(pMidL, pMidB, pTip,  0, -1, 0);
+      b.pushFlatTri(pMidB, pMidR, pTip,  0, -1, 0);
+    };
+    for (let k = 0; k < 5; k++) {
+      makeLeaf((k / 5) * Math.PI * 2 + 0.2, 0.20, 0.85, 0.42, 0.16);
+    }
+    for (let k = 0; k < 3; k++) {
+      makeLeaf((k / 3) * Math.PI * 2 + 0.7, 0.30, 1.35, 0.30, 0.13);
+    }
+
+    // 4 Glowing Chartreuse-Gold Thorn Buds perched near the crown!
+    const bud = createRoundedBoxMesh(0.085, 0.105, 0.085, 0.055, 2);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      b.pushMesh(bud, Math.cos(a) * 0.19, 0.38, Math.sin(a) * 0.19, 0.2, a, 0.15);
+    }
+
+    return b.finish();
+  }
+
+  // ---- 4) AAA 3D JEWELED ROYAL GOLDEN CROWN RELIC ON VELVET CUSHION! ----
+  function createRoyalCrownRelicMesh() {
+    const b = makeSculptBuilder();
+    // Plush Crimson Velvet Display Cushion + 4 Golden Corner Tassels at base
+    b.pushMesh(createRoundedBoxMesh(0.42, 0.115, 0.42, 0.088, 3), 0, -0.32, 0, 0, 0, 0);
+    const tassel = createRoundedBoxMesh(0.072, 0.058, 0.072, 0.036, 2);
+    [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]].forEach(([tx, tz]) => {
+      b.pushMesh(tassel, tx, -0.34, tz, 0, Math.PI / 4, 0);
+    });
+
+    // Sculpted 3D Golden Royal Crown Base Band + Crimson Velvet Crown Cap inside
+    b.addPrismRing(-0.20, -0.02, 0.30, 0.34, 16, 0, 0);
+    b.addPrismRing(-0.22, -0.17, 0.32, 0.32, 16, 0, 0); // lower gold rim bead
+    b.addPrismRing(-0.04,  0.01, 0.35, 0.35, 16, 0, 0); // upper gold rim bead
+    // Soft plush crimson velvet dome filling inside the crown
+    b.addPrismRing(-0.02, 0.21, 0.27, 0.15, 12, 0, 0);
+    b.addPrismRing( 0.21, 0.30, 0.15, 0.03, 12, 0, 0);
+
+    // 5 Tall Flared Sculpted Golden Crown Spires + Gleaming Pearl Orbs + Jewels!
+    const spires = 5;
+    const orb = createRoundedBoxMesh(0.068, 0.068, 0.068, 0.042, 2);
+    const jewel = createRoundedBoxMesh(0.065, 0.078, 0.042, 0.02, 1);
+    for (let k = 0; k < spires; k++) {
+      const a = (k / spires) * Math.PI * 2 - Math.PI / 2;
+      const aL = a - 0.36, aR = a + 0.36;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const rB = 0.34, rT = 0.405, rIn = 0.27;
+      const bL = [Math.cos(aL) * rB, -0.01, Math.sin(aL) * rB];
+      const bR = [Math.cos(aR) * rB, -0.01, Math.sin(aR) * rB];
+      const tip = [ca * rT, 0.35, sa * rT];
+      const bLi = [Math.cos(aL) * rIn, -0.01, Math.sin(aL) * rIn];
+      const bRi = [Math.cos(aR) * rIn, -0.01, Math.sin(aR) * rIn];
+      const tipI = [ca * (rT - 0.06), 0.34, sa * (rT - 0.06)];
+      // Outer & inner golden spire faces + thickness edges
+      b.pushFlatTri(bL, bR, tip, ca, 0.2, sa);
+      b.pushFlatTri(bRi, bLi, tipI, -ca, 0.2, -sa);
+      b.pushFlatTri(bL, tip, tipI, -sa, 0.1, ca);
+      b.pushFlatTri(bL, tipI, bLi, -sa, 0.1, ca);
+      b.pushFlatTri(bR, tipI, tip, sa, 0.1, -ca);
+      b.pushFlatTri(bR, bRi, tipI, sa, 0.1, -ca);
+      // Golden pearl orb atop every spire!
+      b.pushMesh(orb, ca * rT, 0.39, sa * rT, 0, 0, 0);
+      // Faceted ruby/sapphire jewel mounted on the golden circlet band!
+      b.pushMesh(jewel, ca * 0.345, -0.105, sa * 0.345, 0, -a + Math.PI / 2, Math.PI / 4);
+    }
+    // Top royal finial orb above the velvet cap
+    b.pushMesh(orb, 0, 0.36, 0, 0, 0, 0, 1.3, 1.3, 1.3);
+
+    return b.finish();
+  }
+
+  // ---- 5) AAA PHYSICAL 3D CRUSTED SHELL ARMOR CAGE (2HP Heavy Frame -> 1HP Half-Broken Shards!) ----
+  function createShellCageMesh(hpLevel = 2) {
+    const b = makeSculptBuilder();
+    const isFull = hpLevel >= 2;
+    const cornerChunk = createRoundedBoxMesh(0.155, 0.155, 0.155, 0.042, 2);
+    const barX = createRoundedBoxMesh(0.26, 0.088, 0.088, 0.028, 1);
+    const barY = createRoundedBoxMesh(0.088, 0.26, 0.088, 0.028, 1);
+    const barZ = createRoundedBoxMesh(0.088, 0.088, 0.26, 0.028, 1);
+
+    const cPos = 0.362;
+    const corners = [
+      [-1, -1, -1], [1, -1, -1], [-1, 1, -1], [1, 1, -1],
+      [-1, -1,  1], [1, -1,  1], [-1, 1,  1], [1, 1,  1]
+    ];
+    corners.forEach(([sx, sy, sz], idx) => {
+      // At 1 HP, shatter half the corner chunks away so damage is 100% physically unmistakable!
+      if (!isFull && ((sx * sy * sz) < 0)) return;
+      const sc = isFull ? 1.0 : 0.86;
+      b.pushMesh(cornerChunk, sx * cPos, sy * cPos, sz * cPos, sx * 0.06, idx * 0.08, sz * 0.05, sc, sc, sc, 0.024);
+    });
+
+    const ePos = 0.428;
+    // 12 outer frame crust bars (full 12 at 2 HP, jagged 5 remnants at 1 HP!)
+    const xEdges = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    xEdges.forEach(([sy, sz], i) => {
+      if (!isFull && i % 2 === 0) return;
+      b.pushMesh(barX, 0, sy * ePos, sz * ePos, 0.04 * sy, 0, 0, isFull ? 1.0 : 0.65, 1, 1, 0.020);
+    });
+    const zEdges = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    zEdges.forEach(([sx, sy], i) => {
+      if (!isFull && i % 2 === 1) return;
+      b.pushMesh(barZ, sx * ePos, sy * ePos, 0, 0, 0, 0.04 * sx, 1, 1, isFull ? 1.0 : 0.65, 0.020);
+    });
+    const yEdges = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    yEdges.forEach(([sx, sz], i) => {
+      if (!isFull && i !== 0 && i !== 3) return;
+      b.pushMesh(barY, sx * ePos, 0, sz * ePos, 0, 0.05 * sx, 0, 1, isFull ? 1.0 : 0.62, 1, 0.020);
+    });
+
+    return b.finish();
+  }
+
+  // ---- 6) AAA PHYSICAL 3D FORGED-IRON INTERLOCKING CHAINS + PROTRUDING 3D GOLDEN PADLOCK! ----
+  function createIronChainMesh() {
+    const b = makeSculptBuilder();
+    const linkMesh = createRoundedBoxMesh(0.088, 0.042, 0.054, 0.022, 1);
+
+    // Helper: lay a physical row of alternating-roll 3D forged-iron chain links along a surface line!
+    function layChainLine(p0, p1, normalAxis, count) {
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const x = p0[0] + (p1[0] - p0[0]) * t;
+        const y = p0[1] + (p1[1] - p0[1]) * t;
+        const z = p0[2] + (p1[2] - p0[2]) * t;
+        const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+        const yaw = Math.atan2(-dz, dx);
+        const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+        const twist = (i % 2 === 0) ? 0.32 : -0.32;
+        if (normalAxis === 'y') {
+          b.pushMesh(linkMesh, x, y, z, twist, yaw, 0, 1.0, 1.0, 1.0);
+        } else if (normalAxis === 'z') {
+          b.pushMesh(linkMesh, x, y, z, 0, 0, Math.atan2(dy, dx) + twist * 0.25, 1.0, 1.0, 1.0);
+        } else {
+          b.pushMesh(linkMesh, x, y, z, Math.atan2(dy, dz) + twist * 0.25, Math.PI / 2, 0, 1.0, 1.0, 1.0);
+        }
+      }
+    }
+
+    const r = 0.486;
+    // Criss-crossing 3D Forged-Iron Chains over TOP (+Y), FRONT (+Z), BACK (-Z), LEFT (-X), RIGHT (+X)!
+    layChainLine([-0.40, r, -0.40], [ 0.40, r,  0.40], 'y', 7);
+    layChainLine([-0.40, r,  0.40], [ 0.40, r, -0.40], 'y', 7);
+    layChainLine([-0.40, -0.40, r], [ 0.40,  0.40, r], 'z', 7);
+    layChainLine([-0.40,  0.40, r], [ 0.40, -0.40, r], 'z', 7);
+    layChainLine([-0.40, -0.40, -r], [ 0.40,  0.40, -r], 'z', 5);
+    layChainLine([-r, -0.40, -0.40], [-r,  0.40,  0.40], 'x', 6);
+    layChainLine([ r, -0.40, -0.40], [ r,  0.40,  0.40], 'x', 6);
+
+    // 4 Corner Forged-Iron Shackle Rivets
+    const shackle = createRoundedBoxMesh(0.085, 0.085, 0.085, 0.032, 1);
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+      b.pushMesh(shackle, sx * 0.455, 0.455, sz * 0.455, 0, 0, 0);
+    });
+
+    // HERO PROTRUDING 3D GOLDEN ROYAL PADLOCK ON TOP CENTER (+Y = 0.49..0.57) + MINI FRONT LOCK BOSS!
+    const lockBody = createRoundedBoxMesh(0.145, 0.068, 0.165, 0.028, 2);
+    b.pushMesh(lockBody, 0, 0.518, 0.025, 0, 0, 0);
+    // Curved steel shackle arch on the top padlock (extending toward -Z)
+    b.addTube([
+      [-0.068, 0.518, -0.05],
+      [-0.072, 0.525, -0.145],
+      [ 0.000, 0.530, -0.185],
+      [ 0.072, 0.525, -0.145],
+      [ 0.068, 0.518, -0.05]
+    ], 0.026, 6);
+    // Front clasp gold boss on +Z center
+    b.pushMesh(createRoundedBoxMesh(0.115, 0.115, 0.048, 0.024, 1), 0, 0, 0.505, 0, 0, 0);
+
+    return b.finish();
+  }
+
   // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
   const cubeVS = `
     attribute vec3 aPos;
@@ -1354,136 +1816,205 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         col = mix(litStone, trimCol, trayTrim);
 
       // -------------------------------------------------------------
-      // PALACE PILLAR OBSTACLE (uTileType > 4.5 && uTileType < 5.5)
+      // PALACE PILLAR / 10-WORLD ARCHITECTURAL OBELISK (uTileType 5.0)
       // -------------------------------------------------------------
       } else if (uTileType > 4.5 && uTileType < 5.5) {
-        float sideMask = 1.0 - smoothstep(0.55, 0.85, abs(ln.y));
-        float angleCoord = abs(ln.x) > abs(ln.z) ? vLocalPos.z : vLocalPos.x;
-        float flutes = sin(angleCoord * 24.0) * sideMask;
-        vec3 tFlute = abs(ln.x) > abs(ln.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-        vec3 nLoc = normalize(ln - tFlute * (cos(angleCoord * 24.0) * 0.12 * sideMask));
-        vec3 N = normalize(vBasisX * nLoc.x + vBasisY * nLoc.y + vBasisZ * nLoc.z);
-
-        float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
-        float d2 = max(dot(N, L2), 0.0) * 0.18;
-        vec3 H1 = normalize(L1 + V);
-        float ndh1 = max(dot(N, H1), 0.0001);
-
-        // Capital & base royal metal bands + carved top emblem
-        float band = (1.0 - smoothstep(0.035, 0.055, abs(abs(vLocalPos.y) - 0.34))) * sideMask;
-        float topRing = (1.0 - smoothstep(0.018, 0.032, abs(length(vLocalPos.xz) - 0.23))) * smoothstep(0.85, 0.98, ln.y);
-        float trimMask = clamp(band + topRing, 0.0, 1.0);
-
-        vec3 stone = uColor * (0.94 + 0.08 * flutes);
-        vec3 litStone = mix(stone * 0.44, stone * 1.05, clamp(d1 * 0.82 + d2 + 0.10, 0.0, 1.0))
-                      + vec3(1.0, 0.97, 0.90) * pow(ndh1, 32.0) * 0.14;
-        vec3 trimLit = mix(uTrimColor * 0.45, uTrimColor * 1.05, clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
-                     + vec3(1.0, 0.96, 0.80) * pow(ndh1, 46.0) * 0.56;
-        col = mix(litStone, trimLit, trimMask);
-
-      // -------------------------------------------------------------
-      // ROYAL TREASURE CHEST (uTileType > 5.5 && uTileType < 6.5)
-      // -------------------------------------------------------------
-      } else if (uTileType > 5.5 && uTileType < 6.5) {
-        vec3 an = abs(ln);
-        vec2 fuv = (an.y >= an.x && an.y >= an.z) ? vLocalPos.xz
-                 : (an.x >= an.z ? vLocalPos.zy : vLocalPos.xy);
-        float maxAxis = max(an.x, max(an.y, an.z));
-        float flatMask = smoothstep(0.82, 0.96, maxAxis);
-
-        // Wood planks + gold frame straps + glowing ruby center lock clasp
-        float woodGrain = sin(fuv.y * 28.0) * 0.045;
-        vec3 woodBase = vec3(0.45, 0.24, 0.11) * (1.0 + woodGrain);
-
-        float dFrame = sdRoundBox(fuv, vec2(0.285, 0.285), 0.06);
-        float outerGold = (1.0 - smoothstep(0.022, 0.040, abs(dFrame))) * flatMask;
-        float strapV = (1.0 - smoothstep(0.036, 0.052, abs(fuv.x))) * flatMask;
-        float seamH = (1.0 - smoothstep(0.014, 0.026, abs(fuv.y))) * flatMask;
-        float claspBox = (1.0 - smoothstep(0.085, 0.105, max(abs(fuv.x), abs(fuv.y)))) * flatMask;
-        float rubyGem = (1.0 - smoothstep(0.044, 0.060, abs(fuv.x) + abs(fuv.y))) * flatMask;
-
-        // Cracked glowing golden treasure light peeking out when hp == 1 (uShell < 1.5)!
-        float crackedGlow = 0.0;
-        if (uShell < 1.5) {
-          float pulse = 0.65 + 0.35 * sin(uTime * 6.0);
-          float crack = (1.0 - smoothstep(0.018, 0.042, abs(fuv.y + sin(fuv.x * 16.0) * 0.025))) * flatMask;
-          crackedGlow = crack * pulse;
-        }
-
         vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
-        float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
-        float d2 = max(dot(N, L2), 0.0) * 0.16;
-        vec3 H1 = normalize(L1 + V);
-        float ndh1 = max(dot(N, H1), 0.0001);
-
-        vec3 litWood = mix(woodBase * 0.42, woodBase * 1.06, clamp(d1 * 0.82 + d2 + 0.10, 0.0, 1.0));
-        litWood *= (1.0 - seamH * 0.55);
-
-        vec3 goldLit = mix(vec3(0.46, 0.27, 0.06), vec3(1.0, 0.82, 0.28), clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
-                     + vec3(1.0, 0.96, 0.78) * pow(ndh1, 36.0) * 0.68;
-        vec3 rubyLit = mix(vec3(0.48, 0.05, 0.10), vec3(1.0, 0.22, 0.30), clamp(d1 * 0.85 + 0.20, 0.0, 1.0))
-                     + vec3(1.0, 0.92, 0.92) * pow(ndh1, 48.0) * 0.72;
-
-        float goldMask = clamp(outerGold + strapV + claspBox, 0.0, 1.0);
-        col = mix(litWood, goldLit, goldMask);
-        col = mix(col, rubyLit, rubyGem);
-        col += vec3(1.0, 0.86, 0.32) * crackedGlow * 0.95;
-
-      // -------------------------------------------------------------
-      // SPREADING LIVING VINE OBSTACLE (uTileType > 6.5 && uTileType < 7.5)
-      // -------------------------------------------------------------
-      } else if (uTileType > 6.5 && uTileType < 7.5) {
-        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
-        float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
-        float d2 = max(dot(N, L2), 0.0) * 0.20;
+        float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.22;
         vec3 H1 = normalize(L1 + V);
         float ndh1 = max(dot(N, H1), 0.0001);
         float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
-        float pulse = 0.55 + 0.45 * sin(uTime * 3.8 + vLocalPos.x * 5.0);
 
-        float veinPattern = abs(sin((vLocalPos.x + vLocalPos.y) * 14.0 + sin(vLocalPos.z * 11.0) * 1.4));
-        float brightVein = 1.0 - smoothstep(0.06, 0.22, veinPattern);
-        vec3 deepVine = vec3(0.04, 0.22, 0.09);
-        vec3 lushVine = vec3(0.14, 0.62, 0.22);
-        vec3 limeGlow = vec3(0.68, 0.98, 0.34);
+        // Identify sculpted architectural zones from 3D height!
+        float isCollar = step(0.195, vLocalPos.y) * (1.0 - step(0.285, vLocalPos.y))
+                       + step(-0.265, vLocalPos.y) * (1.0 - step(-0.185, vLocalPos.y));
+        float isCapGem = step(0.452, vLocalPos.y);
+        float isAbacusTrim = step(0.305, vLocalPos.y) * (1.0 - step(0.375, vLocalPos.y)) * (1.0 - smoothstep(0.35, 0.42, max(abs(vLocalPos.x), abs(vLocalPos.z)) * 0.92));
+        float trimMask = clamp(isCollar + isCapGem, 0.0, 1.0);
 
-        vec3 baseV = mix(deepVine, lushVine, clamp(d1 * 0.82 + d2 + 0.12, 0.0, 1.0));
-        col = mix(baseV, limeGlow, brightVein * (0.45 + 0.30 * pulse));
-        col += vec3(0.82, 1.0, 0.65) * (pow(ndh1, 46.0) * 0.42 + pow(nv, 2.8) * 0.26);
+        float stoneGrain = sin(vLocalPos.x * 24.0 + vLocalPos.y * 19.0) * cos(vLocalPos.z * 22.0) * 0.055;
+        vec3 baseStone = uColor * (0.96 + stoneGrain);
+        vec3 accentGlow = vec3(0.0);
+
+        // 10-World Thematic Pillar Material Adaptation!
+        if (uWorldId > 1.5 && uWorldId < 2.5) {
+          // World 2 Glacier: translucent frosted crystal-ice obelisk!
+          baseStone = mix(vec3(0.26, 0.68, 0.94), vec3(0.82, 0.96, 1.0), clamp(d1 * 0.72 + nv * 0.42, 0.0, 1.0));
+          accentGlow = vec3(0.45, 0.90, 1.0) * (pow(nv, 2.2) * 0.35 + isCapGem * 0.45);
+        } else if (uWorldId > 2.5 && uWorldId < 3.5) {
+          // World 3 Volcano: dark forged basalt pillar with pulsing molten lava veins!
+          baseStone = vec3(0.18, 0.14, 0.15) * (1.0 + stoneGrain * 2.0);
+          float lavaCrack = 1.0 - smoothstep(0.02, 0.09, abs(sin(vLocalPos.y * 16.0 + vLocalPos.x * 11.0 + vLocalPos.z * 11.0)));
+          float lavaPulse = 0.70 + 0.30 * sin(uTime * 3.8 + vLocalPos.y * 6.0);
+          accentGlow = vec3(1.0, 0.38, 0.06) * (lavaCrack * 0.68 + isCapGem * 0.95) * lavaPulse;
+        } else if (uWorldId > 6.5 && uWorldId < 7.5) {
+          // World 7 Jungle: moss-draped ancient temple stone!
+          float moss = smoothstep(-0.08, 0.25, sin(vLocalPos.x * 10.0 + vLocalPos.z * 12.0) + vLocalPos.y * 0.6);
+          baseStone = mix(baseStone, vec3(0.16, 0.54, 0.20), moss * 0.42);
+        } else if (uWorldId > 8.5) {
+          // World 9 Crystal / World 10 Cosmos: luminous amethyst-astral monolith!
+          accentGlow = mix(vec3(0.32, 0.92, 0.96), vec3(0.95, 0.76, 1.0), step(9.5, uWorldId)) * (pow(nv, 2.5) * 0.36 + isCapGem * 0.55);
+        }
+
+        vec3 litStone = mix(baseStone * 0.42, baseStone * 1.06, clamp(d1 * 0.82 + d2 + 0.12, 0.0, 1.0))
+                      + vec3(1.0, 0.97, 0.90) * pow(ndh1, 36.0) * 0.24;
+        vec3 trimLit  = mix(uTrimColor * 0.44, uTrimColor * 1.10, clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
+                      + vec3(1.0, 0.96, 0.80) * pow(ndh1, 52.0) * 0.74;
+        col = mix(litStone, trimLit, trimMask) + accentGlow;
 
       // -------------------------------------------------------------
-      // ROYAL GOLDEN CROWN RELIC — DROP TO BOTTOM EXIT! (uTileType > 7.5)
+      // AAA 3D ARCHED ROYAL TREASURE CHEST (uTileType 6.0)
       // -------------------------------------------------------------
-      } else if (uTileType > 7.5) {
-        vec3 an = abs(ln);
-        vec2 fuv = (an.y >= an.x && an.y >= an.z) ? vLocalPos.xz
-                 : (an.x >= an.z ? vLocalPos.zy : vLocalPos.xy);
-        float maxAxis = max(an.x, max(an.y, an.z));
-        float flatMask = smoothstep(0.88, 0.98, maxAxis);
-
+      } else if (uTileType > 5.5 && uTileType < 6.5) {
         vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
         float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
-        float d2 = max(dot(N, L2), 0.0) * 0.24;
+        float d2 = max(dot(N, L2), 0.0) * 0.20;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+
+        // Distinguish sculpted 3D wood planks, protruding gold armor bands, front lock & ruby gem!
+        float isFootOrLip = (1.0 - step(-0.382, vLocalPos.y))
+                          + step(-0.005, vLocalPos.y) * (1.0 - step(0.042, vLocalPos.y));
+        float isSideHandle = step(0.426, abs(vLocalPos.x));
+        float isLidStrapX = (1.0 - smoothstep(0.048, 0.068, abs(abs(vLocalPos.x) - 0.30))) + step(0.365, abs(vLocalPos.x));
+        float isLidGoldBand = step(0.045, vLocalPos.y) * clamp(isLidStrapX, 0.0, 1.0);
+        float isBoxStrap = (1.0 - step(0.04, vLocalPos.y)) * step(0.348, abs(vLocalPos.z)) * (1.0 - smoothstep(0.045, 0.065, abs(abs(vLocalPos.x) - 0.30)));
+        float isLockPlate = step(0.345, vLocalPos.z) * (1.0 - smoothstep(0.145, 0.165, abs(vLocalPos.x))) * (1.0 - smoothstep(0.145, 0.165, abs(vLocalPos.y - 0.06)));
+        float isRubyGem = step(0.382, vLocalPos.z) * (1.0 - smoothstep(0.075, 0.095, length(vec2(vLocalPos.x, vLocalPos.y - 0.06))));
+        float goldMask = clamp(isFootOrLip + isSideHandle + isLidGoldBand + isBoxStrap + isLockPlate, 0.0, 1.0);
+
+        // Rich varnished mahogany planks with horizontal plank grooves
+        float plankGroove = 1.0 - smoothstep(0.015, 0.055, abs(sin(vLocalPos.y * 28.0 + vLocalPos.z * 8.0)));
+        float woodGrain = sin(vLocalPos.x * 26.0 + vLocalPos.y * 9.0) * 0.045;
+        vec3 woodBase = vec3(0.46, 0.21, 0.09) * (1.0 + woodGrain) * (1.0 - plankGroove * 0.28);
+        vec3 litWood = mix(woodBase * 0.42, woodBase * 1.10, clamp(d1 * 0.82 + d2 + 0.12, 0.0, 1.0))
+                     + vec3(1.0, 0.88, 0.72) * pow(ndh1, 28.0) * 0.18;
+
+        vec3 goldLit = mix(vec3(0.46, 0.26, 0.04), vec3(1.00, 0.84, 0.28), clamp(d1 * 0.86 + d2 + 0.16, 0.0, 1.0))
+                     + vec3(1.0, 0.98, 0.82) * pow(ndh1, 48.0) * 0.82;
+        vec3 rubyLit = mix(vec3(0.54, 0.04, 0.12), vec3(1.00, 0.22, 0.34), clamp(d1 * 0.85 + 0.22, 0.0, 1.0))
+                     + vec3(1.0, 0.94, 0.96) * pow(ndh1, 64.0) * 0.90;
+
+        col = mix(litWood, goldLit, goldMask);
+        col = mix(col, rubyLit, isRubyGem);
+
+        // Blazing golden treasure radiance pouring out of the cracked-open chest when HP == 1!
+        if (uShell < 1.5) {
+          float pulse = 0.74 + 0.26 * sin(uTime * 6.5);
+          float isMound = step(0.012, vLocalPos.y) * (1.0 - step(0.145, vLocalPos.y))
+                        * (1.0 - step(0.32, abs(vLocalPos.x))) * (1.0 - step(0.28, abs(vLocalPos.z)));
+          float gapGlow = (1.0 - smoothstep(0.015, 0.095, abs(vLocalPos.y - 0.055)))
+                        * smoothstep(0.14, 0.36, vLocalPos.z) * (1.0 - step(0.34, abs(vLocalPos.x)));
+          col = mix(col, goldLit * 1.18, clamp(isMound, 0.0, 1.0));
+          col += vec3(1.0, 0.86, 0.24) * (isMound * 0.72 + gapGlow * 0.58) * pulse;
+        }
+
+      // -------------------------------------------------------------
+      // AAA 3D ORGANIC LIVING JUNGLE VINE (uTileType 7.0)
+      // -------------------------------------------------------------
+      } else if (uTileType > 6.5 && uTileType < 7.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.20) / 1.20, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.22;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+        float pulse = 0.55 + 0.45 * sin(uTime * 4.2 + vLocalPos.x * 6.0);
+
+        float isCrownLeaf = smoothstep(0.16, 0.28, vLocalPos.y);
+        float isGlowBud   = smoothstep(0.33, 0.39, vLocalPos.y) * (1.0 - smoothstep(0.24, 0.32, length(vLocalPos.xz)));
+        float isCore      = 1.0 - smoothstep(0.28, 0.35, length(vLocalPos));
+
+        vec3 barkCol = vec3(0.07, 0.24, 0.09);
+        vec3 stemCol = vec3(0.12, 0.52, 0.16);
+        vec3 leafCol = vec3(0.22, 0.80, 0.26);
+        vec3 budCol  = vec3(0.84, 1.00, 0.36);
+
+        vec3 baseV = mix(stemCol, leafCol, isCrownLeaf);
+        baseV = mix(baseV, barkCol, isCore * 0.72);
+        vec3 litV = mix(baseV * 0.42, baseV * 1.12, clamp(d1 * 0.84 + d2 + 0.14, 0.0, 1.0));
+        col = mix(litV, budCol * (0.95 + 0.35 * pulse), isGlowBud);
+        col += vec3(0.78, 1.0, 0.58) * (pow(ndh1, 44.0) * 0.48 + pow(nv, 2.6) * 0.28);
+
+      // -------------------------------------------------------------
+      // AAA 3D JEWELED ROYAL GOLDEN CROWN RELIC (uTileType 8.0)
+      // -------------------------------------------------------------
+      } else if (uTileType > 7.5 && uTileType < 8.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.26;
         vec3 H1 = normalize(L1 + V);
         float ndh1 = max(dot(N, H1), 0.0001);
         float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
         float pulse = 0.55 + 0.45 * sin(uTime * 4.5);
 
-        float dFrame = sdRoundBox(fuv, vec2(0.285, 0.285), 0.065);
-        float rimBand = (1.0 - smoothstep(0.015, 0.032, abs(dFrame))) * flatMask;
-        float dGem = abs(fuv.x) + abs(fuv.y);
-        float rubyCenter = (1.0 - smoothstep(0.115, 0.140, dGem)) * flatMask;
-        float innerGlow = (1.0 - smoothstep(0.055, 0.085, dGem)) * flatMask;
+        float isCushion = (1.0 - step(-0.215, vLocalPos.y)) * (1.0 - step(0.45, length(vLocalPos.xz)));
+        float isTassel  = (1.0 - step(-0.26, vLocalPos.y)) * step(0.45, length(vLocalPos.xz));
+        float isCapVelvet = step(-0.015, vLocalPos.y) * (1.0 - step(0.31, vLocalPos.y)) * (1.0 - step(0.275, length(vLocalPos.xz)));
+        float isJewel   = step(-0.17, vLocalPos.y) * (1.0 - step(-0.04, vLocalPos.y)) * step(0.335, length(vLocalPos.xz));
 
-        vec3 goldDark = vec3(0.54, 0.30, 0.04);
-        vec3 goldHi   = vec3(1.00, 0.87, 0.30);
-        vec3 goldLit  = mix(goldDark, goldHi, clamp(d1 * 0.86 + d2 + 0.16, 0.0, 1.0))
-                      + vec3(1.0, 0.98, 0.84) * (pow(ndh1, 56.0) * 0.92 + pow(nv, 2.8) * (0.28 + 0.20 * pulse));
-        vec3 rubyCol  = mix(vec3(0.58, 0.04, 0.12), vec3(1.0, 0.24, 0.36), clamp(d1 * 0.85 + 0.22, 0.0, 1.0))
-                      + vec3(1.0, 0.92, 0.95) * (pow(ndh1, 72.0) * 0.85 + innerGlow * 0.35);
+        vec3 velvet = mix(vec3(0.42, 0.04, 0.09), vec3(0.86, 0.14, 0.22), clamp(d1 * 0.80 + d2 + 0.16, 0.0, 1.0))
+                    + vec3(1.0, 0.65, 0.70) * pow(nv, 2.4) * 0.28;
+        vec3 goldLit = mix(vec3(0.52, 0.28, 0.04), vec3(1.00, 0.88, 0.30), clamp(d1 * 0.86 + d2 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.99, 0.85) * (pow(ndh1, 58.0) * 0.95 + pow(nv, 2.6) * (0.28 + 0.18 * pulse));
+        vec3 rubyLit = mix(vec3(0.62, 0.03, 0.12), vec3(1.00, 0.24, 0.38), clamp(d1 * 0.85 + 0.24, 0.0, 1.0))
+                     + vec3(1.0, 0.95, 0.98) * pow(ndh1, 72.0) * 0.95;
 
-        col = mix(goldLit, vec3(1.0, 0.97, 0.78), rimBand * 0.65);
-        col = mix(col, rubyCol, rubyCenter);
+        col = goldLit;
+        col = mix(col, velvet, clamp(isCushion + isCapVelvet, 0.0, 1.0) * (1.0 - isTassel));
+        col = mix(col, rubyLit, isJewel);
+
+      // -------------------------------------------------------------
+      // AAA PHYSICAL 3D CRUSTED SHELL ARMOR CAGE (uTileType 10.0)
+      // -------------------------------------------------------------
+      } else if (uTileType > 9.5 && uTileType < 10.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.24;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+        float rocky = sin(vLocalPos.x * 26.0 + vLocalPos.y * 21.0) * cos(vLocalPos.z * 24.0 - vLocalPos.x * 16.0);
+        float crack = 1.0 - smoothstep(0.02, 0.08, abs(sin(vLocalPos.x * 18.0 - vLocalPos.y * 15.0 + vLocalPos.z * 14.0)));
+        float isCracked = 1.0 - step(1.5, uShell);
+
+        vec3 baseCrust = mix(uShellDark, uShellColor, clamp(d1 * 0.80 + d2 + 0.22 + rocky * 0.14, 0.0, 1.0));
+        if (uWorldId > 1.5 && uWorldId < 2.5) {
+          // Glacier frosty translucent crystal shell!
+          baseCrust = mix(vec3(0.32, 0.78, 0.98), vec3(0.92, 0.99, 1.0), clamp(d1 * 0.65 + nv * 0.55 + rocky * 0.10, 0.0, 1.0));
+        } else if (uWorldId > 2.5 && uWorldId < 3.5) {
+          // Volcano cracked obsidian crust with glowing magma fracture lines!
+          baseCrust = mix(vec3(0.16, 0.11, 0.12), vec3(0.34, 0.22, 0.18), clamp(d1 * 0.85 + 0.15, 0.0, 1.0));
+          baseCrust += vec3(1.0, 0.42, 0.08) * crack * (0.45 + 0.45 * isCracked);
+        }
+        baseCrust = mix(baseCrust, uShellDark * 0.55, crack * (0.35 + 0.45 * isCracked));
+        col = baseCrust + vec3(1.0, 0.98, 0.94) * (pow(ndh1, 32.0) * 0.36 + pow(nv, 2.4) * 0.20);
+
+      // -------------------------------------------------------------
+      // AAA PHYSICAL 3D FORGED-IRON CHAINS & GOLDEN PADLOCK (uTileType 11.0)
+      // -------------------------------------------------------------
+      } else if (uTileType > 10.5 && uTileType < 11.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.24;
+        vec3 H1 = normalize(L1 + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+
+        float isTopPadlock = step(0.478, vLocalPos.y) * (1.0 - step(0.165, abs(vLocalPos.x))) * step(-0.065, vLocalPos.z) * (1.0 - step(0.195, vLocalPos.z));
+        float isFrontBoss  = step(0.475, vLocalPos.z) * (1.0 - step(0.125, max(abs(vLocalPos.x), abs(vLocalPos.y))));
+        float isKeyhole    = isTopPadlock * (1.0 - smoothstep(0.025, 0.042, length(vec2(vLocalPos.x, vLocalPos.z - 0.03))));
+
+        float linkRidge = 0.76 + 0.24 * cos((vLocalPos.x + vLocalPos.z + vLocalPos.y) * 52.0);
+        float linkNotch = 0.80 + 0.20 * cos((vLocalPos.x - vLocalPos.z + vLocalPos.y) * 52.0);
+        vec3 ironLit = mix(vec3(0.10, 0.13, 0.18), vec3(0.72, 0.80, 0.90), clamp(d1 * 0.84 + d2 + 0.14, 0.0, 1.0)) * (linkRidge * linkNotch)
+                     + vec3(0.95, 0.98, 1.0) * pow(ndh1, 48.0) * 0.82;
+        vec3 goldLit = mix(vec3(0.50, 0.28, 0.04), vec3(1.00, 0.88, 0.30), clamp(d1 * 0.86 + d2 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.98, 0.82) * pow(ndh1, 56.0) * 0.94;
+
+        col = mix(ironLit, goldLit, clamp(isTopPadlock + isFrontBoss, 0.0, 1.0));
+        col = mix(col, vec3(0.08, 0.04, 0.02), isKeyhole);
 
       // -------------------------------------------------------------
       // GEM CUBES + SPECIAL POWER CUBES (uTileType 0..4)
@@ -2224,7 +2755,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
-  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, seekerMeshGL = null, vineMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, seekerMeshGL = null, vineMeshGL = null, chestMeshGL = null, chestCrackedMeshGL = null, pillarMeshGL = null, relicMeshGL = null, shell2MeshGL = null, shell1MeshGL = null, chainMeshGL = null, boardMeshGL = null, quadVBO = null;
   let worldCubeMeshesGL = {};
   let worldBombMeshesGL = {};
   let worldMatCache = {};
@@ -2545,7 +3076,14 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     beamVMeshGL = uploadMesh(createFracturedElectricCubeMesh('v'));
     jokerMeshGL = uploadMesh(createRoyalPrismGemMesh());
     seekerMeshGL = uploadMesh(createRoyalSeekerMesh());
-    vineMeshGL = uploadMesh(createSpikyCubeMesh(0.41, 0.13, 3, AXIAL_DIRS.map((d) => ({ dir: d, baseDist: 0.36, baseR: 0.14, tipDist: 0.54 }))));
+    vineMeshGL = uploadMesh(createOrganicVineMesh());
+    chestMeshGL = uploadMesh(createRoyalChestMesh(false));
+    chestCrackedMeshGL = uploadMesh(createRoyalChestMesh(true));
+    pillarMeshGL = uploadMesh(createRoyalPillarMesh());
+    relicMeshGL = uploadMesh(createRoyalCrownRelicMesh());
+    shell2MeshGL = uploadMesh(createShellCageMesh(2));
+    shell1MeshGL = uploadMesh(createShellCageMesh(1));
+    chainMeshGL = uploadMesh(createIronChainMesh());
     worldCubeMeshesGL = {
       1: uploadMesh(createSculptedWorldCubeMesh('sandstone')),
       2: uploadMesh(createChippedIceCubeMesh()),
@@ -3274,16 +3812,23 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                             ? seekerMeshGL
                             : (item.kind === 'vine'
                                 ? vineMeshGL
-                                : (item.kind === 'pillar' || item.kind === 'chest' || item.kind === 'relic'
-                                    ? cubeMeshGL
-                                    : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))))));
+                                : (item.kind === 'chest'
+                                    ? ((item.shell || 2) < 1.5 ? chestCrackedMeshGL : chestMeshGL)
+                                    : (item.kind === 'pillar'
+                                        ? pillarMeshGL
+                                        : (item.kind === 'relic'
+                                            ? relicMeshGL
+                                            : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))))))));
           if (targetMesh !== boundMesh) {
             bindCubeMeshGL(targetMesh);
             boundMesh = targetMesh;
           }
           const isSeeker = item.kind === 'seeker';
-          const spinY = isSeeker ? ((item.ry || 0) + timeSec * 4.4) : item.ry;
-          const bobY = isSeeker ? (item.y + 0.04 + Math.sin(timeSec * 5.2 + item.x * 2.0) * 0.055) : item.y;
+          const isRelic = item.kind === 'relic';
+          const spinY = isSeeker ? ((item.ry || 0) + timeSec * 4.4)
+                      : (isRelic ? ((item.ry || 0) + timeSec * 1.15) : item.ry);
+          const bobY = isSeeker ? (item.y + 0.04 + Math.sin(timeSec * 5.2 + item.x * 2.0) * 0.055)
+                     : (isRelic ? (item.y + 0.02 + Math.sin(timeSec * 3.0 + item.x) * 0.028) : item.y);
           const m = mat4Multiply(
             boardRot,
             mat4TRS(item.x, bobY, item.z, item.rx, spinY, item.rz, item.sx, item.sy, item.sz)
@@ -3291,8 +3836,24 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           const tCode = tileTypeCode(item.kind);
           const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;
           const cdUrg = item.countdown > 0 ? Math.max(0.2, Math.min(1, 1.15 - item.countdown * 0.14)) : 0;
-          const fxFlags = [item.chained ? 1 : 0, item.chameleon ? 1 : 0, cdUrg, 0];
-          drawMeshGL(targetMesh, m, colRgb, tCode, item.shell || 0, item.flash || 0, fxFlags);
+          // Gem draws cleanly underneath physical 3D shell cage & physical 3D iron chains!
+          const passShell = item.kind === 'gem' ? 0 : (item.shell || 0);
+          const fxFlags = [0, item.chameleon ? 1 : 0, cdUrg, 0];
+          drawMeshGL(targetMesh, m, colRgb, tCode, passShell, item.flash || 0, fxFlags);
+
+          // Overlay 1: Physical 3D Sculpted Shell Armor Cage (2HP full heavy frame -> 1HP half-shattered shards!)
+          if (item.kind === 'gem' && item.shell > 0) {
+            const shMesh = item.shell >= 2 ? shell2MeshGL : shell1MeshGL;
+            bindCubeMeshGL(shMesh);
+            boundMesh = shMesh;
+            drawMeshGL(shMesh, m, colRgb, 10.0, item.shell, item.flash || 0, [0, 0, 0, 0]);
+          }
+          // Overlay 2: Physical 3D Forged-Iron Interlocking Chains + Protruding 3D Golden Padlock!
+          if (item.kind === 'gem' && item.chained) {
+            bindCubeMeshGL(chainMeshGL);
+            boundMesh = chainMeshGL;
+            drawMeshGL(chainMeshGL, m, colRgb, 11.0, 0, item.flash || 0, [0, 0, 0, 0]);
+          }
         }
 
         if (shardAnims.length > 0 && boundMesh !== worldCubeMesh) {
