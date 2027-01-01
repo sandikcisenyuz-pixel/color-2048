@@ -35,6 +35,7 @@
   const stageWrap = document.getElementById('stageWrap');
   let canvas = document.getElementById('glCanvas');
   const fxCanvas = document.getElementById('fxCanvas');
+  const globalFxCanvas = document.getElementById('globalFxCanvas');
 
   const menuToggleBtn = document.getElementById('menuToggleBtn');
   const menuToggleIconEl = document.getElementById('menuToggleIcon');
@@ -464,7 +465,7 @@
     (nextCanvas) => { canvas = nextCanvas; },
     { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET }
   );
-  const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint);
+  const vfx = window.createKralVFX(fxCanvas, stageWrap, renderer.projectWorldPoint, globalFxCanvas, sceneEl);
   const ambient = window.createKralAmbient ? window.createKralAmbient(ambientCanvas) : { setWorld() {} };
 
   // ---- Helpers ----
@@ -1741,6 +1742,7 @@
   }
 
   function showToast(text) {
+    stageWrap.querySelectorAll('.combo-toast').forEach((old) => old.remove());
     const el = document.createElement('div');
     el.className = 'combo-toast';
     el.textContent = text;
@@ -2125,7 +2127,16 @@
           'rgba(250, 204, 21, 0.94)';
         hitIndices.forEach((idx) => {
           const targetEl = miniObjectivesEl.querySelector(`[data-obj-idx="${idx}"]`);
-          vfx.spawnCollectOrb(p.x, p.z, targetEl, orbColor);
+          vfx.spawnCollectOrb(p.x, p.z, targetEl, orbColor, () => {
+            const curEl = miniObjectivesEl.querySelector(`[data-obj-idx="${idx}"]`);
+            if (curEl) {
+              curEl.classList.remove('obj-hit-pop');
+              void curEl.offsetWidth;
+              curEl.classList.add('obj-hit-pop');
+              setTimeout(() => curEl.classList.remove('obj-hit-pop'), 320);
+            }
+            haptic(6);
+          });
         });
         ensureLoop();
       }
@@ -2224,9 +2235,12 @@
   }
 
   // ---- Visual FX Spawners ----
-  function spawnShatterFX(row, col, rgb, shardCount = 9, ringScale = 1.9) {
+  function spawnShatterFX(row, col, rgb, shardCount = 9, ringScale = 1.9, skipGemPop = false) {
     const now = performance.now();
     const p = cellXZ(row, col);
+    if (!skipGemPop && vfx.spawnGemPopFX) {
+      vfx.spawnGemPopFX(p.x, p.z, rgb, shardCount >= 11 ? 2 : 1);
+    }
     ringAnims.push({ x: p.x, z: p.z, rgb, start: now, duration: 340, scale: 0.55, maxScale: ringScale, alpha: 0.92 });
     for (let i = 0; i < shardCount; i++) {
       const ang = (Math.PI * 2 * i) / shardCount + (Math.random() - 0.5) * 0.55;
@@ -2325,7 +2339,9 @@
     }
     playCrackSound();
     haptic(16);
-    spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35);
+    const sp = cellXZ(r, c);
+    if (vfx.spawnShellShatterFX) vfx.spawnShellShatterFX(sp.x, sp.z, worldDef.shellRgb, worldDef.id);
+    spawnShatterFX(r, c, worldDef.shellRgb, 7, 1.35, true);
     spawnHopAnim(t, r, c, 0);
     return true;
   }
@@ -2422,7 +2438,9 @@
     t.hp = (t.hp || 2) - 1;
     playCrackSound();
     haptic(16);
-    spawnShatterFX(r, c, [0.98, 0.80, 0.25], 9, 1.55);
+    const cp = cellXZ(r, c);
+    if (vfx.spawnChestOpenFX) vfx.spawnChestOpenFX(cp.x, cp.z, t.hp <= 0);
+    spawnShatterFX(r, c, [0.98, 0.80, 0.25], 9, 1.55, true);
     if (t.hp <= 0) {
       // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
       recordObjective('chest', 0, 1, r, c);
@@ -3589,8 +3607,14 @@
     pendingPostMoveCheck = false;
     hitStopRemain = 0;
     previewBooster = null;
+    queuedMoveDir = null;
+    queuedMoveAt = 0;
     vfx.clear();
   }
+
+  // ---- Mobile Input Buffer (Hamle Kuyruğu — zero dropped fast swipes!) ----
+  let queuedMoveDir = null;
+  let queuedMoveAt = 0;
 
   function flushInstantAnims() {
     if (!rollAnims.length && !pendingClears.length && !vanishAnims.length && !spawnAnims.length && !hopAnims.length) return;
@@ -3612,6 +3636,14 @@
   function move(dir) {
     if (levelStatus !== 'playing') return;
     if (!tutorialOverlayEl.classList.contains('hidden')) return;
+    // Queue rapid consecutive swipes while a roll/clear/blast sequence is animating
+    if (rollAnims.length > 0 || pendingClears.length > 0 || delayedActions.length > 0) {
+      queuedMoveDir = dir;
+      queuedMoveAt = performance.now();
+      ensureLoop();
+      return;
+    }
+    queuedMoveDir = null;
     previewBooster = null;
     clearFoxHint();
     if (hammerMode) setHammerMode(false);
@@ -7004,6 +7036,18 @@
       }
     }
 
+    // Drain Mobile Input Buffer immediately once the active roll/clear sequence completes!
+    const coreBusy = rollAnims.length > 0 || pendingClears.length > 0 || delayedActions.length > 0;
+    if (!coreBusy && queuedMoveDir && levelStatus === 'playing' && tutorialOverlayEl.classList.contains('hidden')) {
+      const age = now - queuedMoveAt;
+      const nextDir = queuedMoveDir;
+      queuedMoveDir = null;
+      queuedMoveAt = 0;
+      if (age <= 580) {
+        move(nextDir);
+      }
+    }
+
     renderNow(now);
 
     const active = !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
@@ -7527,6 +7571,7 @@
     if (btn.id === 'kingBtn' || btn.id === 'scepterOrbBtn' || btn.id === 'soundBtn' || btn.id === 'lobbySoundBtn') return;
     playUiClick(btn.classList.contains('lobby-nav-btn') || btn.classList.contains('book-turn-tab'));
   }, { passive: true });
+
 
 
   // ---- Boot ----
