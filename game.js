@@ -5427,12 +5427,36 @@
     showLobbyFoxBubble(petLines[lobbyQuipIndex], 3200);
   }
 
+  function isBoardObscured() {
+    return Boolean(
+      (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) ||
+      (mapModalEl && !mapModalEl.classList.contains('hidden'))
+    );
+  }
+
+  function syncActiveLoops() {
+    const obscured = isBoardObscured();
+    if (ambient && ambient.setPaused) ambient.setPaused(obscured);
+    if (obscured) {
+      if (rafId !== null && !rollAnims.length && !pendingClears.length && !delayedActions.length) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      if (renderer && renderer.invalidateSize) renderer.invalidateSize();
+      if (vfx && vfx.invalidateLayout) vfx.invalidateLayout();
+      renderNow();
+      ensureLoop();
+    }
+  }
+
   function hideHomeLobby() {
     clearTimeout(lobbyBubbleHideTimer);
     clearTimeout(lobbyFoxCheerTimer);
     sceneEl.classList.remove('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
+    syncActiveLoops();
   }
 
   function renderHomeLobby(justBuiltHallId = null) {
@@ -5494,6 +5518,7 @@
     if (hallSceneBoxEl) hallSceneBoxEl.style.setProperty('--hall-pan-x', '0px');
     renderHomeLobby();
     startLobbyQuipCycle();
+    syncActiveLoops();
   }
 
   let pendingBriefingLevelId = 1;
@@ -6540,6 +6565,7 @@
             clearInterval(mapFoxIdleTimer);
             mapModalEl.classList.add('hidden');
             if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
+            syncActiveLoops();
             openPreLevelBriefing(lv.id);
           });
         });
@@ -6690,6 +6716,7 @@
     bookCurrentPage = Math.floor((Math.max(1, levelDef.id) - 1) / BOOK_PER_PAGE);
     setAtlasTab(initialTab);
     mapModalEl.classList.remove('hidden');
+    syncActiveLoops();
   }
 
   // ---- Animation Loop & Draw Queue Assembly ----
@@ -6708,55 +6735,76 @@
     return false;
   }
 
+  // Reusable per-frame pools (zero Set/Array churn inside 60fps renderNow!)
+  const _animatedIds = new Set();
+  const _drawQueue = [];
+  const _ovPortals = [];
+  const _ovRelicExits = [];
+  const _ovRelicBadges = [];
+  const _ovCountdowns = [];
+  const _ovBombFuses = [];
+  const _ovElectricCubes = [];
+  const _ovJokerGems = [];
+  const _vfxOverlays = {
+    portals: _ovPortals,
+    relicExits: _ovRelicExits,
+    relicBadges: _ovRelicBadges,
+    countdowns: _ovCountdowns,
+    bombFuses: _ovBombFuses,
+    electricCubes: _ovElectricCubes,
+    jokerGems: _ovJokerGems,
+    blastPreview: null
+  };
+
   function buildDrawQueue() {
-    const animatedIds = new Set();
-    const drawQueue = [];
+    _animatedIds.clear();
+    _drawQueue.length = 0;
 
     for (let i = 0; i < rollAnims.length; i++) {
       const a = rollAnims[i];
-      if (!a.isGhost) animatedIds.add(a.tile.id);
-      drawQueue.push(a.pose);
+      if (!a.isGhost) _animatedIds.add(a.tile.id);
+      _drawQueue.push(a.pose);
     }
 
     for (let i = 0; i < pendingClears.length; i++) {
       const c = pendingClears[i];
       if (c.anchorStatic) {
         const p = cellXZ(c.row, c.col);
-        drawQueue.push({
+        _drawQueue.push({
           x: p.x, y: HALF_S, z: p.z, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1,
           kind: 'gem', color: c.color, rgb: c.rgb, shell: 0, flash: 0
         });
       }
     }
 
-    for (let i = 0; i < vanishAnims.length; i++) drawQueue.push(vanishAnims[i].pose);
+    for (let i = 0; i < vanishAnims.length; i++) _drawQueue.push(vanishAnims[i].pose);
 
     for (let i = 0; i < spawnAnims.length; i++) {
       const a = spawnAnims[i];
-      animatedIds.add(a.tile.id);
-      if (a.started) drawQueue.push(a.pose);
+      _animatedIds.add(a.tile.id);
+      if (a.started) _drawQueue.push(a.pose);
     }
 
     for (let i = 0; i < hopAnims.length; i++) {
       const a = hopAnims[i];
-      animatedIds.add(a.tile.id);
-      if (a.started) drawQueue.push(a.pose);
+      _animatedIds.add(a.tile.id);
+      if (a.started) _drawQueue.push(a.pose);
     }
 
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const tile = grid[r][c];
-        if (!tile || animatedIds.has(tile.id)) continue;
-        drawQueue.push(makeStaticPose(r, c, tile));
+        if (!tile || _animatedIds.has(tile.id)) continue;
+        _drawQueue.push(makeStaticPose(r, c, tile));
       }
     }
 
     // Attach RGB cleanly to every pose
-    for (let i = 0; i < drawQueue.length; i++) {
-      const item = drawQueue[i];
+    for (let i = 0; i < _drawQueue.length; i++) {
+      const item = _drawQueue[i];
       if (!item.rgb) item.rgb = item.color ? getColorDef(item.color).rgb : [0.95, 0.78, 0.30];
     }
-    return drawQueue;
+    return _drawQueue;
   }
 
   function renderNow(now = performance.now()) {
@@ -6772,29 +6820,32 @@
       beamAnims
     });
 
-    const portals = (levelDef && levelDef.portals)
-      ? levelDef.portals.map(([r, c]) => {
-          const p = cellXZ(r, c);
-          return { x: p.x, z: p.z, occupied: Boolean(grid[r] && grid[r][c]) };
-        })
-      : [];
-    const hasRelic = drawQueue.some((it) => it.kind === 'relic') ||
-      (levelDef && levelDef.objectives && levelDef.objectives.some((o, i) => o.type === 'relic' && (objProgress[i] || 0) < o.count));
-    const relicExits = hasRelic ? [0, 1, 2, 3].map((c) => cellXZ(SIZE - 1, c)) : [];
-    const relicBadges = [];
-    const countdowns = [];
-    const bombFuses = [];
-    const electricCubes = [];
-    const jokerGems = [];
+    _ovPortals.length = 0;
+    if (levelDef && levelDef.portals) {
+      for (let i = 0; i < levelDef.portals.length; i++) {
+        const pr = levelDef.portals[i][0], pc = levelDef.portals[i][1];
+        const p = cellXZ(pr, pc);
+        _ovPortals.push({ x: p.x, z: p.z, occupied: Boolean(grid[pr] && grid[pr][pc]) });
+      }
+    }
+    let hasRelic = false;
+    _ovRelicBadges.length = 0;
+    _ovCountdowns.length = 0;
+    _ovBombFuses.length = 0;
+    _ovElectricCubes.length = 0;
+    _ovJokerGems.length = 0;
     for (let i = 0; i < drawQueue.length; i++) {
       const it = drawQueue[i];
-      if (it.kind === 'relic') relicBadges.push({ x: it.x, y: it.y, z: it.z });
-      if (it.countdown > 0) countdowns.push({ x: it.x, y: it.y, z: it.z, num: it.countdown });
+      if (it.kind === 'relic') {
+        hasRelic = true;
+        _ovRelicBadges.push({ x: it.x, y: it.y, z: it.z });
+      }
+      if (it.countdown > 0) _ovCountdowns.push({ x: it.x, y: it.y, z: it.z, num: it.countdown });
       if (it.kind === 'joker') {
-        jokerGems.push({ x: it.x, y: it.y, z: it.z, sc: Math.min(it.sx || 1, it.sy || 1), seed: i * 3.11 });
+        _ovJokerGems.push({ x: it.x, y: it.y, z: it.z, sc: Math.min(it.sx || 1, it.sy || 1), seed: i * 3.11 });
       }
       if (it.kind === 'beam_h' || it.kind === 'beam_v') {
-        electricCubes.push({
+        _ovElectricCubes.push({
           x: it.x, y: it.y, z: it.z,
           axis: it.kind === 'beam_h' ? 'h' : 'v',
           sc: Math.min(it.sx || 1, it.sy || 1),
@@ -6809,7 +6860,7 @@
         const r00 = cz * cy,  r01 = -szr, r02 = cz * syr;
         const r10 = szr * cy, r11 = cz,   r12 = szr * syr;
         const r20 = -syr,     r21 = 0,    r22 = cy;
-        bombFuses.push({
+        _ovBombFuses.push({
           x: it.x + r00 * sxp + r01 * syp + r02 * szp,
           y: it.y + (cx * r10 - sxr * r20) * sxp + (cx * r11 - sxr * r21) * syp + (cx * r12 - sxr * r22) * szp,
           z: it.z + (sxr * r10 + cx * r20) * sxp + (sxr * r11 + cx * r21) * syp + (sxr * r12 + cx * r22) * szp,
@@ -6818,17 +6869,34 @@
         });
       }
     }
-    const blastPreview = computeBlastPreview(previewBooster);
-    vfx.updateAndRender(now, { portals, relicExits, relicBadges, countdowns, bombFuses, electricCubes, jokerGems, blastPreview });
+    if (!hasRelic && levelDef && levelDef.objectives) {
+      for (let i = 0; i < levelDef.objectives.length; i++) {
+        if (levelDef.objectives[i].type === 'relic' && (objProgress[i] || 0) < levelDef.objectives[i].count) {
+          hasRelic = true;
+          break;
+        }
+      }
+    }
+    _ovRelicExits.length = 0;
+    if (hasRelic) {
+      for (let c = 0; c < SIZE; c++) _ovRelicExits.push(cellXZ(SIZE - 1, c));
+    }
+    _vfxOverlays.blastPreview = computeBlastPreview(previewBooster);
+    vfx.updateAndRender(now, _vfxOverlays);
   }
 
   function ensureLoop() {
     if (rafId !== null) return;
+    if (isBoardObscured() && !rollAnims.length && !pendingClears.length && !delayedActions.length) return;
     lastFrameTs = performance.now();
     rafId = requestAnimationFrame(tick);
   }
 
   function tick(now) {
+    if (isBoardObscured() && !rollAnims.length && !pendingClears.length && !delayedActions.length) {
+      rafId = null;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
     lastFrameTs = now;
 
@@ -7050,16 +7118,18 @@
 
     renderNow(now);
 
-    const active = !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
+    const active = !isBoardObscured() && (
+      !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
       || vfx.hasActive()
       || Boolean(previewBooster)
       || hitStopRemain > 0
       || shakeAmp > 0.002
       || Math.abs(tiltX - targetTiltX) > 0.001
       || Math.abs(tiltZ - targetTiltZ) > 0.001
-      || (!document.hidden && hasLiveAnimatedTile());
+      || (!document.hidden && hasLiveAnimatedTile())
+    );
 
-    if (active) rafId = requestAnimationFrame(tick);
+    if (active || !settled) rafId = requestAnimationFrame(tick);
     else rafId = null;
   }
 
@@ -7115,6 +7185,7 @@
           if (dockWorldsBtn) dockWorldsBtn.classList.remove('dock-active');
         } else {
           mapModalEl.classList.add('hidden');
+          syncActiveLoops();
         }
       } else if (activeAtlasTab === 'map' && e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -7430,11 +7501,13 @@
     mapModalEl.classList.add('hidden');
     if (bookSliderPopEl) bookSliderPopEl.classList.add('hidden');
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+    syncActiveLoops();
   });
   mapModalEl.addEventListener('click', (e) => {
     if (e.target === mapModalEl) {
       clearInterval(mapFoxIdleTimer);
       mapModalEl.classList.add('hidden');
+      syncActiveLoops();
     }
   });
   exploreToggleBtn.addEventListener('click', () => {
@@ -7510,14 +7583,23 @@
   });
 
   window.addEventListener('resize', () => {
-    renderNow();
+    if (renderer.invalidateSize) renderer.invalidateSize();
+    if (vfx.invalidateLayout) vfx.invalidateLayout();
+    if (!isBoardObscured()) renderNow();
     syncArenaBubblePlacement(arenaFoxX);
-  });
+  }, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) ensureLoop();
+    if (!document.hidden && !isBoardObscured()) {
+      renderNow();
+      ensureLoop();
+    }
   });
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => renderNow()).observe(stageWrap);
+    new ResizeObserver(() => {
+      if (renderer.invalidateSize) renderer.invalidateSize();
+      if (vfx.invalidateLayout) vfx.invalidateLayout();
+      if (!isBoardObscured()) renderNow();
+    }).observe(stageWrap);
   }
 
   // ---- Boot Static Handcrafted UI Icons ----
@@ -7573,7 +7655,6 @@
   }, { passive: true });
 
 
-
   // ---- Boot ----
   loadProgress();
   ensureQuestsState();
@@ -7591,6 +7672,6 @@
     loadLevel(progress.currentLevel, true);
     showHomeLobby();
   }
-  setTimeout(() => renderNow(), 120);
-  setTimeout(() => renderNow(), 400);
+  setTimeout(() => { if (!isBoardObscured()) renderNow(); }, 120);
+  setTimeout(() => { if (!isBoardObscured()) renderNow(); }, 400);
 })();

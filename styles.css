@@ -139,7 +139,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 
 /* ---- AMBIENT WORLD PARTICLES (10-WORLD 60FPS CANVAS ENGINE) ---- */
 .ambient-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
-.ambient-canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+.ambient-canvas { width: 100%; height: 100%; display: block; pointer-events: none; contain: layout style; transform: translateZ(0); }
 .ambient-dot { position: absolute; border-radius: 9999px; opacity: 0; }
 .dot-mote { background: radial-gradient(circle, rgba(255, 248, 210, 0.92) 0%, rgba(255, 220, 130, 0) 72%); animation: moteDrift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; }
 .dot-snow { background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(186, 230, 253, 0) 75%); animation: snowFall var(--dur, 6.5s) linear var(--delay, 0s) infinite; }
@@ -1557,8 +1557,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
 }
 
 .stage-wrap:active { cursor: grabbing; }
-.stage-canvas { width: 100%; height: 100%; display: block; }
-.fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: block; }
+.stage-canvas { width: 100%; height: 100%; display: block; contain: layout style; transform: translateZ(0); }
+.fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: block; contain: layout style; transform: translateZ(0); }
 
 /* ============================================================================
    OPEN-SKY ROYAL 3D KING COMPANION & PARCHMENT SPEECH BANNER (ZERO CARD BOX!)
@@ -6387,6 +6387,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   height: 100%;
   pointer-events: none;
   z-index: 42;
+  contain: layout style;
+  transform: translateZ(0);
 }
 
 /* Tactile Arrival Pop When Flying Goal Spark Hits Top Objective Slot */

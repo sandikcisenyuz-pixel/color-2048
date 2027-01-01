@@ -7,9 +7,16 @@
 window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, setCanvas, config) {
   const { SIZE, CUBE_SIDE, HALF_S, CUBE_BEVEL, PITCH, BOARD_SPAN, BOARD_THICKNESS, BASE_CAM, CAM_TARGET } = config;
 
-  // ---- Minimal Column-Major 3D Matrix Math ----
-  function mat4Multiply(a, b) {
-    const out = new Float32Array(16);
+  // ---- Minimal Zero-GC Column-Major 3D Matrix Math ----
+  const _mTRS = new Float32Array(16);
+  const _mModel = new Float32Array(16);
+  const _mNorm3 = new Float32Array(9);
+  const _mBoardMVP = new Float32Array(16);
+  const _zeroFx4 = new Float32Array([0, 0, 0, 0]);
+  const _fx4Tmp = new Float32Array(4);
+  const _shadowCol = new Float32Array([0.02, 0.02, 0.04]);
+
+  function mat4MultiplyInto(a, b, out) {
     for (let col = 0; col < 4; col++) {
       const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
       out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
@@ -18,6 +25,10 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
     }
     return out;
+  }
+
+  function mat4Multiply(a, b) {
+    return mat4MultiplyInto(a, b, new Float32Array(16));
   }
 
   function mat4Perspective(fovy, aspect, near, far) {
@@ -58,7 +69,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     ]);
   }
 
-  function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+  function mat4TRSInto(tx, ty, tz, rx, ry, rz, sx, sy, sz, out) {
     const cx = Math.cos(rx), sxr = Math.sin(rx);
     const cy = Math.cos(ry), syr = Math.sin(ry);
     const cz = Math.cos(rz), szr = Math.sin(rz);
@@ -75,15 +86,18 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     const m21 = sxr * r11 + cx * r21;
     const m22 = sxr * r12 + cx * r22;
 
-    return new Float32Array([
-      m00 * sx, m10 * sx, m20 * sx, 0,
-      m01 * sy, m11 * sy, m21 * sy, 0,
-      m02 * sz, m12 * sz, m22 * sz, 0,
-      tx,       ty,       tz,       1
-    ]);
+    out[0] = m00 * sx; out[1] = m10 * sx; out[2] = m20 * sx; out[3] = 0;
+    out[4] = m01 * sy; out[5] = m11 * sy; out[6] = m21 * sy; out[7] = 0;
+    out[8] = m02 * sz; out[9] = m12 * sz; out[10] = m22 * sz; out[11] = 0;
+    out[12] = tx;      out[13] = ty;      out[14] = tz;       out[15] = 1;
+    return out;
   }
 
-  function mat3NormalFromMat4(m) {
+  function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+    return mat4TRSInto(tx, ty, tz, rx, ry, rz, sx, sy, sz, new Float32Array(16));
+  }
+
+  function mat3NormalInto(m, out) {
     const a00 = m[0], a01 = m[1], a02 = m[2];
     const a10 = m[4], a11 = m[5], a12 = m[6];
     const a20 = m[8], a21 = m[9], a22 = m[10];
@@ -93,20 +107,25 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     const b21 = a21 * a10 - a11 * a20;
 
     let det = a00 * b01 + a01 * b11 + a02 * b21;
-    if (Math.abs(det) < 1e-8) return new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+    if (Math.abs(det) < 1e-8) {
+      out[0]=1; out[1]=0; out[2]=0; out[3]=0; out[4]=1; out[5]=0; out[6]=0; out[7]=0; out[8]=1;
+      return out;
+    }
     det = 1.0 / det;
+    out[0] = b01 * det;
+    out[1] = b11 * det;
+    out[2] = b21 * det;
+    out[3] = (-a22 * a01 + a02 * a21) * det;
+    out[4] = (a22 * a00 - a02 * a20) * det;
+    out[5] = (-a21 * a00 + a01 * a20) * det;
+    out[6] = (a12 * a01 - a02 * a11) * det;
+    out[7] = (-a12 * a00 + a02 * a10) * det;
+    out[8] = (a11 * a00 - a01 * a10) * det;
+    return out;
+  }
 
-    return new Float32Array([
-      b01 * det,
-      b11 * det,
-      b21 * det,
-      (-a22 * a01 + a02 * a21) * det,
-      (a22 * a00 - a02 * a20) * det,
-      (-a21 * a00 + a01 * a20) * det,
-      (a12 * a01 - a02 * a11) * det,
-      (-a12 * a00 + a02 * a10) * det,
-      (a11 * a00 - a01 * a10) * det
-    ]);
+  function mat3NormalFromMat4(m) {
+    return mat3NormalInto(m, new Float32Array(9));
   }
 
   function projectPt(m, x, y, z, w, h) {
@@ -2773,20 +2792,28 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return tex;
   }
 
+  let cachedAnisoExt = null;
+  let cachedAnisoLevel = 0;
+  let boundMatWorldId = -1;
+  let boundMatReady = -1;
+
   function applyAnisotropy(tex) {
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic')
-      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
-      || gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
-    if (ext) {
-      const maxAniso = gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+    if (cachedAnisoExt === null) {
+      cachedAnisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+        || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
+        || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
+        || false;
+      cachedAnisoLevel = cachedAnisoExt ? Math.min(8, gl.getParameter(cachedAnisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) : 0;
+    }
+    if (cachedAnisoExt && cachedAnisoLevel > 1) {
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+      gl.texParameterf(gl.TEXTURE_2D, cachedAnisoExt.TEXTURE_MAX_ANISOTROPY_EXT, cachedAnisoLevel);
     }
   }
 
   function uploadNormalMapFromImageGL(normTex, img) {
     try {
-      const N = 512;
+      const N = 256;
       const c = document.createElement('canvas');
       c.width = N; c.height = N;
       const ctx = c.getContext('2d');
@@ -3009,10 +3036,10 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
   function init() {
     const canvas = getCanvas();
     try {
-      const opts = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+      const opts = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
       gl = canvas.getContext('webgl', opts)
         || canvas.getContext('experimental-webgl', opts)
-        || canvas.getContext('webgl', { alpha: true, preserveDrawingBuffer: true });
+        || canvas.getContext('webgl', { alpha: true, preserveDrawingBuffer: false });
     } catch (_) {
       gl = null;
     }
@@ -3140,11 +3167,19 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return renderMode;
   }
 
+  let cachedSize = null;
+  let sizeDirty = true;
+
+  function invalidateSize() {
+    sizeDirty = true;
+  }
+
   function resizeCanvas() {
+    if (!sizeDirty && cachedSize) return cachedSize;
     const canvas = getCanvas();
     const cw = stageWrap.clientWidth || 320;
     const ch = stageWrap.clientHeight || 280;
-    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
     const w = Math.max(1, Math.round(cw * dpr));
     const h = Math.max(1, Math.round(ch * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -3152,7 +3187,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       canvas.height = h;
       if (gl) gl.viewport(0, 0, w, h);
     }
-    return { w, h, dpr, cw, ch };
+    cachedSize = { w, h, dpr, cw, ch };
+    sizeDirty = false;
+    return cachedSize;
   }
 
   function computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY) {
@@ -3210,12 +3247,12 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
 
   function drawMeshGL(mesh, modelMat, rgb, tileType, shell, flash, fxFlags) {
     gl.uniformMatrix4fv(uCube.uModel, false, modelMat);
-    gl.uniformMatrix3fv(uCube.uNormalMat, false, mat3NormalFromMat4(modelMat));
+    gl.uniformMatrix3fv(uCube.uNormalMat, false, mat3NormalInto(modelMat, _mNorm3));
     gl.uniform3fv(uCube.uColor, rgb);
     gl.uniform1f(uCube.uTileType, tileType);
     gl.uniform1f(uCube.uShell, shell || 0);
     gl.uniform1f(uCube.uFlash, flash || 0);
-    if (uCube.uFxFlags) gl.uniform4fv(uCube.uFxFlags, fxFlags || [0, 0, 0, 0]);
+    if (uCube.uFxFlags) gl.uniform4fv(uCube.uFxFlags, fxFlags || _zeroFx4);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   }
 
@@ -3677,7 +3714,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     const { w, h, dpr } = resizeCanvas();
     const { world, tiltX, tiltZ, shakeX, shakeY, timeSec, cellXZ, drawQueue, shardAnims, ringAnims, beamAnims } = scene;
     const { camPos, projView, boardRot } = computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY);
-    lastCamState = { projView, boardRot, w, h, dpr };
+    mat4MultiplyInto(projView, boardRot, _mBoardMVP);
+    lastCamState = { projView, boardRot, boardMVP: _mBoardMVP, w, h, dpr };
 
     if (renderMode === 'webgl') {
       if (!gl || gl.isContextLost()) {
@@ -3694,12 +3732,12 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
         bindQuadGL();
         gl.uniform1f(uQuad.uMode, 0.0);
-        gl.uniform3fv(uQuad.uColor, [0.02, 0.02, 0.04]);
+        gl.uniform3fv(uQuad.uColor, _shadowCol);
         gl.uniform3fv(uQuad.uBorderColor, world.borderRgb);
         gl.uniform1f(uQuad.uAlpha, 0.44);
         gl.uniform1f(uQuad.uBlur, 0.22);
-        const trayShadowMat = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS - 0.04, 0.16, 0, 0, 0, BOARD_SPAN * 1.38, 1, BOARD_SPAN * 1.38));
-        gl.uniformMatrix4fv(uQuad.uModel, false, trayShadowMat);
+        mat4MultiplyInto(boardRot, mat4TRSInto(0, -BOARD_THICKNESS - 0.04, 0.16, 0, 0, 0, BOARD_SPAN * 1.38, 1, BOARD_SPAN * 1.38, _mTRS), _mModel);
+        gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
         // PASS 1: Carved World 3D Board Slab
@@ -3712,24 +3750,26 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellColor, world.shellRgb);
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
-        gl.uniform1f(uCube.uWorldId, world.id || 1);
-        const activeMat = getWorldMatSet(world.id || 1);
+        const wId = world.id || 1;
+        gl.uniform1f(uCube.uWorldId, wId);
+        const activeMat = getWorldMatSet(wId);
         gl.uniform1f(uCube.uIceTexReady, activeMat.ready);
-        if (activeMat && activeMat.texA) {
+        if (activeMat && activeMat.texA && (boundMatWorldId !== wId || boundMatReady !== activeMat.ready)) {
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, activeMat.texA);
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, activeMat.texB);
           gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, activeMat.normA);
           gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, activeMat.normB);
+          boundMatWorldId = wId;
+          boundMatReady = activeMat.ready;
         }
         bindCubeMeshGL(boardMeshGL);
-        const slabModel = mat4Multiply(boardRot, mat4TRS(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1));
-        drawMeshGL(boardMeshGL, slabModel, world.boardRgb, -1.0, 0, 0);
+        mat4MultiplyInto(boardRot, mat4TRSInto(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
+        drawMeshGL(boardMeshGL, _mModel, world.boardRgb, -1.0, 0, 0);
 
         // PASS 2: Recessed 4x4 Slots + Contact Shadows + Shockwave Rings
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         gl.useProgram(quadProg);
-        gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
         bindQuadGL();
 
         gl.uniform1f(uQuad.uMode, 1.0);
@@ -3740,14 +3780,14 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
             const p = cellXZ(r, c);
-            const m = mat4Multiply(boardRot, mat4TRS(p.x, 0.004, p.z, 0, 0, 0, CUBE_SIDE * 1.02, 1, CUBE_SIDE * 1.02));
-            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            mat4MultiplyInto(boardRot, mat4TRSInto(p.x, 0.004, p.z, 0, 0, 0, CUBE_SIDE * 1.02, 1, CUBE_SIDE * 1.02, _mTRS), _mModel);
+            gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           }
         }
 
         gl.uniform1f(uQuad.uMode, 0.0);
-        gl.uniform3fv(uQuad.uColor, [0.02, 0.02, 0.04]);
+        gl.uniform3fv(uQuad.uColor, _shadowCol);
         for (let i = 0; i < drawQueue.length; i++) {
           const item = drawQueue[i];
           const lift = Math.max(0, item.y - HALF_S);
@@ -3757,8 +3797,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           if (alpha < 0.01) continue;
           gl.uniform1f(uQuad.uAlpha, alpha);
           gl.uniform1f(uQuad.uBlur, liftRatio * 0.28);
-          const m = mat4Multiply(boardRot, mat4TRS(item.x + 0.04, 0.010, item.z + 0.06, 0, 0, 0, sc, 1, sc));
-          gl.uniformMatrix4fv(uQuad.uModel, false, m);
+          mat4MultiplyInto(boardRot, mat4TRSInto(item.x + 0.04, 0.010, item.z + 0.06, 0, 0, 0, sc, 1, sc, _mTRS), _mModel);
+          gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
 
@@ -3769,33 +3809,20 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             const rg = ringAnims[i];
             gl.uniform3fv(uQuad.uColor, rg.rgb);
             gl.uniform1f(uQuad.uAlpha, rg.alpha);
-            const m = mat4Multiply(boardRot, mat4TRS(rg.x, 0.022, rg.z, 0, 0, 0, rg.scale, 1, rg.scale));
-            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            mat4MultiplyInto(boardRot, mat4TRSInto(rg.x, 0.022, rg.z, 0, 0, 0, rg.scale, 1, rg.scale, _mTRS), _mModel);
+            gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           }
         }
 
         // PASS 3: 3D World-Themed Cubes, Spiky Bombs, Boosters, Obstacles & Shards
+        // (All per-frame cubeProg uniforms & textures are already bound cleanly from Pass 1!)
         gl.disable(gl.BLEND);
         gl.depthMask(true);
         gl.useProgram(cubeProg);
-        gl.uniformMatrix4fv(uCube.uProjView, false, projView);
-        gl.uniform3fv(uCube.uCamPos, camPos);
-        gl.uniform3fv(uCube.uTrimColor, world.trimRgb);
-        gl.uniform3fv(uCube.uShellColor, world.shellRgb);
-        gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
-        gl.uniform1f(uCube.uTime, timeSec);
-        gl.uniform1f(uCube.uWorldId, world.id || 1);
-        gl.uniform1f(uCube.uIceTexReady, activeMat.ready);
-        if (activeMat && activeMat.texA) {
-          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, activeMat.texA);
-          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, activeMat.texB);
-          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, activeMat.normA);
-          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, activeMat.normB);
-        }
 
-        const worldCubeMesh = worldCubeMeshesGL[world.id] || cubeMeshGL;
-        const worldBombMesh = worldBombMeshesGL[world.id] || cubeMeshGL;
+        const worldCubeMesh = worldCubeMeshesGL[wId] || cubeMeshGL;
+        const worldBombMesh = worldBombMeshesGL[wId] || cubeMeshGL;
         let boundMesh = null;
 
         for (let i = 0; i < drawQueue.length; i++) {
@@ -3818,7 +3845,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                                         ? pillarMeshGL
                                         : (item.kind === 'relic'
                                             ? relicMeshGL
-                                            : (world.id === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))))))));
+                                            : (wId === 2 && item.kind !== 'gem' ? glacierBoosterMeshGL : worldCubeMesh)))))))));
           if (targetMesh !== boundMesh) {
             bindCubeMeshGL(targetMesh);
             boundMesh = targetMesh;
@@ -3829,30 +3856,28 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
                       : (isRelic ? ((item.ry || 0) + timeSec * 1.15) : item.ry);
           const bobY = isSeeker ? (item.y + 0.04 + Math.sin(timeSec * 5.2 + item.x * 2.0) * 0.055)
                      : (isRelic ? (item.y + 0.02 + Math.sin(timeSec * 3.0 + item.x) * 0.028) : item.y);
-          const m = mat4Multiply(
+          mat4MultiplyInto(
             boardRot,
-            mat4TRS(item.x, bobY, item.z, item.rx, spinY, item.rz, item.sx, item.sy, item.sz)
+            mat4TRSInto(item.x, bobY, item.z, item.rx, spinY, item.rz, item.sx, item.sy, item.sz, _mTRS),
+            _mModel
           );
           const tCode = tileTypeCode(item.kind);
           const colRgb = item.kind === 'pillar' ? world.pillarRgb : item.rgb;
           const cdUrg = item.countdown > 0 ? Math.max(0.2, Math.min(1, 1.15 - item.countdown * 0.14)) : 0;
-          // Gem draws cleanly underneath physical 3D shell cage & physical 3D iron chains!
           const passShell = item.kind === 'gem' ? 0 : (item.shell || 0);
-          const fxFlags = [0, item.chameleon ? 1 : 0, cdUrg, 0];
-          drawMeshGL(targetMesh, m, colRgb, tCode, passShell, item.flash || 0, fxFlags);
+          _fx4Tmp[0] = 0; _fx4Tmp[1] = item.chameleon ? 1 : 0; _fx4Tmp[2] = cdUrg; _fx4Tmp[3] = 0;
+          drawMeshGL(targetMesh, _mModel, colRgb, tCode, passShell, item.flash || 0, _fx4Tmp);
 
-          // Overlay 1: Physical 3D Sculpted Shell Armor Cage (2HP full heavy frame -> 1HP half-shattered shards!)
           if (item.kind === 'gem' && item.shell > 0) {
             const shMesh = item.shell >= 2 ? shell2MeshGL : shell1MeshGL;
             bindCubeMeshGL(shMesh);
             boundMesh = shMesh;
-            drawMeshGL(shMesh, m, colRgb, 10.0, item.shell, item.flash || 0, [0, 0, 0, 0]);
+            drawMeshGL(shMesh, _mModel, colRgb, 10.0, item.shell, item.flash || 0, _zeroFx4);
           }
-          // Overlay 2: Physical 3D Forged-Iron Interlocking Chains + Protruding 3D Golden Padlock!
           if (item.kind === 'gem' && item.chained) {
             bindCubeMeshGL(chainMeshGL);
             boundMesh = chainMeshGL;
-            drawMeshGL(chainMeshGL, m, colRgb, 11.0, 0, item.flash || 0, [0, 0, 0, 0]);
+            drawMeshGL(chainMeshGL, _mModel, colRgb, 11.0, 0, item.flash || 0, _zeroFx4);
           }
         }
 
@@ -3862,11 +3887,12 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         }
         for (let i = 0; i < shardAnims.length; i++) {
           const sp = shardAnims[i];
-          const m = mat4Multiply(
+          mat4MultiplyInto(
             boardRot,
-            mat4TRS(sp.x, sp.y, sp.z, sp.rx, sp.ry, sp.rz, sp.sc, sp.sc, sp.sc)
+            mat4TRSInto(sp.x, sp.y, sp.z, sp.rx, sp.ry, sp.rz, sp.sc, sp.sc, sp.sc, _mTRS),
+            _mModel
           );
-          drawMeshGL(worldCubeMesh, m, sp.rgb, 0.0, 0, sp.flash != null ? sp.flash : 0.14);
+          drawMeshGL(worldCubeMesh, _mModel, sp.rgb, 0.0, 0, sp.flash != null ? sp.flash : 0.14);
         }
 
         // PASS 4: Blazing 3D Lightning Beam Bars (above cubes!)
@@ -3874,7 +3900,6 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           gl.enable(gl.BLEND);
           gl.depthMask(false);
           gl.useProgram(quadProg);
-          gl.uniformMatrix4fv(uQuad.uProjView, false, projView);
           bindQuadGL();
           gl.uniform1f(uQuad.uMode, 3.0);
           gl.uniform1f(uQuad.uBlur, 0.0);
@@ -3883,8 +3908,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             gl.uniform3fv(uQuad.uColor, bm.rgb);
             gl.uniform1f(uQuad.uAlpha, bm.alpha);
             const rotY = bm.axis === 'v' ? Math.PI / 2 : 0;
-            const m = mat4Multiply(boardRot, mat4TRS(bm.x, 0.56, bm.z, 0, rotY, 0, BOARD_SPAN * 1.05, 1, bm.thickness));
-            gl.uniformMatrix4fv(uQuad.uModel, false, m);
+            mat4MultiplyInto(boardRot, mat4TRSInto(bm.x, 0.56, bm.z, 0, rotY, 0, BOARD_SPAN * 1.05, 1, bm.thickness, _mTRS), _mModel);
+            gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           }
         }
@@ -4085,11 +4110,10 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return best;
   }
 
-  // Project any 3D board-local point into CSS pixels relative to stageWrap (for synced VFX overlay)
+  // Project any 3D board-local point into CSS pixels relative to stageWrap (zero-allocation!)
   function projectWorldPoint(x, y, z) {
     if (!lastCamState) return null;
-    const boardMVP = mat4Multiply(lastCamState.projView, lastCamState.boardRot);
-    const pt = projectPt(boardMVP, x, y, z, lastCamState.w, lastCamState.h);
+    const pt = projectPt(lastCamState.boardMVP, x, y, z, lastCamState.w, lastCamState.h);
     return {
       x: pt.x / lastCamState.dpr,
       y: pt.y / lastCamState.dpr,
@@ -4097,5 +4121,5 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     };
   }
 
-  return { init, render, pickCellAtClientPos, projectWorldPoint };
+  return { init, render, pickCellAtClientPos, projectWorldPoint, invalidateSize };
 };

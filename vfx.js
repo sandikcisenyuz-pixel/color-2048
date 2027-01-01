@@ -27,38 +27,112 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   let floatTexts = [];   // 3D-projected comic floating combo callouts
   let lastTs = 0;
 
-  function resize() {
+  // Cached layout & offscreen radial stamps — zero per-frame layout reflows & minimal gradient GC!
+  let layoutDirty = true;
+  let cachedLocal = { cw: 320, ch: 280, dpr: 1 };
+  let cachedGlobal = { gw: 390, gh: 844, dpr: 1 };
+  let cachedStageOff = { ox: 0, oy: 0 };
+  let globalWasDirty = false;
+  let localWasDirty = false;
+
+  const orbStampCache = new Map();
+  const smokeStampCache = new Map();
+
+  function getOrbStamp(outerCss) {
+    const key = outerCss || 'rgba(250, 204, 21, 0.94)';
+    let st = orbStampCache.get(key);
+    if (st) return st;
+    st = document.createElement('canvas');
+    st.width = 48;
+    st.height = 48;
+    const sctx = st.getContext('2d');
+    const g = sctx.createRadialGradient(24, 24, 1, 24, 24, 24);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.42, key);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 48, 48);
+    if (orbStampCache.size > 36) orbStampCache.clear();
+    orbStampCache.set(key, st);
+    return st;
+  }
+
+  function getSmokeStamp(colorRgb) {
+    const key = colorRgb || '42, 22, 14';
+    let st = smokeStampCache.get(key);
+    if (st) return st;
+    st = document.createElement('canvas');
+    st.width = 48;
+    st.height = 48;
+    const sctx = st.getContext('2d');
+    const g = sctx.createRadialGradient(24, 24, 3, 24, 24, 24);
+    g.addColorStop(0, `rgba(${key}, 1)`);
+    g.addColorStop(0.62, `rgba(${key}, 0.52)`);
+    g.addColorStop(1, `rgba(${key}, 0)`);
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 48, 48);
+    if (smokeStampCache.size > 16) smokeStampCache.clear();
+    smokeStampCache.set(key, st);
+    return st;
+  }
+
+  function invalidateLayout() {
+    layoutDirty = true;
+  }
+
+  function syncLayout() {
     const cw = stageWrap.clientWidth || 320;
     const ch = stageWrap.clientHeight || 280;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = Math.max(1, Math.round(cw * dpr));
     const h = Math.max(1, Math.round(ch * dpr));
     if (fxCanvas.width !== w || fxCanvas.height !== h) {
       fxCanvas.width = w;
       fxCanvas.height = h;
     }
-    return { cw, ch, dpr };
+    cachedLocal.cw = cw;
+    cachedLocal.ch = ch;
+    cachedLocal.dpr = dpr;
+
+    if (globalFxCanvas && worldSceneEl) {
+      const gw = worldSceneEl.clientWidth || window.innerWidth || 390;
+      const gh = worldSceneEl.clientHeight || window.innerHeight || 844;
+      const gwPx = Math.max(1, Math.round(gw * dpr));
+      const ghPx = Math.max(1, Math.round(gh * dpr));
+      if (globalFxCanvas.width !== gwPx || globalFxCanvas.height !== ghPx) {
+        globalFxCanvas.width = gwPx;
+        globalFxCanvas.height = ghPx;
+      }
+      cachedGlobal.gw = gw;
+      cachedGlobal.gh = gh;
+      cachedGlobal.dpr = dpr;
+      const sr = stageWrap.getBoundingClientRect();
+      const wr = worldSceneEl.getBoundingClientRect();
+      cachedStageOff.ox = sr.left - wr.left;
+      cachedStageOff.oy = sr.top - wr.top;
+    }
+    if (stageWrap.clientWidth > 0 && stageWrap.clientHeight > 0) {
+      layoutDirty = false;
+    }
+  }
+
+  window.addEventListener('resize', invalidateLayout, { passive: true });
+
+  function resize() {
+    if (layoutDirty) syncLayout();
+    return cachedLocal;
   }
 
   function resizeGlobal() {
     if (!globalFxCanvas || !worldSceneEl) return null;
-    const gw = worldSceneEl.clientWidth || window.innerWidth || 390;
-    const gh = worldSceneEl.clientHeight || window.innerHeight || 844;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(gw * dpr));
-    const h = Math.max(1, Math.round(gh * dpr));
-    if (globalFxCanvas.width !== w || globalFxCanvas.height !== h) {
-      globalFxCanvas.width = w;
-      globalFxCanvas.height = h;
-    }
-    return { gw, gh, dpr };
+    if (layoutDirty) syncLayout();
+    return cachedGlobal;
   }
 
   function stageToGlobal(sx, sy) {
     if (!worldSceneEl) return { x: sx, y: sy };
-    const sr = stageWrap.getBoundingClientRect();
-    const wr = worldSceneEl.getBoundingClientRect();
-    return { x: sx + (sr.left - wr.left), y: sy + (sr.top - wr.top) };
+    if (layoutDirty) syncLayout();
+    return { x: sx + cachedStageOff.ox, y: sy + cachedStageOff.oy };
   }
 
   function elCenterInGlobal(el, fallbackFracX = 0.5, fallbackY = 36) {
@@ -208,7 +282,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
         duration: 280 + Math.random() * 320
       });
     }
-    if (sparks.length > 260) sparks.splice(0, sparks.length - 260);
+    if (sparks.length > 140) sparks.splice(0, sparks.length - 140);
   }
 
   function emitShards(x, y, count, kind, fillCol, hiCol, strokeCol, speedMin = 85, speedMax = 270) {
@@ -236,7 +310,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
         duration: (kind === 'leaf' ? 680 : 460) + Math.random() * 240
       });
     }
-    if (shards.length > 160) shards.splice(0, shards.length - 160);
+    if (shards.length > 90) shards.splice(0, shards.length - 90);
   }
 
   function emitSmoke(x, y, count, colorRgb, rMin = 12, rMax = 30, spread = 42, duration = 560) {
@@ -256,7 +330,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
         duration: duration + Math.random() * 220
       });
     }
-    if (smokePuffs.length > 75) smokePuffs.splice(0, smokePuffs.length - 75);
+    if (smokePuffs.length > 34) smokePuffs.splice(0, smokePuffs.length - 34);
   }
 
   function emitSpeedLines(x, y, count, r0, r1, color, duration = 260) {
@@ -995,6 +1069,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     bolts = []; comets = []; globalComets = []; globalSparks = []; globalRings = [];
     pillars = []; runes = []; smokePuffs = []; fireballs = [];
     rings = []; flashes = []; shards = []; sparks = []; speedLines = []; floatTexts = [];
+    localWasDirty = false;
+    globalWasDirty = false;
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
     if (gCtx && globalFxCanvas) gCtx.clearRect(0, 0, globalFxCanvas.width, globalFxCanvas.height);
   }
@@ -1114,12 +1190,24 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
   function renderGlobalLayer(now, dt) {
     if (!gCtx) return;
+    const hasGlobal = globalComets.length > 0 || globalSparks.length > 0 || globalRings.length > 0;
+    if (!hasGlobal) {
+      if (globalWasDirty) {
+        const dims = resizeGlobal();
+        if (dims) {
+          gCtx.setTransform(dims.dpr, 0, 0, dims.dpr, 0, 0);
+          gCtx.clearRect(0, 0, dims.gw, dims.gh);
+        }
+        globalWasDirty = false;
+      }
+      return;
+    }
+    globalWasDirty = true;
     const dims = resizeGlobal();
     if (!dims) return;
     const { gw, gh, dpr } = dims;
     gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     gCtx.clearRect(0, 0, gw, gh);
-    if (!globalComets.length && !globalSparks.length && !globalRings.length) return;
 
     gCtx.save();
     gCtx.globalCompositeOperation = 'lighter';
@@ -1179,17 +1267,12 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
       if (u <= 1.0) {
         const rad = cm.radius || 16;
-        const g = gCtx.createRadialGradient(px, py, 1, px, py, rad);
-        g.addColorStop(0, '#FFFFFF');
-        g.addColorStop(0.42, cm.colorOuter);
-        g.addColorStop(1, 'rgba(255, 220, 100, 0)');
-        gCtx.fillStyle = g;
-        gCtx.beginPath();
-        gCtx.arc(px, py, rad, 0, Math.PI * 2);
-        gCtx.fill();
+        const stamp = getOrbStamp(cm.colorOuter);
+        gCtx.drawImage(stamp, px - rad, py - rad, rad * 2, rad * 2);
         drawStar4(gCtx, px, py, rad * 0.82, rad * 0.24, now * 0.014, '#FFFFFF', 0.96);
       }
     }
+    if (globalSparks.length > 80) globalSparks.splice(0, globalSparks.length - 80);
 
     for (let i = globalRings.length - 1; i >= 0; i--) {
       const rg = globalRings[i];
@@ -1226,14 +1309,10 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   }
 
   function updateAndRender(now, overlays) {
-    const { cw, ch, dpr } = resize();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cw, ch);
-
     const dt = Math.min(0.05, Math.max(0.001, (now - (lastTs || now)) / 1000));
     lastTs = now;
 
-    // Always update full-viewport global flying objective comets!
+    // Always update full-viewport global flying objective comets (early-outs in 0.001ms when idle)!
     renderGlobalLayer(now, dt);
 
     const hasBoardOverlays = overlays && (
@@ -1246,29 +1325,40 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       (overlays.jokerGems && overlays.jokerGems.length) ||
       (overlays.blastPreview && overlays.blastPreview.cells && overlays.blastPreview.cells.length)
     );
-    if (!hasActive() && !hasBoardOverlays) return;
+    if (!hasActive() && !hasBoardOverlays) {
+      if (localWasDirty) {
+        const { cw, ch, dpr } = resize();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+        localWasDirty = false;
+      }
+      return;
+    }
+    localWasDirty = true;
+    const { cw, ch, dpr } = resize();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
 
     // 0a) Stylized Pixar Volumetric Smoke / Dust Puffs (normal alpha beneath flames!)
-    for (let i = smokePuffs.length - 1; i >= 0; i--) {
-      const sm = smokePuffs[i];
-      if (now < sm.start) continue;
-      const u = (now - sm.start) / sm.duration;
-      if (u >= 1) { smokePuffs.splice(i, 1); continue; }
-      sm.x += sm.vx * dt;
-      sm.y += sm.vy * dt;
-      sm.vx *= Math.pow(0.18, dt);
-      sm.vy *= Math.pow(0.22, dt);
-      const ease = 1 - Math.pow(1 - u, 2.4);
-      const r = sm.r0 + (sm.r1 - sm.r0) * ease;
-      const a = Math.sin(Math.min(1, u * 1.15) * Math.PI) * 0.46;
-      const sg = ctx.createRadialGradient(sm.x, sm.y, r * 0.12, sm.x, sm.y, r);
-      sg.addColorStop(0, `rgba(${sm.colorRgb}, ${a.toFixed(3)})`);
-      sg.addColorStop(0.62, `rgba(${sm.colorRgb}, ${(a * 0.52).toFixed(3)})`);
-      sg.addColorStop(1, `rgba(${sm.colorRgb}, 0)`);
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(sm.x, sm.y, r, 0, Math.PI * 2);
-      ctx.fill();
+    if (smokePuffs.length) {
+      ctx.save();
+      for (let i = smokePuffs.length - 1; i >= 0; i--) {
+        const sm = smokePuffs[i];
+        if (now < sm.start) continue;
+        const u = (now - sm.start) / sm.duration;
+        if (u >= 1) { smokePuffs.splice(i, 1); continue; }
+        sm.x += sm.vx * dt;
+        sm.y += sm.vy * dt;
+        sm.vx *= Math.pow(0.18, dt);
+        sm.vy *= Math.pow(0.22, dt);
+        const ease = 1 - Math.pow(1 - u, 2.4);
+        const r = sm.r0 + (sm.r1 - sm.r0) * ease;
+        const a = Math.sin(Math.min(1, u * 1.15) * Math.PI) * 0.46;
+        const st = getSmokeStamp(sm.colorRgb);
+        ctx.globalAlpha = a;
+        ctx.drawImage(st, sm.x - r, sm.y - r, r * 2, r * 2);
+      }
+      ctx.restore();
     }
 
     // 0b) Tumbling Faceted Polygon Shards (crystal, rock, ice, chain-link, leaf, gold coin)
@@ -1505,14 +1595,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
       }
 
       if (u <= 1.0) {
-        const g = ctx.createRadialGradient(px, py, 1, px, py, 22);
-        g.addColorStop(0, '#FFFFFF');
-        g.addColorStop(0.42, cm.colorOuter);
-        g.addColorStop(1, 'rgba(255, 220, 100, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(px, py, 22, 0, Math.PI * 2);
-        ctx.fill();
+        const stamp = getOrbStamp(cm.colorOuter);
+        ctx.drawImage(stamp, px - 22, py - 22, 44, 44);
         drawStar4(ctx, px, py, 15, 4.4, now * 0.014, '#FFFFFF', 0.98);
       }
     }
@@ -1769,15 +1853,11 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.globalCompositeOperation = 'lighter';
-          const halo = ctx.createRadialGradient(0, -coreR * 0.35, coreR * 0.25, 0, -coreR * 0.2, outerR * 1.45 * flicker);
-          halo.addColorStop(0, 'rgba(255, 232, 130, 0.78)');
-          halo.addColorStop(0.38, 'rgba(255, 138, 22, 0.42)');
-          halo.addColorStop(0.75, 'rgba(220, 46, 12, 0.14)');
-          halo.addColorStop(1, 'rgba(180, 20, 0, 0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(0, -coreR * 0.2, outerR * 1.45 * flicker, 0, Math.PI * 2);
-          ctx.fill();
+          const haloR = outerR * 1.45 * flicker;
+          const haloStamp = getOrbStamp('rgba(255, 138, 22, 0.56)');
+          ctx.globalAlpha = 0.78;
+          ctx.drawImage(haloStamp, -haloR, -coreR * 0.2 - haloR, haloR * 2, haloR * 2);
+          ctx.globalAlpha = 1;
 
           const sway = Math.sin(tSec * 15.0 + bf.seed * 4.0) * coreR * 0.32;
           const fH = outerR * (0.98 + 0.16 * Math.sin(tSec * 19.0 + bf.seed));
@@ -1795,14 +1875,9 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
           ctx.closePath();
           ctx.fill();
 
-          const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, coreR * 0.95);
-          coreGrad.addColorStop(0, 'rgba(255, 255, 245, 0.98)');
-          coreGrad.addColorStop(0.55, 'rgba(255, 200, 68, 0.76)');
-          coreGrad.addColorStop(1, 'rgba(255, 92, 16, 0)');
-          ctx.fillStyle = coreGrad;
-          ctx.beginPath();
-          ctx.arc(0, 0, coreR * 0.95, 0, Math.PI * 2);
-          ctx.fill();
+          const coreDrawR = coreR * 0.95;
+          const coreStamp = getOrbStamp('rgba(255, 200, 68, 0.82)');
+          ctx.drawImage(coreStamp, -coreDrawR, -coreDrawR, coreDrawR * 2, coreDrawR * 2);
 
           ctx.lineCap = 'round';
           for (let s = 0; s < 5; s++) {
@@ -1855,28 +1930,19 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
           ctx.globalCompositeOperation = 'lighter';
 
           const coreR = Math.max(10, unitPx * 0.30) * pulse;
-          const cg = ctx.createRadialGradient(pCen.x, pCen.y, 1, pCen.x, pCen.y, coreR);
-          cg.addColorStop(0, 'rgba(130, 255, 240, 0.22)');
-          cg.addColorStop(0.55, 'rgba(10, 230, 214, 0.10)');
-          cg.addColorStop(1, 'rgba(0, 190, 215, 0)');
-          ctx.fillStyle = cg;
-          ctx.beginPath();
-          ctx.arc(pCen.x, pCen.y, coreR, 0, Math.PI * 2);
-          ctx.fill();
+          const elecStamp = getOrbStamp('rgba(20, 248, 224, 0.48)');
+          ctx.globalAlpha = 0.28;
+          ctx.drawImage(elecStamp, pCen.x - coreR, pCen.y - coreR, coreR * 2, coreR * 2);
 
           const tipR = Math.max(4.5, unitPx * 0.13) * pulse;
+          const tipDrawR = tipR * 1.4;
           [pA, pB].forEach((ep, idx) => {
-            const g = ctx.createRadialGradient(ep.x, ep.y, 0.5, ep.x, ep.y, tipR * 1.4);
-            g.addColorStop(0, 'rgba(245, 255, 255, 0.78)');
-            g.addColorStop(0.45, 'rgba(20, 248, 224, 0.34)');
-            g.addColorStop(1, 'rgba(0, 195, 220, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(ep.x, ep.y, tipR * 1.4, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = 0.76;
+            ctx.drawImage(elecStamp, ep.x - tipDrawR, ep.y - tipDrawR, tipDrawR * 2, tipDrawR * 2);
             const tw = 0.55 + 0.45 * Math.sin(tSec * 8.5 + ec.seed + idx * 1.9);
             drawStar4(ctx, ep.x, ep.y, tipR * 0.85 * tw, tipR * 0.18 * tw, tSec * 1.4 + idx, '#E8FFFF', 0.78 * tw);
           });
+          ctx.globalAlpha = 1;
 
           const dx = pB.x - pA.x, dy = pB.y - pA.y;
           const len = Math.hypot(dx, dy) || 1;
@@ -2030,6 +2096,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnFeverBurst,
     spawnFloatingText,
     updateAndRender,
+    invalidateLayout,
     hasActive,
     clear
   };

@@ -8,7 +8,7 @@
 
 window.createKralAmbient = function createKralAmbient(canvas) {
   if (!canvas) {
-    return { setWorld() {}, resize() {} };
+    return { setWorld() {}, resize() {}, setPaused() {} };
   }
   const ctx = canvas.getContext('2d');
   let worldId = 1;
@@ -20,6 +20,44 @@ window.createKralAmbient = function createKralAmbient(canvas) {
   let nextMeteorAt = 0;
   let rafId = null;
   let lastTs = 0;
+  let lastDraw = 0;
+  let paused = false;
+
+  // Offscreen radial sprite stamps — eliminates ~1,900 createRadialGradient()/sec!
+  const glowStampCache = new Map();
+  let steamStamp = null;
+
+  function getGlowStamp(col) {
+    let stamp = glowStampCache.get(col);
+    if (stamp) return stamp;
+    stamp = document.createElement('canvas');
+    stamp.width = 32;
+    stamp.height = 32;
+    const sctx = stamp.getContext('2d');
+    const g = sctx.createRadialGradient(16, 16, 0.5, 16, 16, 16);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.35, col);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 32, 32);
+    if (glowStampCache.size > 32) glowStampCache.clear();
+    glowStampCache.set(col, stamp);
+    return stamp;
+  }
+
+  function getSteamStamp() {
+    if (steamStamp) return steamStamp;
+    steamStamp = document.createElement('canvas');
+    steamStamp.width = 48;
+    steamStamp.height = 48;
+    const sctx = steamStamp.getContext('2d');
+    const g = sctx.createRadialGradient(24, 24, 1, 24, 24, 24);
+    g.addColorStop(0, 'rgba(255, 250, 238, 0.9)');
+    g.addColorStop(1, 'rgba(255, 250, 238, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 48, 48);
+    return steamStamp;
+  }
 
   const WORLD_COUNTS = {
     1: 28, // Desert golden sand motes & sun glints
@@ -38,7 +76,7 @@ window.createKralAmbient = function createKralAmbient(canvas) {
     const parent = canvas.parentElement || document.body;
     const cw = parent.clientWidth || window.innerWidth || 390;
     const ch = parent.clientHeight || window.innerHeight || 844;
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const w = Math.max(1, Math.round(cw * nextDpr));
     const h = Math.max(1, Math.round(ch * nextDpr));
     width = cw;
@@ -260,16 +298,23 @@ window.createKralAmbient = function createKralAmbient(canvas) {
   }
 
   function tick(now) {
-    if (document.hidden) {
+    if (document.hidden || paused) {
       rafId = null;
       return;
     }
-    const dt = Math.min(0.05, Math.max(0.001, (now - (lastTs || now)) / 1000));
+    // Smooth ~30fps cadence for background ambient dust/snow/embers saves 50% 2D canvas bandwidth
+    if (lastDraw && (now - lastDraw) < 30) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    lastDraw = now;
+    const dt = Math.min(0.06, Math.max(0.001, (now - (lastTs || now)) / 1000));
     lastTs = now;
     const tSec = now * 0.001;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
@@ -297,7 +342,6 @@ window.createKralAmbient = function createKralAmbient(canvas) {
       } else if (p.kind === 'flake') {
         drawSnowflake(p.x, p.y, p.r * 1.25, p.rot || 0, p.col, a);
       } else if (p.kind === 'bubble') {
-        ctx.save();
         ctx.globalAlpha = a;
         ctx.strokeStyle = 'rgba(204, 251, 241, 0.85)';
         ctx.lineWidth = 1.15;
@@ -310,7 +354,6 @@ window.createKralAmbient = function createKralAmbient(canvas) {
         ctx.beginPath();
         ctx.arc(p.x - p.r * 0.32, p.y - p.r * 0.32, Math.max(0.8, p.r * 0.24), 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       } else if (p.kind === 'petal') {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -322,41 +365,26 @@ window.createKralAmbient = function createKralAmbient(canvas) {
         ctx.fill();
         ctx.restore();
       } else if (p.kind === 'steam') {
-        ctx.save();
+        const st = getSteamStamp();
         ctx.globalAlpha = a;
-        const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
-        g.addColorStop(0, 'rgba(255, 250, 238, 0.9)');
-        g.addColorStop(1, 'rgba(255, 250, 238, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.drawImage(st, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
       } else if (p.kind === 'ember' || p.kind === 'glow') {
-        ctx.save();
+        const st = getGlowStamp(p.col);
+        const gr = p.r * 2.4;
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a;
-        const gr = p.r * 2.4;
-        const g = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, gr);
-        g.addColorStop(0, '#FFFFFF');
-        g.addColorStop(0.35, p.col);
-        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.drawImage(st, p.x - gr, p.y - gr, gr * 2, gr * 2);
+        ctx.globalCompositeOperation = 'source-over';
       } else {
         // mote / snowdot
-        ctx.save();
         ctx.globalAlpha = a;
         ctx.fillStyle = p.col;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
     }
+    ctx.globalAlpha = 1;
 
     // W10 Eternal Cosmos: periodic diagonal shooting star!
     if (worldId === 10) {
@@ -407,9 +435,24 @@ window.createKralAmbient = function createKralAmbient(canvas) {
   }
 
   function start() {
-    if (rafId !== null) return;
+    if (rafId !== null || paused || document.hidden) return;
     lastTs = performance.now();
+    lastDraw = 0;
     rafId = requestAnimationFrame(tick);
+  }
+
+  function setPaused(nextPaused) {
+    const p = !!nextPaused;
+    if (p === paused) return;
+    paused = p;
+    if (paused) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      start();
+    }
   }
 
   function setWorld(nextWorldId) {
@@ -419,17 +462,17 @@ window.createKralAmbient = function createKralAmbient(canvas) {
       resize();
       rebuildParticles();
     }
-    start();
+    if (!paused) start();
   }
 
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) start();
+    if (!document.hidden && !paused) start();
   });
 
   resize();
   rebuildParticles();
   start();
 
-  return { setWorld, resize };
+  return { setWorld, resize, setPaused };
 };
