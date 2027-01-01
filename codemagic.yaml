@@ -13,9 +13,9 @@ workflows:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
         BUNDLE_ID: "com.baygingames.blockroll"
-        # Optional: paste your 10-digit App Store Connect Apple ID here once created.
-        # Even when left empty, Codemagic auto-increments using PROJECT_BUILD_NUMBER!
-        APP_STORE_APPLE_ID: ""
+        # Optional: uncomment and paste your 10-digit App Store Connect Apple ID once created.
+        # Even when omitted, Codemagic auto-increments using PROJECT_BUILD_NUMBER!
+        # APP_STORE_APPLE_ID: "1234567890"
       node: 24
       xcode: latest
     scripts:
