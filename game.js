@@ -1,7 +1,8 @@
 // ============================================================================
-// KRAL KÜP 3D — 50-LEVEL KINGDOM CAMPAIGN GAME ENGINE
-// Boosters (Bomb, H/V Beam, Rainbow Joker), World Obstacles (Shells, Pillars,
-// Chests), King's Active Golden Scepter, Save-the-King Crisis Rounds & 50-Map
+// BLOCK ROLL — 500-LEVEL 10-KINGDOM 3D PUZZLE ENGINE
+// Native iOS Capacitor Bridge (Taptic Engine, StatusBar, Splash, Lifecycle),
+// 10-World Material Foley SFX, Shaped Boards & Gold x2 Tiles, Gold Economy,
+// Daily Calendar, Weekly Royal League & Interactive Guided Onboarding!
 // ============================================================================
 
 (() => {
@@ -62,6 +63,11 @@
   const menuWardrobeIconEl = document.getElementById('menuWardrobeIcon');
   const menuEndlessBtn = document.getElementById('menuEndlessBtn');
   const menuEndlessIconEl = document.getElementById('menuEndlessIcon');
+  const menuCalendarBtn = document.getElementById('menuCalendarBtn');
+  const menuCalendarIconEl = document.getElementById('menuCalendarIcon');
+  const menuCalendarPipEl = document.getElementById('menuCalendarPip');
+  const menuLeagueBtn = document.getElementById('menuLeagueBtn');
+  const menuLeagueIconEl = document.getElementById('menuLeagueIcon');
   const menuLobbyBtn = document.getElementById('menuLobbyBtn');
   const menuStreakPlaqueEl = document.getElementById('menuStreakPlaque');
   const menuStreakIconEl = document.getElementById('menuStreakIcon');
@@ -123,6 +129,7 @@
   const overlayStarsEl = document.getElementById('overlayStars');
   const overlayStreakPillEl = document.getElementById('overlayStreakPill');
   const overlaySubtitleEl = document.getElementById('overlaySubtitle');
+  const overlayContinueBtn = document.getElementById('overlayContinueBtn');
   const overlayHallBtn = document.getElementById('overlayHallBtn');
   const overlayShareBtn = document.getElementById('overlayShareBtn');
   const overlayPrimaryBtn = document.getElementById('overlayPrimaryBtn');
@@ -216,7 +223,43 @@
   const lobbyRankChipBtn = document.getElementById('lobbyRankChip');
   const lobbyStarIconEl = document.getElementById('lobbyStarIcon');
   const lobbyStarsNumEl = document.getElementById('lobbyStarsNum');
+  const lobbyCoinChipBtn = document.getElementById('lobbyCoinChip');
+  const lobbyCoinIconEl = document.getElementById('lobbyCoinIcon');
+  const lobbyCoinsNumEl = document.getElementById('lobbyCoinsNum');
+  const lobbyCalendarBtn = document.getElementById('lobbyCalendarBtn');
+  const lobbyCalendarIconEl = document.getElementById('lobbyCalendarIcon');
+  const lobbyCalendarPipEl = document.getElementById('lobbyCalendarPip');
+  const lobbyLeagueBtn = document.getElementById('lobbyLeagueBtn');
+  const lobbyLeagueIconEl = document.getElementById('lobbyLeagueIcon');
+  const lobbyLeagueRankTagEl = document.getElementById('lobbyLeagueRankTag');
+  const lobbyLeaguePipEl = document.getElementById('lobbyLeaguePip');
   const lobbyStreakChipEl = document.getElementById('lobbyStreakChip');
+
+  // 7-Day Daily Login Calendar, Weekly Royal League & First-3-Levels Hand Coach DOM
+  const calendarModalEl = document.getElementById('calendarModal');
+  const calendarCloseBtn = document.getElementById('calendarCloseBtn');
+  const calendarSubEl = document.getElementById('calendarSub');
+  const calendarGridEl = document.getElementById('calendarGrid');
+  const calendarClaimBtn = document.getElementById('calendarClaimBtn');
+
+  const leagueModalEl = document.getElementById('leagueModal');
+  const leagueCloseBtn = document.getElementById('leagueCloseBtn');
+  const leagueRibbonEl = document.getElementById('leagueRibbon');
+  const leagueTierIconEl = document.getElementById('leagueTierIcon');
+  const leagueTierTitleEl = document.getElementById('leagueTierTitle');
+  const leagueCountdownEl = document.getElementById('leagueCountdown');
+  const leaguePrizeLineEl = document.getElementById('leaguePrizeLine');
+  const leagueMyRankNumEl = document.getElementById('leagueMyRankNum');
+  const leagueRewardBannerEl = document.getElementById('leagueRewardBanner');
+  const leagueRewardTextEl = document.getElementById('leagueRewardText');
+  const leagueClaimBtn = document.getElementById('leagueClaimBtn');
+  const leagueBoardEl = document.getElementById('leagueBoard');
+
+  const coachLayerEl = document.getElementById('coachLayer');
+  const coachBannerEl = document.getElementById('coachBanner');
+  const coachPulseEl = document.getElementById('coachPulse');
+  const coachSwipeTrackEl = document.getElementById('coachSwipeTrack');
+  const coachHandEl = document.getElementById('coachHand');
   const lobbyFlameIconEl = document.getElementById('lobbyFlameIcon');
   const lobbyStreakNumEl = document.getElementById('lobbyStreakNum');
   const lobbyHammerIconEl = document.getElementById('lobbyHammerIcon');
@@ -318,7 +361,12 @@
     mapTreasuresClaimed: {},
     throneHall: {},     // { throne: true, carpet: true, ... }
     chandelierWins: 0,
-    chandelierReady: false
+    chandelierReady: false,
+    coins: 250,         // Royal Gold Coin currency (+5 Moves Continue, Rewards & Economy!)
+    haptics: true,
+    calendar: { streak: 0, lastClaimKey: '' },
+    league: { weekKey: '', tier: 0, trophies: 0, pendingReward: null },
+    onboarding: { swipe: false, booster: false, scepter: false }
   };
 
   function loadProgress() {
@@ -331,6 +379,7 @@
         if (d.maxUnlocked >= 1 && d.maxUnlocked <= LEVELS.length) progress.maxUnlocked = d.maxUnlocked;
         if (d.stars && typeof d.stars === 'object') progress.stars = d.stars;
         if (typeof d.sound === 'boolean') progress.sound = d.sound;
+        if (typeof d.haptics === 'boolean') progress.haptics = d.haptics;
         if (typeof d.exploreAll === 'boolean') progress.exploreAll = d.exploreAll;
         if (d.seenTutorials && typeof d.seenTutorials === 'object') progress.seenTutorials = d.seenTutorials;
         if (d.dailyBest && typeof d.dailyBest === 'object') progress.dailyBest = d.dailyBest;
@@ -365,6 +414,30 @@
         if (typeof d.chandelierReady === 'boolean') {
           progress.chandelierReady = d.chandelierReady;
         }
+        if (typeof d.coins === 'number' && d.coins >= 0) {
+          progress.coins = Math.min(999999, Math.floor(d.coins));
+        }
+        if (d.calendar && typeof d.calendar === 'object') {
+          progress.calendar = {
+            streak: Math.max(0, Math.min(7, Math.floor(Number(d.calendar.streak) || 0))),
+            lastClaimKey: typeof d.calendar.lastClaimKey === 'string' ? d.calendar.lastClaimKey : ''
+          };
+        }
+        if (d.league && typeof d.league === 'object') {
+          progress.league = {
+            weekKey: typeof d.league.weekKey === 'string' ? d.league.weekKey : '',
+            tier: Math.max(0, Math.min(4, Math.floor(Number(d.league.tier) || 0))),
+            trophies: Math.max(0, Math.floor(Number(d.league.trophies) || 0)),
+            pendingReward: d.league.pendingReward || null
+          };
+        }
+        if (d.onboarding && typeof d.onboarding === 'object') {
+          progress.onboarding = {
+            swipe: Boolean(d.onboarding.swipe),
+            booster: Boolean(d.onboarding.booster),
+            scepter: Boolean(d.onboarding.scepter)
+          };
+        }
       }
     } catch (_) {}
   }
@@ -398,6 +471,8 @@
   let lostStreakBackup = 0;
   let failCountedOnLoss = false;
   let runMaxMoves = null;
+  let runContinueCount = 0;
+  let lastCoinsEarned = 0;
   let lastRewardNotice = '';
   let boardLockHintShown = false;
   let bossState = null;        // { active, worldId, name, curse, hp, maxHp, atkEvery, atkLeft }
@@ -427,8 +502,75 @@
     return isSeededRun() ? nextSeededRand() : Math.random();
   }
 
-  function haptic(pattern) {
+  // ---- Native iOS Capacitor Bridge (Apple Taptic Engine + Lifecycle + StatusBar) ----
+  const capPlugins = (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins)
+    ? window.Capacitor.Plugins
+    : null;
+  const capHaptics = capPlugins && capPlugins.Haptics ? capPlugins.Haptics : null;
+  let lastHapticAt = 0;
+
+  function initCapacitorNative() {
+    if (!capPlugins) return;
     try {
+      if (capPlugins.StatusBar) {
+        if (capPlugins.StatusBar.setStyle) capPlugins.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+        if (capPlugins.StatusBar.setOverlaysWebView) capPlugins.StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+      }
+      if (capPlugins.SplashScreen && capPlugins.SplashScreen.hide) {
+        setTimeout(() => { capPlugins.SplashScreen.hide({ fadeOutDuration: 260 }).catch(() => {}); }, 220);
+      }
+      if (capPlugins.App && capPlugins.App.addListener) {
+        capPlugins.App.addListener('appStateChange', ({ isActive }) => {
+          if (!isActive) {
+            if (ambient && ambient.setPaused) ambient.setPaused(true);
+            if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          } else if (typeof syncActiveLoops === 'function') {
+            syncActiveLoops();
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  function haptic(pattern, kind = null) {
+    if (progress.haptics === false) return;
+    const now = performance.now();
+    if (!kind && now - lastHapticAt < 28) return;
+    lastHapticAt = now;
+    try {
+      if (capHaptics) {
+        if (kind === 'success') {
+          capHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
+          return;
+        }
+        if (kind === 'warning') {
+          capHaptics.notification({ type: 'WARNING' }).catch(() => {});
+          return;
+        }
+        if (kind === 'error') {
+          capHaptics.notification({ type: 'ERROR' }).catch(() => {});
+          return;
+        }
+        if (kind === 'select') {
+          capHaptics.selectionChanged().catch(() => {});
+          return;
+        }
+        if (Array.isArray(pattern)) {
+          if (pattern.length >= 4) {
+            capHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
+          } else if (pattern[0] >= 22) {
+            capHaptics.impact({ style: 'HEAVY' }).catch(() => {});
+          } else {
+            capHaptics.impact({ style: 'MEDIUM' }).catch(() => {});
+          }
+          return;
+        }
+        const ms = Number(pattern) || 10;
+        if (ms <= 8) capHaptics.impact({ style: 'LIGHT' }).catch(() => {});
+        else if (ms <= 18) capHaptics.impact({ style: 'MEDIUM' }).catch(() => {});
+        else capHaptics.impact({ style: 'HEAVY' }).catch(() => {});
+        return;
+      }
       if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
     } catch (_) {}
   }
@@ -492,9 +634,21 @@
     };
   }
 
+  let holeSet = new Set();
+  let goldTileSet = new Set();
+  let lastGold2xToastAt = 0;
+
+  function isHole(r, c) {
+    return holeSet.has(`${r},${c}`);
+  }
+
+  function isGoldTile(r, c) {
+    return goldTileSet.has(`${r},${c}`);
+  }
+
   function isTileAnchored(tile) {
     if (!tile) return false;
-    return tile.kind === 'pillar' || tile.kind === 'chest' || tile.kind === 'vine' || (tile.kind === 'gem' && (tile.shell > 0 || tile.chained));
+    return tile.kind === 'hole' || tile.kind === 'pillar' || tile.kind === 'chest' || tile.kind === 'vine' || (tile.kind === 'gem' && (tile.shell > 0 || tile.chained));
   }
 
   function isBooster(tile) {
@@ -528,7 +682,7 @@
       for (let c = 0; c < SIZE; c++) {
         if (excludeSet && excludeSet.has(`${r},${c}`)) continue;
         const t = grid[r][c];
-        if (!t || t.kind === 'pillar' || t.kind === 'relic') continue;
+        if (!t || t.kind === 'hole' || t.kind === 'pillar' || t.kind === 'relic') continue;
         let score = 10;
         if (t.countdown > 0) score = 120 - t.countdown * 5;
         else if (t.kind === 'chest') score = 95;
@@ -567,7 +721,7 @@
     if (!isBooster(t)) return null;
     const cells = [];
     const addCell = (rr, cc) => {
-      if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE) return;
+      if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE || isHole(rr, cc)) return;
       const p = cellXZ(rr, cc);
       cells.push({ x: p.x, z: p.z, isOrigin: rr === pb.r && cc === pb.c });
     };
@@ -605,18 +759,18 @@
     return null;
   }
 
-  // ---- 10-World Material-Specific WebAudio Foley Synthesizer ----
+  // ---- 10-World Rich Material-Specific WebAudio Foley Synthesizer ----
   const WORLD_AUDIO_PROFILES = {
-    1:  { rollWave: 'triangle', rollBase: 148, rollDrop: 0.56, rollFilter: 920,  clearA: 'triangle', clearB: 'sine',     pitch: 0.94, tail: 0.19, shimmer: 0,    crackFreq: 460 }, // Desert warm stone/marimba
-    2:  { rollWave: 'sine',     rollBase: 320, rollDrop: 0.84, rollFilter: 3200, clearA: 'sine',     clearB: 'sine',     pitch: 1.26, tail: 0.25, shimmer: 2.0,  crackFreq: 980 }, // Glacier crisp crystal ice chime
-    3:  { rollWave: 'sawtooth', rollBase: 112, rollDrop: 0.44, rollFilter: 520,  clearA: 'triangle', clearB: 'sawtooth', pitch: 0.78, tail: 0.21, shimmer: 0,    crackFreq: 310 }, // Volcano deep obsidian rumble
-    4:  { rollWave: 'sine',     rollBase: 210, rollDrop: 1.24, rollFilter: 1800, clearA: 'sine',     clearB: 'triangle', pitch: 1.08, tail: 0.24, shimmer: 1.5,  crackFreq: 640 }, // Atlantis liquid bubble-harp
-    5:  { rollWave: 'sine',     rollBase: 290, rollDrop: 0.92, rollFilter: 3000, clearA: 'sine',     clearB: 'sine',     pitch: 1.32, tail: 0.28, shimmer: 2.0,  crackFreq: 860 }, // Sky Citadel celestial bell
-    6:  { rollWave: 'triangle', rollBase: 245, rollDrop: 1.15, rollFilter: 2200, clearA: 'sine',     clearB: 'triangle', pitch: 1.16, tail: 0.18, shimmer: 1.5,  crackFreq: 720 }, // Moonlight glossy candy-pop
-    7:  { rollWave: 'triangle', rollBase: 188, rollDrop: 0.68, rollFilter: 1350, clearA: 'triangle', clearB: 'sine',     pitch: 1.02, tail: 0.20, shimmer: 0,    crackFreq: 540 }, // Emerald Forest bamboo wood-block
-    8:  { rollWave: 'square',   rollBase: 270, rollDrop: 0.72, rollFilter: 1650, clearA: 'triangle', clearB: 'square',   pitch: 1.10, tail: 0.16, shimmer: 0,    crackFreq: 790 }, // Clockwork crisp brass click
-    9:  { rollWave: 'sine',     rollBase: 360, rollDrop: 0.90, rollFilter: 3800, clearA: 'sine',     clearB: 'sine',     pitch: 1.36, tail: 0.29, shimmer: 2.5,  crackFreq: 1120 }, // Crystal Cavern resonant glass chord
-    10: { rollWave: 'sine',     rollBase: 260, rollDrop: 1.08, rollFilter: 2800, clearA: 'sine',     clearB: 'triangle', pitch: 1.22, tail: 0.30, shimmer: 2.0,  crackFreq: 900 }  // Eternal Cosmos starlight shimmer
+    1:  { mat: 'sand',    rollWave: 'triangle', rollBase: 152, rollDrop: 0.56, rollFilter: 960,  noiseFreq: 2800, noiseVol: 0.028, clearA: 'triangle', clearB: 'sine',     pitch: 0.96, tail: 0.20, shimmer: 0,    overtone: 1.5,  crackFreq: 480 }, // Desert warm sandstone + sand hiss
+    2:  { mat: 'ice',     rollWave: 'sine',     rollBase: 340, rollDrop: 0.86, rollFilter: 3600, noiseFreq: 4400, noiseVol: 0.024, clearA: 'sine',     clearB: 'sine',     pitch: 1.24, tail: 0.27, shimmer: 2.0,  overtone: 2.76, crackFreq: 1080 }, // Glacier crisp crystal ice chime
+    3:  { mat: 'volcano', rollWave: 'sawtooth', rollBase: 108, rollDrop: 0.42, rollFilter: 480,  noiseFreq: 1650, noiseVol: 0.036, clearA: 'triangle', clearB: 'sawtooth', pitch: 0.80, tail: 0.22, shimmer: 0,    overtone: 1.5,  crackFreq: 295 }, // Volcano deep obsidian rumble + cinder
+    4:  { mat: 'water',   rollWave: 'sine',     rollBase: 215, rollDrop: 1.32, rollFilter: 1900, noiseFreq: 2200, noiseVol: 0.018, clearA: 'sine',     clearB: 'triangle', pitch: 1.08, tail: 0.25, shimmer: 1.5,  overtone: 2.0,  crackFreq: 660 }, // Atlantis liquid droplet marimba
+    5:  { mat: 'marble',  rollWave: 'sine',     rollBase: 300, rollDrop: 0.92, rollFilter: 3100, noiseFreq: 3400, noiseVol: 0.016, clearA: 'sine',     clearB: 'sine',     pitch: 1.30, tail: 0.28, shimmer: 2.0,  overtone: 1.5,  crackFreq: 880 }, // Sky Citadel marble clack + celestial bell
+    6:  { mat: 'crystal', rollWave: 'triangle', rollBase: 255, rollDrop: 1.16, rollFilter: 2400, noiseFreq: 3600, noiseVol: 0.016, clearA: 'sine',     clearB: 'triangle', pitch: 1.16, tail: 0.20, shimmer: 1.5,  overtone: 2.0,  crackFreq: 740 }, // Moonlight celesta pop
+    7:  { mat: 'wood',    rollWave: 'triangle', rollBase: 192, rollDrop: 0.66, rollFilter: 1380, noiseFreq: 2400, noiseVol: 0.022, clearA: 'triangle', clearB: 'sine',     pitch: 1.02, tail: 0.21, shimmer: 0,    overtone: 2.0,  crackFreq: 560 }, // Emerald Forest rosewood marimba knock
+    8:  { mat: 'brass',   rollWave: 'square',   rollBase: 285, rollDrop: 0.74, rollFilter: 1850, noiseFreq: 3800, noiseVol: 0.026, clearA: 'triangle', clearB: 'square',   pitch: 1.10, tail: 0.17, shimmer: 0,    overtone: 1.42, crackFreq: 820 }, // Clockwork brass gear ratchet + ping
+    9:  { mat: 'quartz',  rollWave: 'sine',     rollBase: 375, rollDrop: 0.90, rollFilter: 4000, noiseFreq: 4800, noiseVol: 0.020, clearA: 'sine',     clearB: 'sine',     pitch: 1.34, tail: 0.30, shimmer: 2.5,  overtone: 2.0,  crackFreq: 1180 }, // Crystal Cavern singing quartz
+    10: { mat: 'cosmos',  rollWave: 'sine',     rollBase: 268, rollDrop: 1.08, rollFilter: 2900, noiseFreq: 3200, noiseVol: 0.018, clearA: 'sine',     clearB: 'triangle', pitch: 1.22, tail: 0.32, shimmer: 2.0,  overtone: 1.5,  crackFreq: 920 }  // Eternal Cosmos astral shimmer
   };
 
   let audioCtx = null;
@@ -645,6 +799,23 @@
     return WORLD_AUDIO_PROFILES[(worldDef && worldDef.id) || 1] || WORLD_AUDIO_PROFILES[1];
   }
 
+  function playFoleyBurst(ctx, now, freq, q, vol, dur) {
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq, now);
+    bp.Q.value = q;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(vol, now);
+    ng.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.01);
+  }
+
   function playRollSound(count) {
     const ctx = getAudio();
     if (!ctx) return;
@@ -662,12 +833,41 @@
       const base = wa.rollBase + Math.min(count, 6) * 14;
       osc.frequency.setValueAtTime(base, now);
       osc.frequency.exponentialRampToValueAtTime(Math.max(45, base * wa.rollDrop), now + 0.082);
-      gain.gain.setValueAtTime(wa.rollWave === 'square' || wa.rollWave === 'sawtooth' ? 0.045 : 0.068, now);
+      gain.gain.setValueAtTime(wa.rollWave === 'square' || wa.rollWave === 'sawtooth' ? 0.044 : 0.068, now);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.088);
       osc.connect(gain);
       gain.connect(filter);
       osc.start(now);
       osc.stop(now + 0.095);
+
+      // Material-specific physical transient foley (ice clink, brass gear double-click, sand hiss, basalt thump!)
+      playFoleyBurst(ctx, now, wa.noiseFreq, wa.mat === 'ice' || wa.mat === 'quartz' ? 3.2 : 1.4, wa.noiseVol, 0.032);
+      if (wa.mat === 'brass') {
+        playFoleyBurst(ctx, now + 0.026, wa.noiseFreq * 1.18, 2.8, wa.noiseVol * 0.85, 0.022);
+      } else if (wa.mat === 'ice' || wa.mat === 'quartz' || wa.mat === 'marble') {
+        const ring = ctx.createOscillator();
+        const rg = ctx.createGain();
+        ring.type = 'sine';
+        ring.frequency.setValueAtTime(base * wa.overtone, now);
+        rg.gain.setValueAtTime(0.020, now);
+        rg.gain.exponentialRampToValueAtTime(0.0005, now + 0.075);
+        ring.connect(rg);
+        rg.connect(ctx.destination);
+        ring.start(now);
+        ring.stop(now + 0.08);
+      } else if (wa.mat === 'volcano') {
+        const sub = ctx.createOscillator();
+        const sg = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(92, now);
+        sub.frequency.exponentialRampToValueAtTime(42, now + 0.075);
+        sg.gain.setValueAtTime(0.062, now);
+        sg.gain.exponentialRampToValueAtTime(0.0008, now + 0.082);
+        sub.connect(sg);
+        sg.connect(ctx.destination);
+        sub.start(now);
+        sub.stop(now + 0.088);
+      }
     } catch (_) {}
   }
 
@@ -679,21 +879,26 @@
       const wa = getWorldAudio();
       const rootIdx = Math.min(
         CLEAR_NOTES.length - 1,
-        Math.max(0, clearedCount - 2 + (groupCount - 1) + Math.min(4, streakBoost))
+        Math.max(0, clearedCount - 2 + (groupCount - 1) + Math.min(5, streakBoost))
       );
       const notes = [CLEAR_NOTES[rootIdx], CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 2)]];
-      if (clearedCount >= 4 || groupCount >= 2 || streakBoost >= 2) {
+      if (clearedCount >= 3 || groupCount >= 2 || streakBoost >= 2) {
         notes.push(CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 4)]);
       }
+      if (clearedCount >= 4 || streakBoost >= 4) {
+        notes.push(CLEAR_NOTES[Math.min(CLEAR_NOTES.length - 1, rootIdx + 5)]);
+      }
+      // Crisp material-matched mallet attack transient
+      playFoleyBurst(ctx, now, wa.crackFreq * 1.8, 2.2, 0.022, 0.026);
       notes.forEach((rawFreq, idx) => {
         const freq = rawFreq * wa.pitch;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = idx === 0 ? wa.clearA : wa.clearB;
-        const t = now + idx * 0.036;
+        const t = now + idx * 0.034;
         osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.025, t + wa.tail * 0.85);
-        const vol = (osc.type === 'sawtooth' || osc.type === 'square' ? 0.045 : 0.074) / (idx * 0.4 + 1);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.022, t + wa.tail * 0.85);
+        const vol = (osc.type === 'sawtooth' || osc.type === 'square' ? 0.045 : 0.076) / (idx * 0.36 + 1);
         gain.gain.setValueAtTime(vol, t);
         gain.gain.exponentialRampToValueAtTime(0.0008, t + wa.tail);
         osc.connect(gain);
@@ -701,18 +906,40 @@
         osc.start(t);
         osc.stop(t + wa.tail + 0.02);
 
-        if (wa.shimmer > 0 && idx === 0) {
+        if ((wa.shimmer > 0 || streakBoost >= 2) && idx === 0) {
           const ov = ctx.createOscillator();
           const og = ctx.createGain();
           ov.type = 'sine';
-          ov.frequency.setValueAtTime(freq * wa.shimmer, t);
-          og.gain.setValueAtTime(0.026, t);
-          og.gain.exponentialRampToValueAtTime(0.0006, t + wa.tail * 1.15);
+          ov.frequency.setValueAtTime(freq * (wa.shimmer || 2.0), t);
+          og.gain.setValueAtTime(0.028, t);
+          og.gain.exponentialRampToValueAtTime(0.0006, t + wa.tail * 1.18);
           ov.connect(og);
           og.connect(ctx.destination);
           ov.start(t);
-          ov.stop(t + wa.tail * 1.18);
+          ov.stop(t + wa.tail * 1.22);
         }
+      });
+    } catch (_) {}
+  }
+
+  function playGoldCoinDrop() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [1567.98, 2093.0, 2637.02].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const t = now + idx * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.018, t + 0.14);
+        gain.gain.setValueAtTime(0.055 / (idx * 0.25 + 1), t);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.17);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.19);
       });
     } catch (_) {}
   }
@@ -795,6 +1022,8 @@
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.09);
+      // Crisp material-matched shatter crackle transient
+      playFoleyBurst(ctx, now, wa.crackFreq * 2.4, wa.mat === 'ice' || wa.mat === 'quartz' ? 3.5 : 1.6, 0.042, 0.048);
     } catch (_) {}
   }
 
@@ -2097,8 +2326,18 @@
     renderToolbelt();
   }
 
-  // ---- Objective & Charge Accounting ----
+  // ---- Objective & Charge Accounting (With Illuminated Gold x2 Floor Tile Multiplier!) ----
   function recordObjective(type, colorId = 0, amount = 1, srcRow = null, srcCol = null) {
+    let effAmount = amount;
+    let triggeredGold2x = false;
+    if (
+      srcRow !== null && srcCol !== null &&
+      isGoldTile(srcRow, srcCol) &&
+      (type === 'gem' || type === 'shell' || type === 'chain' || type === 'vine' || type === 'chest' || type === 'chameleon' || type === 'countdown')
+    ) {
+      effAmount = amount * 2;
+      triggeredGold2x = true;
+    }
     const hitIndices = [];
     for (let i = 0; i < levelDef.objectives.length; i++) {
       const obj = levelDef.objectives[i];
@@ -2108,8 +2347,17 @@
         (obj.type === 'color' && type === 'gem' && obj.color === colorId) ||
         (obj.type === type && type !== 'color' && type !== 'any')
       ) {
-        objProgress[i] = Math.min(obj.count, objProgress[i] + amount);
+        objProgress[i] = Math.min(obj.count, objProgress[i] + effAmount);
         hitIndices.push(i);
+      }
+    }
+    if (triggeredGold2x && hitIndices.length) {
+      const now = performance.now();
+      if (now - lastGold2xToastAt > 260) {
+        lastGold2xToastAt = now;
+        const gp = cellXZ(srcRow, srcCol);
+        vfx.spawnFloatingText(gp.x, gp.z, 'x2 ALTIN!', 'gold', 0.96);
+        playGoldCoinDrop();
       }
     }
     if (hitIndices.length) {
@@ -2160,6 +2408,7 @@
       playFanfare(true);
       showToast('ALTIN ASA HAZIR!');
       triggerKingReaction('cheer', 'ready', 2200, 8);
+      setTimeout(() => updateCoachGuide(), 260);
     }
     return justReady;
   }
@@ -2445,6 +2694,7 @@
       // Treasure Chest bursts open -> turns into a Rainbow Joker Gem!!
       recordObjective('chest', 0, 1, r, c);
       recordQuest('obstacle', 1);
+      addCoins(20);
       addEndlessScore(260);
       addKingCharge(1, 2);
       playFanfare(true);
@@ -2723,7 +2973,7 @@
   function blastCell(r, c, chainQueue, impactCounter) {
     if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
     const t = grid[r][c];
-    if (!t || t.kind === 'pillar' || t.kind === 'relic') return;
+    if (!t || t.kind === 'hole' || t.kind === 'pillar' || t.kind === 'relic') return;
     if (t.kind === 'chest') {
       if (hitChestAt(r, c)) impactCounter.count += 1;
       return;
@@ -2757,6 +3007,7 @@
 
   function executeBoosterChain(initialEntries, isUserAction = true) {
     previewBooster = null;
+    if (isUserAction) dismissCoach('booster');
     const processedIds = new Set();
     const queue = initialEntries.slice();
     const impact = { count: 0 };
@@ -3044,6 +3295,7 @@
     if (rollAnims.length || vanishAnims.length || pendingClears.length || delayedActions.length) return;
 
     saveSnapshot();
+    dismissCoach('scepter');
     hammerMode = false;
     kingReady = false;
     kingCharge = 0;
@@ -3176,10 +3428,10 @@
 
   function applyHammerAt(r, c) {
     const t = grid[r][c];
-    if (!t || t.kind === 'pillar' || t.kind === 'relic') {
+    if (!t || t.kind === 'hole' || t.kind === 'pillar' || t.kind === 'relic') {
       playBumpSound();
       haptic(10);
-      showToast(t && t.kind === 'relic' ? 'KRALİYET TAŞINI ALTA İNDİR!' : t ? 'TAŞ SÜTUN KIRILAMAZ!' : 'BİR KÜPE DOKUN!');
+      showToast(t && t.kind === 'relic' ? 'KRALİYET TAŞINI ALTA İNDİR!' : (t && t.kind === 'pillar') ? 'TAŞ SÜTUN KIRILAMAZ!' : 'BİR KÜPE DOKUN!');
       return false;
     }
 
@@ -3287,6 +3539,7 @@
     pendingPostMoveCheck = true;
     updateUndoButton();
     resetIdleHintTimer();
+    setTimeout(() => updateCoachGuide(), 280);
     movesSinceDiscovery++;
     if (movesSinceDiscovery >= 12 && !discoveryActive && levelStatus === 'playing') {
       setTimeout(() => {
@@ -3532,6 +3785,7 @@
     pendingPostMoveCheck = true;
     updateUndoButton();
     resetIdleHintTimer();
+    setTimeout(() => updateCoachGuide(), 280);
     movesSinceDiscovery++;
     if (movesSinceDiscovery >= 12 && !discoveryActive && levelStatus === 'playing') {
       setTimeout(() => {
@@ -3927,6 +4181,7 @@
     if (history.length > 20) history.shift();
 
     grid = nextGrid;
+    dismissCoach('swipe');
     glanceKingDirection(dir);
     playRollSound(movingCount);
     haptic(8);
@@ -3949,9 +4204,12 @@
         if (totalClearedGems > 0) {
           playClearChord(totalClearedGems, groupCount, comboStreak);
           haptic(largestGroup >= 4 || groupCount >= 2 ? [18, 22, 26] : 14);
-          // Multi-group double/triple combos also award +2 bonus King Scepter charge!
+          // Multi-group double/triple combos also award +2 bonus King Scepter charge & League Trophies!
           if (groupCount >= 2) {
             addKingCharge(1, 2);
+          }
+          if (largestGroup >= 3 || groupCount >= 2) {
+            addLeagueTrophies(3);
           }
           const focusCell = turnClearedCells[0];
           const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
@@ -4115,11 +4373,23 @@
       title: 'Hazine Sandıkları',
       body: 'Sandıklar yalnızca 3’lü/4’lü kombo, çifte eşleşme veya Güç Küpüyle çatlar. Açıldığında Gökkuşağı Jokeri verir!'
     },
+    7: {
+      ribbon: 'YENİ KARE!',
+      icon: () => ICONS.star(true, 44),
+      title: 'Altın ×2 Zemin Kareleri!',
+      body: 'Parlayan Altın ×2 karelerin üstünde patlatılan her küp ve kırılan her engel hedefe ÇİFT sayılır!'
+    },
     11: {
       ribbon: 'YENİ KURAL!',
       icon: () => ICONS.movesShield(44),
       title: 'Hamle Limiti Başladı!',
       body: 'Sağ üstteki kalkan kalan hamleni gösterir. Her hamleyi planla, 3’lü ve 4’lü kombolarla hedefi tamamla!'
+    },
+    16: {
+      ribbon: 'ŞEKİLLİ TAHTA!',
+      icon: () => ICONS.portal(44),
+      title: 'Oyuk Çukurlar & Özel Tahtalar!',
+      body: 'Bazı bölümlerde tahtanın köşelerinde derin çukurlar bulunur. Küpler bu oyuklara girmez — koridorları akıllıca kullan!'
     },
     21: {
       ribbon: 'USTALIK KURALI!',
@@ -4166,7 +4436,10 @@
   };
 
   function showTutorialIfNeeded(levelId) {
+    // Level 1 uses interactive hand-pointer onboarding directly on the 3D board (zero blocking popup!)
+    if (levelId === 1) return;
     if (isDailyMode || !TUTORIALS[levelId] || progress.seenTutorials[levelId]) return;
+    hideCoachGuide();
     const t = TUTORIALS[levelId];
     tutorialRibbonEl.textContent = t.ribbon;
     tutorialIconEl.innerHTML = t.icon();
@@ -4183,6 +4456,7 @@
       saveProgress();
     }
     stageWrap.focus({ preventScroll: true });
+    setTimeout(() => updateCoachGuide(), 220);
   }
 
   // ---- Daily Seeded Challenge Generator + 1-Tap Shareable Result Card ----
@@ -4349,13 +4623,13 @@
     const duelUrl = getDuelShareUrl(stars);
     const shareText = (isDailyMode && dailyMeta)
       ? [
-          `Kral Küp 3D — Günlük Yarış Düellosu (${dailyMeta.displayDate})`,
+          `Block Roll — Günlük Yarış Düellosu (${dailyMeta.displayDate})`,
           `${worldDef.name} haritasını ${movesUsed} hamlede (${stars}/3 Yıldız) geçtim!`,
           `Aynı tahtada rekorumu kırabilir misin?`,
           duelUrl
         ].join('\n')
       : [
-          `Kral Küp 3D — Bölüm ${levelDef.id} Düellosu (${levelDef.name})`,
+          `Block Roll — Bölüm ${levelDef.id} Düellosu (${levelDef.name})`,
           `Bu bölümü ${movesUsed} hamlede (${stars}/3 Yıldız) geçtim!`,
           `Rekorumu kırabilir misin?`,
           duelUrl
@@ -4392,7 +4666,7 @@
 
     if (navigator.share) {
       navigator.share({
-        title: 'Kral Küp 3D — Arkadaş Düellosu',
+        title: 'Block Roll — Arkadaş Düellosu',
         text: shareText
       }).catch((err) => {
         if (!err || err.name !== 'AbortError') copyFallback();
@@ -4452,7 +4726,9 @@
       setTimeout(() => playStarSlam(sIdx), 150 + sIdx * 220);
     }
     overlayStreakPillEl.classList.add('hidden');
+    if (overlayContinueBtn) overlayContinueBtn.classList.add('hidden');
     if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
+    hideCoachGuide();
 
     if (duelTarget) {
       const beat = movesUsed < duelTarget.targetMoves;
@@ -4496,10 +4772,13 @@
       const isGrandFinale = levelDef.id === LEVELS.length;
       overlayBadgeEl.innerHTML = isGrandFinale ? ICONS.trophy(42) : ICONS.crown(42);
 
-      if (progress.winStreak >= 1) {
+      if (progress.winStreak >= 1 || lastCoinsEarned > 0) {
+        const coinBit = lastCoinsEarned > 0 ? `+${lastCoinsEarned} Altın` : '';
+        const streakBit = progress.winStreak >= 1 ? `Seri: ${progress.winStreak}` : '';
         const rewardSuffix = lastRewardNotice ? ` · ${lastRewardNotice}` : '';
+        const combined = [coinBit, streakBit].filter(Boolean).join(' · ') + rewardSuffix;
         overlayStreakPillEl.className = 'overlay-streak-pill';
-        overlayStreakPillEl.innerHTML = `${ICONS.flame(14)}<span>Galibiyet Serisi: ${progress.winStreak}${rewardSuffix}</span>`;
+        overlayStreakPillEl.innerHTML = `${ICONS.coin(15)}<span>${combined}</span>`;
         overlayStreakPillEl.classList.remove('hidden');
       }
 
@@ -4559,7 +4838,7 @@
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const t = grid[r][c];
-        if (t && t.kind !== 'pillar') occupied.push([r, c]);
+        if (t && t.kind !== 'hole' && t.kind !== 'pillar') occupied.push([r, c]);
         else if (!t) others.push([r, c]);
       }
     }
@@ -4607,7 +4886,7 @@
             for (let dr = -1; dr <= 1; dr++) {
               for (let dc = -1; dc <= 1; dc++) {
                 const rr = tr + dr, cc = tc + dc;
-                if (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE && grid[rr][cc] && grid[rr][cc].kind !== 'pillar') {
+                if (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE && grid[rr][cc] && grid[rr][cc].kind !== 'hole' && grid[rr][cc].kind !== 'pillar') {
                   const colRgb = grid[rr][cc].color ? getColorDef(grid[rr][cc].color).rgb : [1.0, 0.82, 0.28];
                   grid[rr][cc] = null;
                   spawnShatterFX(rr, cc, colRgb, 6, 1.6);
@@ -4621,7 +4900,7 @@
             for (let k = 0; k < SIZE; k++) {
               const rr = axis === 'h' ? tr : k;
               const cc = axis === 'h' ? k : tc;
-              if (grid[rr][cc] && grid[rr][cc].kind !== 'pillar') {
+              if (grid[rr][cc] && grid[rr][cc].kind !== 'hole' && grid[rr][cc].kind !== 'pillar') {
                 const colRgb = grid[rr][cc].color ? getColorDef(grid[rr][cc].color).rgb : [0.55, 0.90, 1.0];
                 grid[rr][cc] = null;
                 spawnShatterFX(rr, cc, colRgb, 6, 1.6);
@@ -4714,6 +4993,9 @@
 
     const maxM = getEffectiveMaxMoves();
     const leftoverMoves = maxM ? Math.max(0, maxM - movesUsed) : 0;
+    lastCoinsEarned = 35 + stars * 15 + Math.min(8, leftoverMoves) * 8 + (wasBossLevel ? 40 : 0);
+    addCoins(lastCoinsEarned);
+    addLeagueTrophies(isDailyMode ? 30 : (15 + stars * 5 + (wasBossLevel ? 25 : 0)));
     const bonusBlasts = maxM ? Math.min(5, leftoverMoves) : (stars === 3 ? 3 : 2);
 
     if (bonusBlasts > 0) {
@@ -4728,6 +5010,8 @@
     if (levelStatus !== 'playing') return;
     hammerMode = false;
     levelStatus = 'lost';
+    hideCoachGuide();
+    if (overlayContinueBtn) overlayContinueBtn.classList.add('hidden');
 
     if (isEndlessMode) {
       playRoyalTrumpet();
@@ -4816,6 +5100,56 @@
       reason === 'moves' ? 'Daha az hamlede geçmek için 3’lü/4’lü ve Güç Küpü kur!' :
       'Geri alıp farklı bir yön deneyebilirsin.';
 
+    // Royal Gold "+5 Hamle ile Devam Et" Rescue Option when moves run out (non-Duel runs!)
+    if (overlayContinueBtn) {
+      if (reason === 'moves' && !duelTarget && !isEndlessMode) {
+        const contCost = runContinueCount === 0 ? 100 : runContinueCount === 1 ? 180 : 280;
+        const canAfford = (progress.coins || 0) >= contCost;
+        overlayContinueBtn.className = `royal-btn btn-gold overlay-continue-btn${canAfford ? '' : ' is-short'}`;
+        overlayContinueBtn.innerHTML = `<span class="txt-outline">+5 HAMLE DEVAM ET</span><span class="continue-price-pill">${ICONS.coin(14)}<span>${contCost}</span></span>`;
+        overlayContinueBtn.classList.remove('hidden');
+        overlayContinueBtn.onclick = () => {
+          if ((progress.coins || 0) < contCost) {
+            playBumpSound();
+            haptic(14, 'warning');
+            showToast(`YETERSİZ ALTIN! (${progress.coins || 0}/${contCost})`);
+            return;
+          }
+          progress.coins = Math.max(0, (progress.coins || 0) - contCost);
+          runContinueCount++;
+          if (runMaxMoves !== null) runMaxMoves += 5;
+          if (failCountedOnLoss && levelFailStreaks[levelDef.id] > 0) {
+            levelFailStreaks[levelDef.id]--;
+            failCountedOnLoss = false;
+          }
+          if (lostStreakBackup > 0 && !isSeededRun()) {
+            progress.winStreak = lostStreakBackup;
+            lostStreakBackup = 0;
+            renderStreakPlaque();
+          }
+          saveProgress();
+          syncLobbyCoinsUI();
+          levelStatus = 'playing';
+          overlayEl.classList.add('hidden');
+          overlayContinueBtn.classList.add('hidden');
+          renderMovesCrest();
+          movesCrestEl.classList.remove('moves-bump');
+          void movesCrestEl.offsetWidth;
+          movesCrestEl.classList.add('moves-bump');
+          updateUndoButton();
+          playGoldCoinDrop();
+          playRoyalTrumpet();
+          haptic([18, 28, 36], 'success');
+          vfx.spawnFeverBurst();
+          showToast('+5 HAMLE EKLENDİ! DEVAM!');
+          summonFoxCameo('fly', { side: 'right', mood: 'ecstatic', line: 'Harika! +5 hamleyle bu bölümü alıyoruz!', stayMs: 2600, fxCount: 10 });
+          ensureLoop();
+        };
+      } else {
+        overlayContinueBtn.classList.add('hidden');
+      }
+    }
+
     overlaySecondaryBtn.textContent = 'GERİ AL';
     overlaySecondaryBtn.onclick = () => undoMove();
     overlayPrimaryBtn.textContent = 'TEKRAR DENE';
@@ -4837,6 +5171,8 @@
     feverTurnsLeft = 0;
     lostStreakBackup = 0;
     failCountedOnLoss = false;
+    runContinueCount = 0;
+    lastCoinsEarned = 0;
     boardLockHintShown = false;
     if (isSeededRun()) {
       runTools = { hammer: 1, shuffle: 1 };
@@ -4859,11 +5195,21 @@
     clearAllAnims();
     overlayEl.classList.add('hidden');
     tutorialOverlayEl.classList.add('hidden');
+    if (overlayContinueBtn) overlayContinueBtn.classList.add('hidden');
     overlayShareBtn.classList.add('hidden');
     if (overlayHallBtn) overlayHallBtn.classList.add('hidden');
     overlayStreakPillEl.classList.add('hidden');
 
     grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    holeSet = new Set((levelDef.holes || []).map(([hr, hc]) => `${hr},${hc}`));
+    goldTileSet = new Set((levelDef.goldTiles || []).map(([gr, gc]) => `${gr},${gc}`));
+    if (levelDef.holes) {
+      levelDef.holes.forEach(([hr, hc]) => {
+        if (hr >= 0 && hr < SIZE && hc >= 0 && hc < SIZE) {
+          grid[hr][hc] = { id: -(hr * SIZE + hc + 1), kind: 'hole', color: 0, row: hr, col: hc };
+        }
+      });
+    }
     objProgress = levelDef.objectives.map(() => 0);
     movesUsed = 0;
 
@@ -4884,9 +5230,10 @@
     history = [];
     nextQueue = [];
 
-    // Populate starting layout (supports all 500-level mechanics!)
+    // Populate starting layout (supports all 500-level mechanics; never places inside void holes!)
     vineClearedThisTurn = false;
     levelDef.layout.forEach((item, i) => {
+      if (isHole(item.r, item.c)) return;
       const tile = {
         id: nextTileId++,
         kind: item.kind || 'gem',
@@ -4988,6 +5335,7 @@
         stayMs: 2900,
         forceWalk: true
       });
+      setTimeout(() => updateCoachGuide(), 420);
     }
     ensureLoop();
   }
@@ -5276,6 +5624,14 @@
     showToast(`${item.name.toUpperCase()} İNŞA EDİLDİ${bonusToast}`);
 
     renderHomeLobby(id);
+    if (calendarModalEl && !calendarModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeCalendarModal();
+      return;
+    }
+    if (leagueModalEl && !leagueModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeLeagueModal();
+      return;
+    }
     if (throneHallModalEl && !throneHallModalEl.classList.contains('hidden')) {
       renderThroneHallModal();
     }
@@ -5457,6 +5813,7 @@
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
     syncActiveLoops();
+    setTimeout(() => updateCoachGuide(), 420);
   }
 
   function renderHomeLobby(justBuiltHallId = null) {
@@ -5467,6 +5824,8 @@
 
     const totalStars = getTotalStars();
     if (lobbyStarsNumEl) lobbyStarsNumEl.textContent = `${totalStars}`;
+    syncLobbyCoinsUI();
+    syncCalendarAndLeagueBadges();
     const s = progress.winStreak || 0;
     if (lobbyStreakNumEl) lobbyStreakNumEl.textContent = `${s}`;
     if (lobbyStreakChipEl) lobbyStreakChipEl.classList.toggle('streak-hot', s >= 1);
@@ -5507,6 +5866,7 @@
 
   function showHomeLobby() {
     closeRoyalMenu();
+    hideCoachGuide();
     setFoxInstantAway();
     clearFoxDiscovery(false);
     clearTimeout(idleHintTimer);
@@ -5643,13 +6003,13 @@
 
   function shareEndlessScore() {
     const shareText = [
-      `Kral Küp 3D — Sonsuz Kraliyet Maratonu!`,
+      `Block Roll — Sonsuz Kraliyet Maratonu!`,
       `Skorum: ${endlessScore.toLocaleString('tr-TR')} puan (Dünya ${endlessWorldStep} · ${worldDef.shortName})!`,
       `Rekorumu geçebilir misin?`,
       GAME_PUBLIC_URL
     ].join('\n');
     if (navigator.share) {
-      navigator.share({ title: 'Kral Küp 3D — Maraton Skorum', text: shareText }).catch(() => {});
+      navigator.share({ title: 'Block Roll — Maraton Skorum', text: shareText }).catch(() => {});
     } else if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(shareText).then(() => showToast('SKOR KOPYALANDI!')).catch(() => {});
     } else {
@@ -5886,15 +6246,18 @@
     } else if (it.reward === 'star') {
       q.bonusStars = (q.bonusStars || 0) + 1;
     }
+    progress.coins = (progress.coins || 0) + 60;
     saveProgress();
     playQuestClaim();
-    haptic([14, 18, 24]);
+    playGoldCoinDrop();
+    haptic([14, 18, 24], 'success');
+    syncLobbyCoinsUI();
     renderToolbelt();
     updatePalaceBadges();
     updateQuestBadges();
     renderQuestsModal();
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
-    showToast(`GÖREV ÖDÜLÜ: ${it.rewardLabel.toUpperCase()}!`);
+    showToast(`GÖREV ÖDÜLÜ: ${it.rewardLabel.toUpperCase()} + 60 ALTIN!`);
   }
 
   function openQuestChest() {
@@ -5904,19 +6267,22 @@
     q.chestClaimed = true;
     progress.tools.hammer = Math.min(9, progress.tools.hammer + 2);
     progress.tools.shuffle = Math.min(9, progress.tools.shuffle + 2);
+    progress.coins = (progress.coins || 0) + 150;
     q.bonusStars = (q.bonusStars || 0) + 3;
     saveProgress();
 
     playRoyalTrumpet();
     playQuestClaim();
-    haptic([20, 30, 45]);
+    playGoldCoinDrop();
+    haptic([20, 30, 45], 'success');
     spawnKingFx(14);
+    syncLobbyCoinsUI();
     renderToolbelt();
     updatePalaceBadges();
     updateQuestBadges();
     renderQuestsModal();
     if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
-    showToast('KRALİYET SANDIĞI! +2 ÇEKİÇ · +2 KARIŞTIRICI · +3 YILDIZ!');
+    showToast('KRALİYET SANDIĞI! +150 ALTIN · +2 ÇEKİÇ · +2 KARIŞTIRICI!');
   }
 
   function startNextQuestWave() {
@@ -6711,6 +7077,7 @@
   }
 
   function openMapModal(initialTab = 'map') {
+    hideCoachGuide();
     syncBookHeaderStats();
     // Auto-open on the page containing the current level!
     bookCurrentPage = Math.floor((Math.max(1, levelDef.id) - 1) / BOOK_PER_PAGE);
@@ -6719,13 +7086,527 @@
     syncActiveLoops();
   }
 
+  // ============================================================================
+  // GOLD ECONOMY + 7-DAY DAILY LOGIN CALENDAR + WEEKLY ROYAL LEAGUE +
+  // INTERACTIVE FIRST-3-LEVEL HAND-POINTER ONBOARDING COACH!
+  // ============================================================================
+  function syncLobbyCoinsUI() {
+    if (lobbyCoinsNumEl) lobbyCoinsNumEl.textContent = `${(progress.coins || 0).toLocaleString('tr-TR')}`;
+  }
+
+  function addCoins(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!n) return;
+    progress.coins = Math.min(999999, (progress.coins || 0) + n);
+    saveProgress();
+    syncLobbyCoinsUI();
+  }
+
+  function getLocalDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const DAILY_CALENDAR_REWARDS = [
+    { day: 1, coins: 100, hammer: 0, shuffle: 0, label: '100 Altın',            icon: 'coin' },
+    { day: 2, coins: 50,  hammer: 1, shuffle: 0, label: '+1 Çekiç · 50 Altın',  icon: 'hammer' },
+    { day: 3, coins: 150, hammer: 0, shuffle: 0, label: '150 Altın',            icon: 'coin' },
+    { day: 4, coins: 75,  hammer: 0, shuffle: 1, label: '+1 Karıştır · 75 Altın', icon: 'shuffle' },
+    { day: 5, coins: 250, hammer: 1, shuffle: 0, label: '250 Altın · +1 Çekiç', icon: 'coin' },
+    { day: 6, coins: 200, hammer: 0, shuffle: 2, label: '200 Altın · +2 Karıştır', icon: 'shuffle' },
+    { day: 7, coins: 500, hammer: 2, shuffle: 2, label: 'KRALİYET SANDIĞI: 500 Altın · +2 Çekiç · +2 Karıştırıcı!', icon: 'chest' }
+  ];
+
+  function ensureCalendarState() {
+    if (!progress.calendar || typeof progress.calendar !== 'object') {
+      progress.calendar = { streak: 0, lastClaimKey: '' };
+    }
+    return progress.calendar;
+  }
+
+  function isCalendarClaimableToday() {
+    const cal = ensureCalendarState();
+    return cal.lastClaimKey !== getLocalDateKey();
+  }
+
+  function getCalendarCurrentDayIdx() {
+    const cal = ensureCalendarState();
+    const todayKey = getLocalDateKey();
+    if (cal.lastClaimKey === todayKey) {
+      return Math.max(0, ((cal.streak || 1) - 1) % 7);
+    }
+    return (cal.streak || 0) % 7;
+  }
+
+  function renderCalendarModal() {
+    if (!calendarGridEl) return;
+    const cal = ensureCalendarState();
+    const claimable = isCalendarClaimableToday();
+    const todayIdx = getCalendarCurrentDayIdx();
+    const claimedCount = claimable ? (cal.streak % 7) : ((cal.streak % 7) || 7);
+
+    if (calendarSubEl) {
+      calendarSubEl.textContent = claimable
+        ? `Gün ${todayIdx + 1} ödülün hazır! Her gün gel, 7. günde Kraliyet Sandığını aç!`
+        : 'Bugünün ödülünü aldın! Yarın sıradaki ödül için tekrar uğra!';
+    }
+
+    calendarGridEl.innerHTML = '';
+    DAILY_CALENDAR_REWARDS.forEach((rw, idx) => {
+      const isClaimed = idx < claimedCount && !(claimable && idx === todayIdx);
+      const isToday = claimable && idx === todayIdx;
+      const card = document.createElement('div');
+      card.className = `cal-day-card${rw.day === 7 ? ' cal-day-7' : ''}${isClaimed ? ' is-claimed' : ''}${isToday ? ' is-today' : ''}`;
+
+      const iconHtml = rw.icon === 'hammer' ? ICONS.hammer(24)
+        : rw.icon === 'shuffle' ? ICONS.shuffle(24)
+        : rw.icon === 'chest' ? ICONS.royalChest(isClaimed, 42)
+        : ICONS.coin(24);
+
+      if (rw.day === 7) {
+        card.innerHTML = `
+          <div>
+            <div class="cal-day-num">7. GÜN · BÜYÜK ÖDÜL</div>
+            <div class="cal-day-reward">${rw.label}</div>
+          </div>
+          <div class="cal-day-icon">${iconHtml}</div>
+          ${isClaimed ? `<span class="cal-check-stamp">${ICONS.checkBadge(18)}</span>` : ''}
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="cal-day-num">GÜN ${rw.day}</div>
+          <div class="cal-day-icon">${iconHtml}</div>
+          <div class="cal-day-reward">${rw.label}</div>
+          ${isClaimed ? `<span class="cal-check-stamp">${ICONS.checkBadge(16)}</span>` : ''}
+        `;
+      }
+      calendarGridEl.appendChild(card);
+    });
+
+    if (calendarClaimBtn) {
+      calendarClaimBtn.disabled = !claimable;
+      calendarClaimBtn.textContent = claimable
+        ? `GÜN ${todayIdx + 1} ÖDÜLÜNÜ AL!`
+        : 'BUGÜN ALINDI · YARIN GÖRÜŞÜRÜZ!';
+    }
+  }
+
+  function openCalendarModal() {
+    closeRoyalMenu();
+    hideCoachGuide();
+    renderCalendarModal();
+    if (calendarModalEl) calendarModalEl.classList.remove('hidden');
+  }
+
+  function closeCalendarModal() {
+    if (calendarModalEl) calendarModalEl.classList.add('hidden');
+  }
+
+  function claimCalendarReward() {
+    if (!isCalendarClaimableToday()) return;
+    const cal = ensureCalendarState();
+    const idx = (cal.streak || 0) % 7;
+    const rw = DAILY_CALENDAR_REWARDS[idx];
+    cal.streak = (idx + 1) >= 7 ? 7 : (idx + 1);
+    cal.lastClaimKey = getLocalDateKey();
+
+    if (rw.coins) progress.coins = Math.min(999999, (progress.coins || 0) + rw.coins);
+    if (rw.hammer) progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + rw.hammer);
+    if (rw.shuffle) progress.tools.shuffle = Math.min(9, (progress.tools.shuffle || 0) + rw.shuffle);
+    saveProgress();
+
+    playRoyalTrumpet();
+    playGoldCoinDrop();
+    haptic([18, 26, 36], 'success');
+    syncLobbyCoinsUI();
+    syncCalendarAndLeagueBadges();
+    renderToolbelt();
+    renderCalendarModal();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) {
+      renderHomeLobby();
+      triggerLobbyFoxCelebrate(true, 1700);
+    }
+    showToast(`GÜN ${rw.day} ÖDÜLÜ ALINDI!`);
+  }
+
+  // ---- WEEKLY ROYAL LEAGUE ENGINE (Bronze -> Silver -> Gold -> Diamond -> Cosmos) ----
+  const LEAGUE_TIERS = [
+    { key: 'bronze',  name: 'Bronz Ligi',  baseRival: 45,  prizes: [200, 120, 80],  tools: [0, 0] },
+    { key: 'silver',  name: 'Gümüş Ligi',  baseRival: 85,  prizes: [300, 180, 120], tools: [1, 0] },
+    { key: 'gold',    name: 'Altın Ligi',  baseRival: 140, prizes: [450, 260, 160], tools: [1, 1] },
+    { key: 'diamond', name: 'Elmas Ligi',  baseRival: 210, prizes: [650, 380, 240], tools: [2, 1] },
+    { key: 'cosmos',  name: 'Kozmos Ligi', baseRival: 300, prizes: [1000, 600, 350], tools: [2, 2] }
+  ];
+
+  const LEAGUE_RIVAL_NAMES = [
+    'AltınTilki', 'ZeynepK', 'Kağan3D', 'ElifM', 'MertV', 'SelinAy', 'ArdaKral',
+    'DefneB', 'CanerPro', 'NehirS', 'BoraT', 'İremY', 'KeremX', 'AsyaG',
+    'Emirhan', 'MiraK', 'TunaR', 'EceN', 'KuzeyV', 'LinaZ'
+  ];
+
+  function getIsoWeekInfo(now = new Date()) {
+    const tmp = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+    const weekKey = `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+
+    // Calculate hours elapsed since Monday 00:00 local time & remaining until next Monday 00:00
+    const localDay = now.getDay() === 0 ? 6 : now.getDay() - 1; // 0=Mon..6=Sun
+    const hoursElapsed = localDay * 24 + now.getHours() + now.getMinutes() / 60;
+    const totalWeekHours = 168;
+    const remHours = Math.max(1, Math.ceil(totalWeekHours - hoursElapsed));
+    const remDays = Math.floor(remHours / 24);
+    const remH = remHours % 24;
+    return {
+      weekKey,
+      weekFrac: Math.max(0.10, Math.min(1.0, hoursElapsed / totalWeekHours)),
+      countdownText: remDays > 0 ? `${remDays}g ${remH}s` : `${remH} saat`
+    };
+  }
+
+  function buildLeagueStandings(weekKey, tierIdx, myTrophies, weekFrac) {
+    const tier = LEAGUE_TIERS[Math.max(0, Math.min(LEAGUE_TIERS.length - 1, tierIdx))];
+    let hash = 2166136261;
+    const seedStr = `${weekKey}|${tierIdx}`;
+    for (let i = 0; i < seedStr.length; i++) {
+      hash ^= seedStr.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const rng = () => {
+      hash = (hash + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(hash ^ (hash >>> 15), 1 | hash);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const pool = LEAGUE_RIVAL_NAMES.slice().sort(() => rng() - 0.5).slice(0, 14);
+    const entries = pool.map((name, i) => {
+      const skill = 0.25 + (i / 13) * 1.15 + rng() * 0.22;
+      const pts = Math.max(5, Math.round(tier.baseRival * skill * weekFrac));
+      return { name, trophies: pts, isMe: false };
+    });
+    entries.push({ name: 'Sen (Kraliyet)', trophies: Math.max(0, myTrophies || 0), isMe: true });
+    entries.sort((a, b) => (b.trophies - a.trophies) || (a.isMe ? -1 : 1));
+    entries.forEach((e, idx) => { e.rank = idx + 1; });
+    return entries;
+  }
+
+  function ensureLeagueWeek() {
+    if (!progress.league || typeof progress.league !== 'object') {
+      progress.league = { weekKey: '', tier: 0, trophies: 0, pendingReward: null };
+    }
+    const info = getIsoWeekInfo();
+    const lg = progress.league;
+    if (!lg.weekKey) {
+      lg.weekKey = info.weekKey;
+      saveProgress();
+      return info;
+    }
+    if (lg.weekKey !== info.weekKey) {
+      if (lg.trophies > 0) {
+        const finalBoard = buildLeagueStandings(lg.weekKey, lg.tier, lg.trophies, 1.0);
+        const me = finalBoard.find((x) => x.isMe);
+        const tier = LEAGUE_TIERS[Math.min(LEAGUE_TIERS.length - 1, lg.tier)];
+        if (me && me.rank <= 3) {
+          const promoted = lg.tier < LEAGUE_TIERS.length - 1;
+          lg.pendingReward = {
+            rank: me.rank,
+            tierName: tier.name,
+            coins: tier.prizes[me.rank - 1] || 100,
+            hammer: tier.tools[0] || 0,
+            shuffle: tier.tools[1] || 0,
+            promoted
+          };
+          if (promoted) lg.tier = Math.min(LEAGUE_TIERS.length - 1, lg.tier + 1);
+        }
+      }
+      lg.weekKey = info.weekKey;
+      lg.trophies = 0;
+      saveProgress();
+    }
+    return info;
+  }
+
+  function addLeagueTrophies(pts) {
+    const n = Math.max(0, Math.floor(Number(pts) || 0));
+    if (!n) return;
+    ensureLeagueWeek();
+    progress.league.trophies = (progress.league.trophies || 0) + n;
+    saveProgress();
+    syncCalendarAndLeagueBadges();
+  }
+
+  function syncCalendarAndLeagueBadges() {
+    const calReady = isCalendarClaimableToday();
+    if (lobbyCalendarPipEl) lobbyCalendarPipEl.classList.toggle('hidden', !calReady);
+    if (menuCalendarPipEl) menuCalendarPipEl.classList.toggle('hidden', !calReady);
+
+    const info = ensureLeagueWeek();
+    const lg = progress.league;
+    const tier = LEAGUE_TIERS[Math.min(LEAGUE_TIERS.length - 1, lg.tier || 0)];
+    const standings = buildLeagueStandings(info.weekKey, lg.tier || 0, lg.trophies || 0, info.weekFrac);
+    const me = standings.find((x) => x.isMe);
+    if (lobbyLeagueIconEl) lobbyLeagueIconEl.innerHTML = ICONS.leagueShield(tier.key, 26);
+    if (lobbyLeagueRankTagEl) lobbyLeagueRankTagEl.textContent = me ? `#${me.rank}` : 'LİG';
+    if (lobbyLeaguePipEl) lobbyLeaguePipEl.classList.toggle('hidden', !lg.pendingReward);
+  }
+
+  function renderLeagueModal() {
+    if (!leagueBoardEl) return;
+    const info = ensureLeagueWeek();
+    const lg = progress.league;
+    const tier = LEAGUE_TIERS[Math.min(LEAGUE_TIERS.length - 1, lg.tier || 0)];
+    const standings = buildLeagueStandings(info.weekKey, lg.tier || 0, lg.trophies || 0, info.weekFrac);
+    const me = standings.find((x) => x.isMe) || { rank: 15, trophies: 0 };
+
+    if (leagueRibbonEl) leagueRibbonEl.textContent = 'HAFTALIK KRALİYET LİGİ';
+    if (leagueTierIconEl) leagueTierIconEl.innerHTML = ICONS.leagueShield(tier.key, 32);
+    if (leagueTierTitleEl) leagueTierTitleEl.textContent = tier.name;
+    if (leagueCountdownEl) leagueCountdownEl.textContent = `Hafta bitimine: ${info.countdownText}`;
+    if (leaguePrizeLineEl) {
+      const nextNote = lg.tier < LEAGUE_TIERS.length - 1 ? 'İlk 3 Üst Lige Çıkar · ' : 'Zirve Ligi · ';
+      leaguePrizeLineEl.textContent = `${nextNote}1. Ödül: ${tier.prizes[0]} Altın`;
+    }
+    if (leagueMyRankNumEl) leagueMyRankNumEl.textContent = `#${me.rank}`;
+
+    if (leagueRewardBannerEl && leagueRewardTextEl) {
+      if (lg.pendingReward) {
+        const pr = lg.pendingReward;
+        leagueRewardTextEl.textContent = `${pr.tierName} #${pr.rank}! +${pr.coins} Altın hazır!`;
+        leagueRewardBannerEl.classList.remove('hidden');
+      } else {
+        leagueRewardBannerEl.classList.add('hidden');
+      }
+    }
+
+    leagueBoardEl.innerHTML = '';
+    standings.forEach((entry, idx) => {
+      if (idx === 3) {
+        const div = document.createElement('div');
+        div.className = 'league-promo-divider';
+        div.textContent = lg.tier < LEAGUE_TIERS.length - 1 ? 'YÜKSELME & ÖDÜL BÖLGESİ' : 'İLK 3 ÖDÜL BÖLGESİ';
+        leagueBoardEl.appendChild(div);
+      }
+      const row = document.createElement('div');
+      row.className = `league-row${entry.isMe ? ' is-me' : ''}${entry.rank <= 3 ? ' is-top3' : ''}`;
+      const rankCls = entry.rank <= 3 ? ` r-${entry.rank}` : '';
+      const prizeHtml = entry.rank <= 3
+        ? `<span class="league-row-prize">${ICONS.coin(12)}<span>${tier.prizes[entry.rank - 1]}</span></span>`
+        : '';
+      row.innerHTML = `
+        <span class="league-rank-badge${rankCls}">${entry.rank}</span>
+        <span class="league-player-name">${entry.name}</span>
+        ${prizeHtml}
+        <span class="league-trophy-val">${ICONS.trophy(14)}<span>${entry.trophies}</span></span>
+      `;
+      leagueBoardEl.appendChild(row);
+    });
+  }
+
+  function openLeagueModal() {
+    closeRoyalMenu();
+    hideCoachGuide();
+    renderLeagueModal();
+    if (leagueModalEl) leagueModalEl.classList.remove('hidden');
+  }
+
+  function closeLeagueModal() {
+    if (leagueModalEl) leagueModalEl.classList.add('hidden');
+  }
+
+  function claimLeagueReward() {
+    ensureLeagueWeek();
+    const pr = progress.league.pendingReward;
+    if (!pr) return;
+    progress.coins = Math.min(999999, (progress.coins || 0) + (pr.coins || 0));
+    if (pr.hammer) progress.tools.hammer = Math.min(9, (progress.tools.hammer || 0) + pr.hammer);
+    if (pr.shuffle) progress.tools.shuffle = Math.min(9, (progress.tools.shuffle || 0) + pr.shuffle);
+    progress.league.pendingReward = null;
+    saveProgress();
+
+    playRoyalTrumpet();
+    playGoldCoinDrop();
+    haptic([20, 30, 42], 'success');
+    syncLobbyCoinsUI();
+    syncCalendarAndLeagueBadges();
+    renderToolbelt();
+    renderLeagueModal();
+    if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) renderHomeLobby();
+    showToast(`LİG ÖDÜLÜ ALINDI! +${pr.coins} ALTIN!`);
+  }
+
+  // ---- INTERACTIVE FIRST-3-LEVELS GUIDED HAND-POINTER ONBOARDING COACH ----
+  let activeCoachMode = null;
+
+  function hideCoachGuide() {
+    activeCoachMode = null;
+    if (coachLayerEl) coachLayerEl.classList.add('hidden');
+  }
+
+  function dismissCoach(stepKey) {
+    if (!progress.onboarding) progress.onboarding = { swipe: false, booster: false, scepter: false };
+    if (!progress.onboarding[stepKey]) {
+      progress.onboarding[stepKey] = true;
+      saveProgress();
+    }
+    if (activeCoachMode === stepKey) hideCoachGuide();
+  }
+
+  function findBestCoachSwipeDir() {
+    const dirs = ['right', 'left', 'down', 'up'];
+    let bestDir = 'right';
+    let bestScore = -1;
+    for (let d = 0; d < dirs.length; d++) {
+      const dir = dirs[d];
+      let score = 0;
+      for (let lineIdx = 0; lineIdx < SIZE; lineIdx++) {
+        const line = [];
+        for (let i = 0; i < SIZE; i++) {
+          const r = dir === 'left' || dir === 'right' ? lineIdx : (dir === 'up' ? i : SIZE - 1 - i);
+          const c = dir === 'left' ? i : dir === 'right' ? SIZE - 1 - i : lineIdx;
+          line.push(grid[r][c]);
+        }
+        const mob = [];
+        for (let i = 0; i < SIZE; i++) {
+          const t = line[i];
+          if (isTileAnchored(t)) {
+            if (mob.length >= 2) {
+              for (let k = 0; k < mob.length - 1; k++) {
+                if (mob[k].kind === 'gem' && mob[k + 1].kind === 'gem' && mob[k].color === mob[k + 1].color) score += 3;
+              }
+            }
+            mob.length = 0;
+          } else if (t) {
+            mob.push(t);
+          }
+        }
+        for (let k = 0; k < mob.length - 1; k++) {
+          if (mob[k].kind === 'gem' && mob[k + 1].kind === 'gem' && mob[k].color === mob[k + 1].color) score += 3;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestDir = dir;
+      }
+    }
+    return bestDir;
+  }
+
+  function updateCoachGuide() {
+    if (!coachLayerEl || !coachHandEl || !sceneEl) return;
+    if (
+      levelStatus !== 'playing' || isDailyMode || isEndlessMode || duelTarget ||
+      isBoardObscured() ||
+      (overlayEl && !overlayEl.classList.contains('hidden')) ||
+      (tutorialOverlayEl && !tutorialOverlayEl.classList.contains('hidden')) ||
+      (preLevelOverlayEl && !preLevelOverlayEl.classList.contains('hidden'))
+    ) {
+      hideCoachGuide();
+      return;
+    }
+
+    if (!progress.onboarding) progress.onboarding = { swipe: false, booster: false, scepter: false };
+    const sr = stageWrap.getBoundingClientRect();
+    const wr = sceneEl.getBoundingClientRect();
+    if (sr.width < 40 || wr.width < 40) return;
+
+    // Step 1 (Level 1): Interactive Directional Hand Swipe directly on the 3D Board!
+    if (levelDef.id === 1 && !progress.onboarding.swipe && movesUsed === 0) {
+      const dir = findBestCoachSwipeDir();
+      const cx = (sr.left - wr.left) + sr.width * 0.50;
+      const cy = (sr.top - wr.top) + sr.height * 0.46;
+      const dist = 76;
+      const dx = dir === 'right' ? dist : dir === 'left' ? -dist : 0;
+      const dy = dir === 'down' ? dist : dir === 'up' ? -dist : 0;
+      const startX = cx - dx * 0.52;
+      const startY = cy - dy * 0.52;
+      const angleDeg = dir === 'right' ? 0 : dir === 'left' ? 180 : dir === 'down' ? 90 : -90;
+
+      activeCoachMode = 'swipe';
+      coachBannerEl.textContent = dir === 'right' ? 'Sağa kaydır, aynı renkleri çarpıştır!'
+        : dir === 'left' ? 'Sola kaydır, aynı renkleri çarpıştır!'
+        : dir === 'down' ? 'Aşağı kaydır, aynı renkleri çarpıştır!'
+        : 'Yukarı kaydır, aynı renkleri çarpıştır!';
+      coachBannerEl.style.top = `${Math.max(106, (sr.top - wr.top) - 18)}px`;
+      coachPulseEl.classList.add('hidden');
+      coachSwipeTrackEl.classList.remove('hidden');
+      coachSwipeTrackEl.style.left = `${startX}px`;
+      coachSwipeTrackEl.style.top = `${startY}px`;
+      coachSwipeTrackEl.style.transform = `translateY(-50%) rotate(${angleDeg}deg)`;
+      coachHandEl.className = 'coach-hand mode-swipe';
+      coachHandEl.style.left = `${startX - 14}px`;
+      coachHandEl.style.top = `${startY - 6}px`;
+      coachHandEl.style.setProperty('--swipe-dx', `${dx}px`);
+      coachHandEl.style.setProperty('--swipe-dy', `${dy}px`);
+      coachLayerEl.classList.remove('hidden');
+      return;
+    }
+
+    // Step 2 (Levels 1-4): First Booster Spotlight + Tapping Finger right on the 3D Booster!
+    if (levelDef.id <= 4 && !progress.onboarding.booster) {
+      let bPos = null;
+      for (let r = 0; r < SIZE && !bPos; r++) {
+        for (let c = 0; c < SIZE && !bPos; c++) {
+          if (isBooster(grid[r][c])) bPos = { r, c };
+        }
+      }
+      if (bPos) {
+        const wPt = cellXZ(bPos.r, bPos.c);
+        const scr = renderer.projectWorldPoint(wPt.x, HALF_S, wPt.z);
+        if (scr) {
+          const tx = (sr.left - wr.left) + scr.x;
+          const ty = (sr.top - wr.top) + scr.y;
+          activeCoachMode = 'booster';
+          coachBannerEl.textContent = 'Güçlendiriciye dokun ve patlat!';
+          coachBannerEl.style.top = `${Math.max(106, (sr.top - wr.top) - 18)}px`;
+          coachSwipeTrackEl.classList.add('hidden');
+          coachPulseEl.classList.remove('hidden');
+          coachPulseEl.style.left = `${tx}px`;
+          coachPulseEl.style.top = `${ty}px`;
+          coachHandEl.className = 'coach-hand mode-tap';
+          coachHandEl.style.left = `${tx - 12}px`;
+          coachHandEl.style.top = `${ty + 2}px`;
+          coachLayerEl.classList.remove('hidden');
+          return;
+        }
+      }
+    }
+
+    // Step 3 (Levels 1-6): First Royal Fox Scepter Ready Spotlight directly on #scepterOrbBtn!
+    if (levelDef.id <= 6 && !progress.onboarding.scepter && kingReady && scepterOrbBtn) {
+      const br = scepterOrbBtn.getBoundingClientRect();
+      if (br.width > 10) {
+        const tx = (br.left + br.width * 0.5) - wr.left;
+        const ty = (br.top + br.height * 0.5) - wr.top;
+        activeCoachMode = 'scepter';
+        coachBannerEl.textContent = 'Altın Asa doldu — dokun ve ateşle!';
+        coachBannerEl.style.top = `${Math.max(106, ty - 92)}px`;
+        coachSwipeTrackEl.classList.add('hidden');
+        coachPulseEl.classList.remove('hidden');
+        coachPulseEl.style.left = `${tx}px`;
+        coachPulseEl.style.top = `${ty}px`;
+        coachHandEl.className = 'coach-hand mode-tap';
+        coachHandEl.style.left = `${tx - 12}px`;
+        coachHandEl.style.top = `${ty + 4}px`;
+        coachLayerEl.classList.remove('hidden');
+        return;
+      }
+    }
+
+    hideCoachGuide();
+  }
+
   // ---- Animation Loop & Draw Queue Assembly ----
   function easeRoll(t) {
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 
   function hasLiveAnimatedTile() {
-    if (levelDef && levelDef.portals && levelDef.portals.length) return true;
+    if (levelDef && ((levelDef.portals && levelDef.portals.length) || (levelDef.goldTiles && levelDef.goldTiles.length))) return true;
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const t = grid[r][c];
@@ -6739,6 +7620,7 @@
   const _animatedIds = new Set();
   const _drawQueue = [];
   const _ovPortals = [];
+  const _ovGoldTiles = [];
   const _ovRelicExits = [];
   const _ovRelicBadges = [];
   const _ovCountdowns = [];
@@ -6747,6 +7629,7 @@
   const _ovJokerGems = [];
   const _vfxOverlays = {
     portals: _ovPortals,
+    goldTiles: _ovGoldTiles,
     relicExits: _ovRelicExits,
     relicBadges: _ovRelicBadges,
     countdowns: _ovCountdowns,
@@ -6794,7 +7677,7 @@
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const tile = grid[r][c];
-        if (!tile || _animatedIds.has(tile.id)) continue;
+        if (!tile || tile.kind === 'hole' || _animatedIds.has(tile.id)) continue;
         _drawQueue.push(makeStaticPose(r, c, tile));
       }
     }
@@ -6814,6 +7697,8 @@
       tiltX, tiltZ, shakeX, shakeY,
       timeSec: now * 0.001,
       cellXZ,
+      holes: levelDef ? levelDef.holes : null,
+      goldTiles: levelDef ? levelDef.goldTiles : null,
       drawQueue,
       shardAnims,
       ringAnims,
@@ -6826,6 +7711,15 @@
         const pr = levelDef.portals[i][0], pc = levelDef.portals[i][1];
         const p = cellXZ(pr, pc);
         _ovPortals.push({ x: p.x, z: p.z, occupied: Boolean(grid[pr] && grid[pr][pc]) });
+      }
+    }
+    _ovGoldTiles.length = 0;
+    if (levelDef && levelDef.goldTiles) {
+      for (let i = 0; i < levelDef.goldTiles.length; i++) {
+        const gr = levelDef.goldTiles[i][0], gc = levelDef.goldTiles[i][1];
+        if (isHole(gr, gc)) continue;
+        const p = cellXZ(gr, gc);
+        _ovGoldTiles.push({ x: p.x, z: p.z, occupied: Boolean(grid[gr] && grid[gr][gc]) });
       }
     }
     let hasRelic = false;
@@ -7159,6 +8053,14 @@
 
   // ---- Input Controls (Keyboard, Pointer Swipe + Tap-on-Booster, King Scepter Tap) ----
   window.addEventListener('keydown', (e) => {
+    if (calendarModalEl && !calendarModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeCalendarModal();
+      return;
+    }
+    if (leagueModalEl && !leagueModalEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeLeagueModal();
+      return;
+    }
     if (throneHallModalEl && !throneHallModalEl.classList.contains('hidden')) {
       if (e.key === 'Escape') closeThroneHallModal();
       return;
@@ -7399,6 +8301,43 @@
   if (menuEndlessBtn) {
     menuEndlessBtn.addEventListener('click', () => startEndlessMarathon());
   }
+  if (menuCalendarBtn) {
+    menuCalendarBtn.addEventListener('click', () => openCalendarModal());
+  }
+  if (menuLeagueBtn) {
+    menuLeagueBtn.addEventListener('click', () => openLeagueModal());
+  }
+  if (lobbyCoinChipBtn) {
+    lobbyCoinChipBtn.addEventListener('click', () => openCalendarModal());
+  }
+  if (lobbyCalendarBtn) {
+    lobbyCalendarBtn.addEventListener('click', () => openCalendarModal());
+  }
+  if (lobbyLeagueBtn) {
+    lobbyLeagueBtn.addEventListener('click', () => openLeagueModal());
+  }
+  if (calendarCloseBtn) {
+    calendarCloseBtn.addEventListener('click', () => closeCalendarModal());
+  }
+  if (calendarModalEl) {
+    calendarModalEl.addEventListener('click', (e) => {
+      if (e.target === calendarModalEl) closeCalendarModal();
+    });
+  }
+  if (calendarClaimBtn) {
+    calendarClaimBtn.addEventListener('click', () => claimCalendarReward());
+  }
+  if (leagueCloseBtn) {
+    leagueCloseBtn.addEventListener('click', () => closeLeagueModal());
+  }
+  if (leagueModalEl) {
+    leagueModalEl.addEventListener('click', (e) => {
+      if (e.target === leagueModalEl) closeLeagueModal();
+    });
+  }
+  if (leagueClaimBtn) {
+    leagueClaimBtn.addEventListener('click', () => claimLeagueReward());
+  }
   if (wardrobeCloseBtn) {
     wardrobeCloseBtn.addEventListener('click', () => closeWardrobeModal());
   }
@@ -7587,6 +8526,7 @@
     if (vfx.invalidateLayout) vfx.invalidateLayout();
     if (!isBoardObscured()) renderNow();
     syncArenaBubblePlacement(arenaFoxX);
+    if (activeCoachMode) updateCoachGuide();
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !isBoardObscured()) {
@@ -7611,6 +8551,14 @@
   if (menuQuestsIconEl) menuQuestsIconEl.innerHTML = ICONS.questScroll(18);
   if (menuWardrobeIconEl) menuWardrobeIconEl.innerHTML = ICONS.wardrobe(18);
   if (menuEndlessIconEl) menuEndlessIconEl.innerHTML = ICONS.marathon(18);
+  if (menuCalendarIconEl) menuCalendarIconEl.innerHTML = ICONS.calendarGift(18);
+  if (menuLeagueIconEl) menuLeagueIconEl.innerHTML = ICONS.leagueShield('gold', 18);
+  if (lobbyCoinIconEl) lobbyCoinIconEl.innerHTML = ICONS.coin(17);
+  if (lobbyCalendarIconEl) lobbyCalendarIconEl.innerHTML = ICONS.calendarGift(26);
+  if (lobbyLeagueIconEl) lobbyLeagueIconEl.innerHTML = ICONS.leagueShield('bronze', 26);
+  if (calendarCloseBtn) calendarCloseBtn.innerHTML = ICONS.close(14);
+  if (leagueCloseBtn) leagueCloseBtn.innerHTML = ICONS.close(14);
+  if (coachHandEl) coachHandEl.innerHTML = ICONS.handPointer(48);
   if (lobbyWardrobeIconEl) lobbyWardrobeIconEl.innerHTML = ICONS.wardrobe(13);
   if (hallPinChestIconEl) hallPinChestIconEl.innerHTML = ICONS.chest(14);
   if (wardrobeCloseBtn) wardrobeCloseBtn.innerHTML = ICONS.close(14);
@@ -7656,8 +8604,12 @@
 
 
   // ---- Boot ----
+  initCapacitorNative();
   loadProgress();
   ensureQuestsState();
+  ensureLeagueWeek();
+  syncLobbyCoinsUI();
+  syncCalendarAndLeagueBadges();
   applyFoxSkin(progress.foxSkin);
   renderer.init();
   updateSoundButton();

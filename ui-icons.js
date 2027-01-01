@@ -909,6 +909,86 @@
         <path d="M10.2 6.2C6.4 6.2 3.8 8.8 3.8 12C3.8 15.2 6.4 17.8 10.2 17.8C13.8 17.8 16.2 14.4 18 12C19.8 9.6 22.2 6.2 25.8 6.2C29.6 6.2 32.2 8.8 32.2 12C32.2 15.2 29.6 17.8 25.8 17.8C22.2 17.8 19.8 14.4 18 12C16.2 9.6 13.8 6.2 10.2 6.2Z" stroke="#4D1A04" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M10.2 6.2C6.4 6.2 3.8 8.8 3.8 12C3.8 15.2 6.4 17.8 10.2 17.8C13.8 17.8 16.2 14.4 18 12C19.8 9.6 22.2 6.2 25.8 6.2C29.6 6.2 32.2 8.8 32.2 12C32.2 15.2 29.6 17.8 25.8 17.8C22.2 17.8 19.8 14.4 18 12C16.2 9.6 13.8 6.2 10.2 6.2Z" stroke="url(#${g})" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
+    },
+
+    // Embossed Burnished Gold Royal Coin with Beveled Crown Crest
+    coin(size = 20) {
+      const g1 = uid('cnO'), g2 = uid('cnI');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF5B8"/><stop offset="48%" stop-color="#F6B828"/><stop offset="100%" stop-color="#B86008"/>
+          </linearGradient>
+          <linearGradient id="${g2}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFE270"/><stop offset="100%" stop-color="#D47B0A"/>
+          </linearGradient>
+        </defs>
+        <circle cx="16" cy="16" r="13.5" fill="url(#${g1})" stroke="#4D2105" stroke-width="2.4"/>
+        <circle cx="16" cy="16" r="9.6" fill="url(#${g2})" stroke="#8C4606" stroke-width="1.4"/>
+        <path d="M10.5 19.5L9.5 13L13.2 15.4L16 11.2L18.8 15.4L22.5 13L21.5 19.5H10.5Z" fill="#FFF8D0" stroke="#5C2806" stroke-width="1.3" stroke-linejoin="round"/>
+        <ellipse cx="12.5" cy="9.5" rx="3.4" ry="1.4" transform="rotate(-24 12.5 9.5)" fill="#FFFFFF" opacity="0.58"/>
+      </svg>`;
+    },
+
+    // Sculpted 7-Day Royal Gift Box / Login Calendar Crest
+    calendarGift(size = 24) {
+      const gR = uid('cgR'), gG = uid('cgG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gR}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F85469"/><stop offset="100%" stop-color="#A8132B"/>
+          </linearGradient>
+          <linearGradient id="${gG}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFF5B3"/><stop offset="55%" stop-color="#F6B828"/><stop offset="100%" stop-color="#C66D06"/>
+          </linearGradient>
+        </defs>
+        <rect x="6" y="15" width="24" height="16" rx="3.6" fill="url(#${gR})" stroke="#4A0D18" stroke-width="2.2"/>
+        <rect x="4.5" y="11" width="27" height="6.2" rx="2.4" fill="url(#${gR})" stroke="#4A0D18" stroke-width="2.2"/>
+        <rect x="15.2" y="11" width="5.6" height="20" fill="url(#${gG})" stroke="#4A0D18" stroke-width="1.6"/>
+        <path d="M18 11C14.5 11 10.5 9 11 6.2C11.5 3.6 15.6 4.8 18 8.8C20.4 4.8 24.5 3.6 25 6.2C25.5 9 21.5 11 18 11Z" fill="url(#${gG})" stroke="#4A0D18" stroke-width="2" stroke-linejoin="round"/>
+      </svg>`;
+    },
+
+    // Heraldic Weekly Royal League Tier Shield (bronze | silver | gold | diamond | cosmos)
+    leagueShield(tier = 'gold', size = 26) {
+      const g = uid('lgS'), gRim = uid('lgR');
+      const pal = {
+        bronze:  { hi: '#F4B684', mid: '#C26D32', low: '#6B3012', rim: '#FBD5A8', gem: '#F97316' },
+        silver:  { hi: '#F1F5F9', mid: '#94A3B8', low: '#475569', rim: '#FFFFFF', gem: '#38BDF8' },
+        gold:    { hi: '#FFF3A8', mid: '#F5B82E', low: '#A85C06', rim: '#FFF8D0', gem: '#E11D38' },
+        diamond: { hi: '#E0F7FF', mid: '#38BDF8', low: '#1D4ED8', rim: '#BAE6FD', gem: '#F472B6' },
+        cosmos:  { hi: '#F5D0FE', mid: '#9333EA', low: '#312E81', rim: '#FDE047', gem: '#FDE047' }
+      }[tier] || { hi: '#FFF3A8', mid: '#F5B82E', low: '#A85C06', rim: '#FFF8D0', gem: '#E11D38' };
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 38" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${pal.hi}"/><stop offset="52%" stop-color="${pal.mid}"/><stop offset="100%" stop-color="${pal.low}"/>
+          </linearGradient>
+          <linearGradient id="${gRim}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${pal.rim}"/><stop offset="100%" stop-color="${pal.low}"/>
+          </linearGradient>
+        </defs>
+        <path d="M18 3L31 7.8V18.2C31 26.2 25.2 31.8 18 35C10.8 31.8 5 26.2 5 18.2V7.8L18 3Z" fill="url(#${g})" stroke="#2C1306" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M18 6.4L27.8 10V18.2C27.8 24.4 23.4 28.9 18 31.5C12.6 28.9 8.2 24.4 8.2 18.2V10L18 6.4Z" stroke="url(#${gRim})" stroke-width="1.7" opacity="0.88"/>
+        <path d="M18 11.5L20.4 16.4L25.8 17.2L21.9 21L22.8 26.3L18 23.8L13.2 26.3L14.1 21L10.2 17.2L15.6 16.4L18 11.5Z" fill="${pal.gem}" stroke="#3B1306" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M18 13.8L19.4 17.2L18 18.2L16.6 17.2Z" fill="#FFFFFF" opacity="0.72"/>
+      </svg>`;
+    },
+
+    // Handcrafted Royal Gloved Pointing Hand (For Interactive First-3-Levels Onboarding!)
+    handPointer(size = 44) {
+      const g = uid('hpG');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 48 52" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFFDF8"/><stop offset="65%" stop-color="#F6E9D2"/><stop offset="100%" stop-color="#DFC49A"/>
+          </linearGradient>
+        </defs>
+        <path d="M18.5 7C18.5 4.2 20.6 2.5 22.8 2.5C25 2.5 27.1 4.2 27.1 7V20.5H29.4C31.5 20.5 33.2 22 33.5 23.8H35.5C37.5 23.8 39.2 25.3 39.5 27.2H40.4C42.4 27.2 44 28.8 44 30.8V36.4C44 43.2 38.4 48.5 31.2 48.5H23.2C18.6 48.5 14.8 46.1 12.2 42.2L6.8 33.8C5.4 31.6 6 28.6 8.2 27.2C10.2 25.9 13 26.6 14.4 28.6L18.5 33.6V7Z" fill="url(#${g})" stroke="#3E1E08" stroke-width="3.0" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M27.1 20.5V28.5M33.5 23.8V30.5M39.5 27.2V32.5" stroke="#8C6239" stroke-width="2.1" stroke-linecap="round"/>
+        <rect x="17" y="42.5" width="21" height="5.5" rx="2.7" fill="#F5B82E" stroke="#3E1E08" stroke-width="2.2"/>
+        <circle cx="22.8" cy="7.5" r="2.2" fill="#FFFFFF" opacity="0.8"/>
+      </svg>`;
     }
   };
 })();

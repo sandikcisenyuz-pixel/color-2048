@@ -1317,6 +1317,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
     const hasBoardOverlays = overlays && (
       (overlays.portals && overlays.portals.length) ||
+      (overlays.goldTiles && overlays.goldTiles.length) ||
       (overlays.relicExits && overlays.relicExits.length) ||
       (overlays.relicBadges && overlays.relicBadges.length) ||
       (overlays.countdowns && overlays.countdowns.length) ||
@@ -1683,6 +1684,30 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
     // 10) LIVE 3D-PROJECTED BOARD MECHANIC OVERLAYS (BLAST PREVIEW, PORTALS, RELICS, BOMB FUSES, ELECTRIC ARCS, JOKER GLINTS!)
     if (overlays) {
+      if (overlays.goldTiles && overlays.goldTiles.length) {
+        const pulse = 0.82 + 0.18 * Math.sin(now * 0.0055);
+        overlays.goldTiles.forEach((gt) => {
+          if (gt.occupied) return;
+          const p = projectWorldPoint(gt.x, 0.03, gt.z);
+          if (!p) return;
+          const sz = Math.max(11, Math.min(17, cw * 0.042));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.globalAlpha = 0.94 * pulse;
+          ctx.font = `700 ${Math.round(sz)}px Fredoka, Nunito, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#3B1B04';
+          ctx.lineWidth = 3.6;
+          ctx.strokeText('x2', 0, 0);
+          ctx.fillStyle = '#FFF5B8';
+          ctx.fillText('x2', 0, 0);
+          drawStar4(ctx, sz * 0.95, -sz * 0.65, 4.8 * pulse, 1.3, now * 0.004, '#FFF8D0', 0.85 * pulse);
+          ctx.restore();
+        });
+      }
+
       if (overlays.blastPreview && overlays.blastPreview.cells && overlays.blastPreview.cells.length) {
         const bp = overlays.blastPreview;
         const pulse = 0.72 + 0.28 * Math.sin(now * 0.011);

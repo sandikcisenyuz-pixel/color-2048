@@ -2720,7 +2720,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     }
   `;
 
-  // uMode: 0.0 = soft shadow, 1.0 = recessed grid slot, 2.0 = shockwave ring, 3.0 = glowing laser beam bar
+  // uMode: 0.0 = soft shadow, 1.0 = recessed grid slot, 2.0 = shockwave ring, 3.0 = glowing laser beam bar,
+  //        4.0 = carved void-chasm hole, 5.0 = illuminated brushed-gold x2 floor tile!
   const quadFS = `
     #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
@@ -2760,13 +2761,43 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         float goldCore = 1.0 - smoothstep(0.0, 0.045, d);
         vec3 ringCol = mix(uColor, vec3(1.0, 0.90, 0.52), goldCore * 0.58);
         gl_FragColor = vec4(ringCol * ring, ring);
-      } else {
+      } else if (uMode < 3.5) {
         // Blazing energy beam bar (horizontal or vertical depending on model scale)
         float core = 1.0 - smoothstep(0.0, 0.45, abs(vUV.y));
         float glow = 1.0 - smoothstep(0.0, 0.98, abs(vUV.y));
         float endFade = 1.0 - smoothstep(0.82, 1.0, abs(vUV.x));
         vec3 col = mix(uColor, vec3(1.0, 0.99, 0.92), core * 0.82);
         float a = glow * endFade * uAlpha;
+        gl_FragColor = vec4(col * a, a);
+      } else if (uMode < 4.5) {
+        // Carved sunken void chasm hole (impassable temple pit cutout)
+        float d = sdRoundBox(vUV, vec2(0.95, 0.95), 0.24);
+        float mask = 1.0 - smoothstep(-0.016, 0.016, d);
+        if (mask < 0.01) discard;
+        float innerPit = 1.0 - smoothstep(-0.18, -0.10, d);
+        float rimLit = smoothstep(-0.11, -0.02, d) * smoothstep(-0.4, 0.75, vUV.y + vUV.x * 0.45);
+        float diag = smoothstep(0.55, 0.92, sin((vUV.x - vUV.y) * 20.0) * 0.5 + 0.5) * 0.055;
+        vec3 abyss = vec3(0.024, 0.020, 0.032) + vec3(diag);
+        vec3 wallCol = mix(uColor * 0.48, uBorderColor * 0.62, rimLit);
+        vec3 col = mix(wallCol, abyss, innerPit);
+        float a = mask * 0.99;
+        gl_FragColor = vec4(col * a, a);
+      } else {
+        // Illuminated brushed-gold x2 multiplier floor tile with animated specular glint!
+        float d = sdRoundBox(vUV, vec2(0.94, 0.94), 0.26);
+        float mask = 1.0 - smoothstep(-0.018, 0.018, d);
+        if (mask < 0.01) discard;
+        float outerRim = smoothstep(-0.12, -0.02, d);
+        float innerTrim = 1.0 - smoothstep(0.0, 0.042, abs(sdRoundBox(vUV, vec2(0.72, 0.72), 0.16)));
+        float sweepPos = fract(uBlur * 0.32) * 3.4 - 1.7;
+        float glint = exp(-pow((vUV.x + vUV.y * 0.7 - sweepPos) * 4.2, 2.0));
+        float pulse = 0.86 + 0.14 * sin(uBlur * 3.6);
+        vec3 baseGold = mix(vec3(0.56, 0.35, 0.07), vec3(0.95, 0.74, 0.22), 0.55 - vUV.y * 0.26);
+        vec3 rimGold = vec3(1.0, 0.90, 0.48) * pulse;
+        vec3 col = mix(baseGold, rimGold, outerRim * 0.88);
+        col = mix(col, vec3(1.0, 0.96, 0.72), innerTrim * 0.72);
+        col += vec3(1.0, 0.97, 0.82) * glint * 0.34;
+        float a = mask * 0.99;
         gl_FragColor = vec4(col * a, a);
       }
     }
@@ -3766,21 +3797,36 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         mat4MultiplyInto(boardRot, mat4TRSInto(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
         drawMeshGL(boardMeshGL, _mModel, world.boardRgb, -1.0, 0, 0);
 
-        // PASS 2: Recessed 4x4 Slots + Contact Shadows + Shockwave Rings
+        // PASS 2: Recessed 4x4 Slots (+ Void Chasm Holes & Illuminated Gold x2 Floor Tiles!)
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         gl.useProgram(quadProg);
         bindQuadGL();
 
-        gl.uniform1f(uQuad.uMode, 1.0);
+        const holeArr = scene.holes || null;
+        const goldArr = scene.goldTiles || null;
+        const isCellInList = (list, rr, cc) => {
+          if (!list) return false;
+          for (let k = 0; k < list.length; k++) {
+            if (list[k][0] === rr && list[k][1] === cc) return true;
+          }
+          return false;
+        };
+
         gl.uniform3fv(uQuad.uColor, world.slotRgb);
         gl.uniform3fv(uQuad.uBorderColor, world.borderRgb);
         gl.uniform1f(uQuad.uAlpha, 0.98);
-        gl.uniform1f(uQuad.uBlur, 0.0);
+        let activeSlotMode = -1;
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
+            const cellMode = isCellInList(holeArr, r, c) ? 4.0 : (isCellInList(goldArr, r, c) ? 5.0 : 1.0);
+            if (cellMode !== activeSlotMode) {
+              gl.uniform1f(uQuad.uMode, cellMode);
+              gl.uniform1f(uQuad.uBlur, cellMode > 4.5 ? timeSec : 0.0);
+              activeSlotMode = cellMode;
+            }
             const p = cellXZ(r, c);
-            mat4MultiplyInto(boardRot, mat4TRSInto(p.x, 0.004, p.z, 0, 0, 0, CUBE_SIDE * 1.02, 1, CUBE_SIDE * 1.02, _mTRS), _mModel);
+            mat4MultiplyInto(boardRot, mat4TRSInto(p.x, cellMode > 4.5 ? 0.007 : 0.004, p.z, 0, 0, 0, CUBE_SIDE * 1.02, 1, CUBE_SIDE * 1.02, _mTRS), _mModel);
             gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           }
@@ -3988,6 +4034,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       ctx2d.restore();
 
       const hs = CUBE_SIDE * 0.45;
+      const holeArr2d = scene.holes || null;
+      const goldArr2d = scene.goldTiles || null;
+      const hasCoord2d = (list, rr, cc) => Boolean(list && list.some((pt) => pt[0] === rr && pt[1] === cc));
       ctx2d.save();
       ctx2d.lineJoin = 'round';
       for (let r = 0; r < SIZE; r++) {
@@ -4000,8 +4049,16 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
             projectPt(boardMVP, p.x - hs, 0.005, p.z + hs, w, h)
           ];
           tracePoly(ctx2d, sp);
-          ctx2d.fillStyle = rgbToCss(world.slotRgb);
-          ctx2d.strokeStyle = rgbToCss(world.borderRgb, 0.85);
+          if (hasCoord2d(holeArr2d, r, c)) {
+            ctx2d.fillStyle = 'rgba(8, 7, 12, 0.96)';
+            ctx2d.strokeStyle = 'rgba(110, 92, 72, 0.55)';
+          } else if (hasCoord2d(goldArr2d, r, c)) {
+            ctx2d.fillStyle = 'rgba(222, 165, 36, 0.92)';
+            ctx2d.strokeStyle = 'rgba(255, 236, 148, 0.96)';
+          } else {
+            ctx2d.fillStyle = rgbToCss(world.slotRgb);
+            ctx2d.strokeStyle = rgbToCss(world.borderRgb, 0.85);
+          }
           ctx2d.lineWidth = Math.max(2, w * 0.008);
           ctx2d.fill();
           ctx2d.stroke();

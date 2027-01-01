@@ -54,7 +54,7 @@
         <div id="royalMenuPanel" class="royal-menu-panel hidden" role="region" aria-label="Oyun Menüsü">
           <div class="menu-top-row">
             <!-- Level Crest Map Button -->
-            <button id="mapBtn" type="button" class="level-crest-btn" title="50 Bölümlük Krallık Haritası">
+            <button id="mapBtn" type="button" class="level-crest-btn" title="500 Bölümlük Krallık Haritası">
               <span id="crestCrownSlot" class="crest-crown-slot"></span>
               <span class="crest-text-col">
                 <span id="levelBadge" class="crest-level-num txt-outline">Bölüm 1</span>
@@ -122,7 +122,7 @@
             </button>
           </div>
 
-          <!-- Royal Fox Wardrobe + Endless Royal Marathon Row inside Menu -->
+          <!-- Royal Fox Wardrobe + Endless Royal Marathon + Calendar + Weekly League inside Menu -->
           <div class="menu-extras-row">
             <button id="menuWardrobeBtn" type="button" class="royal-btn btn-gold menu-wardrobe-btn">
               <span id="menuWardrobeIcon"></span>
@@ -131,6 +131,17 @@
             <button id="menuEndlessBtn" type="button" class="royal-btn btn-red menu-endless-btn">
               <span id="menuEndlessIcon"></span>
               <span class="txt-outline">Maraton</span>
+            </button>
+          </div>
+          <div class="menu-extras-row">
+            <button id="menuCalendarBtn" type="button" class="royal-btn btn-gold menu-calendar-btn">
+              <span id="menuCalendarIcon"></span>
+              <span class="txt-outline">7 Gün</span>
+              <span id="menuCalendarPip" class="palace-ready-pip hidden">!</span>
+            </button>
+            <button id="menuLeagueBtn" type="button" class="royal-btn btn-blue menu-league-btn">
+              <span id="menuLeagueIcon"></span>
+              <span class="txt-outline">Kraliyet Ligi</span>
             </button>
           </div>
 
@@ -283,6 +294,7 @@
           <div id="overlayStars" class="overlay-stars"></div>
           <div id="overlayStreakPill" class="overlay-streak-pill hidden"></div>
           <div id="overlaySubtitle" class="overlay-sub"></div>
+          <button id="overlayContinueBtn" type="button" class="royal-btn btn-gold overlay-continue-btn hidden"></button>
           <button id="overlayHallBtn" type="button" class="royal-btn btn-gold overlay-hall-btn hidden"></button>
           <button id="overlayShareBtn" type="button" class="royal-btn btn-gold overlay-share-btn hidden"></button>
           <div class="overlay-actions">
@@ -376,15 +388,21 @@
           </div>
         </div>
 
-        <!-- Ultra-Clean Minimalist Foreground HUD (Slim Top Bar | 78% Open CGI Palace | 3-Button Bottom Dock!) -->
+        <!-- Ultra-Clean Minimalist Foreground HUD (Slim Top Bar | 78% Open CGI Palace | Bottom Dock!) -->
         <div class="lobby-inner lobby-inner-clean">
-          <!-- Slim Top Resource Strip (Stars | Streak | Tools | Sound) -->
+          <!-- Slim Top Resource Strip (Stars + Gold | Streak + Tools + Sound) -->
           <div class="lobby-top-stack">
             <div class="lobby-topbar">
-              <button id="lobbyRankChip" type="button" class="lobby-pill lobby-star-pill" title="Yıldızlar ve Taht Salonu">
-                <span id="lobbyStarIcon" class="lobby-pill-icon"></span>
-                <span id="lobbyStarsNum" class="lobby-pill-val txt-outline">0</span>
-              </button>
+              <div class="lobby-top-left">
+                <button id="lobbyRankChip" type="button" class="lobby-pill lobby-star-pill" title="Yıldızlar ve Taht Salonu">
+                  <span id="lobbyStarIcon" class="lobby-pill-icon"></span>
+                  <span id="lobbyStarsNum" class="lobby-pill-val txt-outline">0</span>
+                </button>
+                <button id="lobbyCoinChip" type="button" class="lobby-pill lobby-coin-pill" title="Kraliyet Altını (+5 Hamle & Ödüller)">
+                  <span id="lobbyCoinIcon" class="lobby-pill-icon"></span>
+                  <span id="lobbyCoinsNum" class="lobby-pill-val txt-outline">250</span>
+                </button>
+              </div>
               <div class="lobby-top-right">
                 <span id="lobbyStreakChip" class="lobby-pill lobby-streak-pill" title="Galibiyet Serisi">
                   <span id="lobbyFlameIcon" class="lobby-pill-icon"></span>
@@ -399,8 +417,18 @@
             </div>
           </div>
 
-          <!-- Wide-Open 78% Pass-Through CGI Palace Window (Auto-Hiding Fox Speech Only!) -->
+          <!-- Wide-Open 78% Pass-Through CGI Palace Window (Side Event Crests + Auto-Hiding Fox Speech!) -->
           <div id="lobbyCenterStage" class="lobby-center-stage lobby-hall-window">
+            <button id="lobbyCalendarBtn" type="button" class="lobby-side-crest lobby-side-left" title="7 Günlük Giriş Ödülleri">
+              <span id="lobbyCalendarIcon" class="lobby-side-icon"></span>
+              <span class="lobby-side-lbl txt-outline">7 GÜN</span>
+              <span id="lobbyCalendarPip" class="palace-ready-pip hidden">!</span>
+            </button>
+            <button id="lobbyLeagueBtn" type="button" class="lobby-side-crest lobby-side-right" title="Haftalık Kraliyet Ligi">
+              <span id="lobbyLeagueIcon" class="lobby-side-icon"></span>
+              <span id="lobbyLeagueRankTag" class="lobby-side-lbl txt-outline">LİG</span>
+              <span id="lobbyLeaguePip" class="palace-ready-pip hidden">!</span>
+            </button>
             <div id="lobbyKingBubble" class="lobby-king-bubble lobby-bubble-below hidden" role="status" aria-live="polite"></div>
           </div>
 
@@ -482,6 +510,14 @@
           <button id="preLevelStartBtn" type="button" class="royal-btn btn-green prelevel-start-btn txt-outline">BAŞLA!</button>
         </div>
       </div>
+
+      <!-- Interactive First-3-Levels Hand-Pointer Onboarding Coach (Zero Clutter, Pass-Through!) -->
+      <div id="coachLayer" class="coach-layer hidden" aria-hidden="true">
+        <div id="coachBanner" class="coach-banner txt-outline">Aynı renkleri çarpıştır!</div>
+        <div id="coachPulse" class="coach-pulse hidden"></div>
+        <div id="coachSwipeTrack" class="coach-swipe-track hidden"></div>
+        <div id="coachHand" class="coach-hand"></div>
+      </div>
     </div>
   </div>
 
@@ -507,7 +543,7 @@
         </div>
 
         <!-- Iconic Hanging Emerald-Green Royal Power Ribbon -->
-        <button id="bookPowerBanner" type="button" class="grimoire-emerald-ribbon" title="6 Krallık hızlı geçiş">
+        <button id="bookPowerBanner" type="button" class="grimoire-emerald-ribbon" title="10 Krallık hızlı geçiş">
           <span class="emerald-ribbon-fold" aria-hidden="true"></span>
           <span class="emerald-ribbon-top">
             <span id="atlasStarIcon" class="emerald-bolt"></span>
@@ -519,7 +555,7 @@
         </button>
 
         <div class="grimoire-btn-pair">
-          <button id="exploreToggleBtn" type="button" class="grimoire-orb-btn" title="Keşif Modu: Tüm 60 bölümü aç / kapat">
+          <button id="exploreToggleBtn" type="button" class="grimoire-orb-btn" title="Keşif Modu: Tüm 500 bölümü aç / kapat">
             <span id="bookExploreIcon"></span>
             <span id="bookExplorePip" class="grimoire-alert-pip">!</span>
           </button>
@@ -682,6 +718,45 @@
       </div>
 
       <div id="throneHallList" class="hall-upgrade-list"></div>
+    </div>
+  </div>
+
+  <!-- 7-Day Royal Daily Login Rewards Calendar Modal -->
+  <div id="calendarModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="7 Günlük Kraliyet Ödül Takvimi">
+    <div class="royal-dialog calendar-dialog">
+      <button id="calendarCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+      <div class="dialog-ribbon ribbon-boss txt-outline">7 GÜNLÜK ÖDÜL TAKVİMİ</div>
+      <div id="calendarSub" class="calendar-sub">Her gün giriş yap, artan Kraliyet Altını ve araçları kap!</div>
+      <div id="calendarGrid" class="calendar-grid"></div>
+      <button id="calendarClaimBtn" type="button" class="royal-btn btn-green calendar-claim-btn txt-outline">BUGÜNÜN ÖDÜLÜNÜ AL!</button>
+    </div>
+  </div>
+
+  <!-- Weekly Royal League Leaderboard Modal (Bronze -> Cosmos!) -->
+  <div id="leagueModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Haftalık Kraliyet Ligi">
+    <div class="royal-dialog league-dialog">
+      <button id="leagueCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
+      <div id="leagueRibbon" class="dialog-ribbon ribbon-boss txt-outline">HAFTALIK KRALİYET LİGİ</div>
+
+      <div class="league-header-card">
+        <div id="leagueTierIcon" class="league-tier-icon"></div>
+        <div class="league-tier-meta">
+          <div id="leagueTierTitle" class="league-tier-title">Bronz Ligi</div>
+          <div id="leagueCountdown" class="league-countdown">Hafta bitimine: 5g 12s</div>
+          <div id="leaguePrizeLine" class="league-prize-line">İlk 3 Üst Lige Çıkar · 1. Ödül: 200 Altın</div>
+        </div>
+        <div class="league-my-rank-box">
+          <span class="league-my-rank-kicker">SIRA</span>
+          <span id="leagueMyRankNum" class="league-my-rank-num txt-outline">#1</span>
+        </div>
+      </div>
+
+      <div id="leagueRewardBanner" class="league-reward-banner hidden">
+        <span id="leagueRewardText" class="league-reward-text">Geçen haftaki lig ödülün hazır!</span>
+        <button id="leagueClaimBtn" type="button" class="royal-btn btn-green league-claim-btn txt-outline">ÖDÜLÜ AL</button>
+      </div>
+
+      <div id="leagueBoard" class="league-board"></div>
     </div>
   </div>
 

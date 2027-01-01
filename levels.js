@@ -404,16 +404,18 @@ window.KRAL_WORLDS = [
     },
     {
       id: 7, world: 1, name: 'Vaha Işını',
-      tip: 'Yıldırım Işınına dokun, tüm sırayı boydan boya süpürsün!',
+      tip: 'Altın ×2 karelerde patlatılan her küp hedefe ÇİFT sayılır! Yıldırım Işınıyla süpür!',
       colorCount: 4, colors: [1, 2, 4, 5], assist: 0.82, parMoves: 13,
-      objectives: [{ type: 'shell', count: 4 }, { type: 'booster', count: 1 }],
+      goldTiles: [[1, 1], [1, 2]],
+      objectives: [{ type: 'shell', count: 5 }, { type: 'booster', count: 1 }],
       layout: [bh(1, 0), sh(1, 1, 2, 1), sh(1, 2, 5, 1), sh(1, 3, 4, 1), sh(2, 2, 1, 1), c(0, 0, 1), c(3, 1, 5), c(3, 3, 5)]
     },
     {
       id: 8, world: 1, name: 'Saray Avlusu',
-      tip: 'Köşe taş sütunları oynamaz, geniş orta hattan takla attır!',
+      tip: 'Ortadaki Altın ×2 karelerde eşleştirme yaparak hedefleri iki kat hızla topla!',
       colorCount: 4, colors: [1, 2, 4, 5], assist: 0.80, parMoves: 14,
-      objectives: [{ type: 'color', color: 5, count: 7 }, { type: 'color', color: 4, count: 7 }],
+      goldTiles: [[1, 1], [2, 2]],
+      objectives: [{ type: 'color', color: 5, count: 8 }, { type: 'color', color: 4, count: 8 }],
       layout: [p(0, 0), p(3, 3), c(0, 2, 5), c(0, 3, 5), c(1, 1, 4), c(2, 2, 4), c(3, 0, 1), c(3, 1, 2)]
     },
     {
@@ -444,9 +446,10 @@ window.KRAL_WORLDS = [
     },
     {
       id: 12, world: 2, name: 'Kristal Sütunlar',
-      tip: 'İki buzul sütunu arasından kombo geçir!',
+      tip: 'İki buzul sütunu arasından geçip Altın ×2 karelerde kombo patlat!',
       colorCount: 4, colors: [1, 2, 4, 5], assist: 0.78, parMoves: 14,
-      objectives: [{ type: 'color', color: 2, count: 7 }, { type: 'color', color: 5, count: 7 }],
+      goldTiles: [[2, 1], [2, 2]],
+      objectives: [{ type: 'color', color: 2, count: 8 }, { type: 'color', color: 5, count: 8 }],
       layout: [p(1, 1), p(1, 2), c(0, 0, 2), c(0, 3, 2), c(2, 0, 5), c(2, 3, 5), c(3, 1, 4), c(3, 2, 4)]
     },
     {
@@ -473,10 +476,12 @@ window.KRAL_WORLDS = [
     },
     {
       id: 16, world: 2, name: 'Donmuş Koridor',
-      tip: 'İlk 5 renkli meydan okuma! 4’lü bomba kurmaya çalış!',
+      tip: 'YENİ! Köşelerdeki oyuk çukurlar geçilmez — şekilli tahtada çapraz koridoru kullan!',
       colorCount: 5, assist: 0.72, parMoves: 16,
-      objectives: [{ type: 'color', color: 3, count: 7 }, { type: 'color', color: 1, count: 7 }, { type: 'shell', count: 3 }],
-      layout: [p(0, 0), p(3, 3), sh(1, 1, 3, 1), sh(1, 2, 1, 1), sh(2, 2, 4, 1), c(0, 2, 3), c(2, 0, 1), c(3, 1, 5)]
+      holes: [[0, 0], [3, 3]],
+      goldTiles: [[1, 2], [2, 1]],
+      objectives: [{ type: 'color', color: 3, count: 8 }, { type: 'color', color: 1, count: 8 }, { type: 'shell', count: 3 }],
+      layout: [sh(1, 1, 3, 1), sh(1, 2, 1, 1), sh(2, 2, 4, 1), c(0, 2, 3), c(2, 0, 1), c(3, 1, 5)]
     },
     {
       id: 17, world: 2, name: 'Kar Fırtınası Hazine',
@@ -487,10 +492,12 @@ window.KRAL_WORLDS = [
     },
     {
       id: 18, world: 2, name: 'Buz Labirenti',
-      tip: 'Çapraz sütunlar arasında ritmi bul!',
+      tip: 'Buzul yarıklarının arasından ritmi bul, Altın ×2 karelere küp sür!',
       colorCount: 5, assist: 0.68, parMoves: 17,
-      objectives: [{ type: 'shell', count: 5 }, { type: 'color', color: 5, count: 7 }],
-      layout: [p(1, 0), p(2, 3), sh(1, 1, 5, 1), sh(1, 2, 4, 2), sh(2, 1, 1, 1), sh(2, 2, 5, 1), c(0, 1, 5), c(3, 2, 2)]
+      holes: [[1, 0], [2, 3]],
+      goldTiles: [[1, 1], [2, 2]],
+      objectives: [{ type: 'shell', count: 5 }, { type: 'color', color: 5, count: 8 }],
+      layout: [sh(1, 1, 5, 1), sh(1, 2, 4, 2), sh(2, 1, 1, 1), sh(2, 2, 5, 1), c(0, 1, 5), c(3, 2, 2)]
     },
     {
       id: 19, world: 2, name: 'Kristal Havai Fişek',
@@ -534,10 +541,12 @@ window.KRAL_WORLDS = [
     },
     {
       id: 24, world: 3, name: 'Bazalt Kemerler',
-      tip: 'Bazalt sütunlar arasına sıkışmış sandığa bomba indir!',
+      tip: 'Üst köşe lav çukurları arasındaki köprüde sandığı bomba ile kır!',
       colorCount: 5, assist: 0.64, parMoves: 17,
+      holes: [[0, 0], [0, 3]],
+      goldTiles: [[2, 1], [2, 2]],
       objectives: [{ type: 'chest', count: 1 }, { type: 'shell', count: 4 }],
-      layout: [p(0, 0), p(0, 3), ch(1, 2, 2), sh(1, 1, 1, 1), sh(2, 1, 2, 1), sh(2, 2, 4, 2), c(3, 0, 1), c(3, 3, 2)]
+      layout: [ch(1, 2, 2), sh(1, 1, 1, 1), sh(2, 1, 2, 1), sh(2, 2, 4, 2), c(3, 0, 1), c(3, 3, 2)]
     },
     {
       id: 25, world: 3, name: 'Kralı Kurtar: Lav Yükseliyor!',
@@ -556,10 +565,12 @@ window.KRAL_WORLDS = [
     },
     {
       id: 27, world: 3, name: 'Kızıl Ocak',
-      tip: 'Dar geçitte büyük kombolar için bombaları biriktir!',
+      tip: 'Kum saati şekilli ocakta Altın ×2 karelerde kombo kur!',
       colorCount: 5, assist: 0.60, parMoves: 18,
-      objectives: [{ type: 'chest', count: 2 }, { type: 'color', color: 1, count: 9 }],
-      layout: [p(1, 0), p(1, 3), ch(1, 1, 2), ch(2, 2, 2), c(0, 1, 1), c(0, 2, 1), c(3, 1, 2), c(3, 2, 4)]
+      holes: [[1, 0], [1, 3]],
+      goldTiles: [[2, 1], [2, 2]],
+      objectives: [{ type: 'chest', count: 2 }, { type: 'color', color: 1, count: 10 }],
+      layout: [ch(1, 1, 2), ch(2, 2, 2), c(0, 1, 1), c(0, 2, 1), c(3, 1, 2), c(3, 2, 4)]
     },
     {
       id: 28, world: 3, name: 'Kor Yağmuru',
@@ -884,6 +895,16 @@ window.KRAL_WORLDS = [
     [[0, 2], [2, 0]]
   ];
 
+  // Shaped 3D Temple Board Void-Hole Templates (Always >= 12 connected playable cells!)
+  const HOLE_SHAPES = [
+    [[0, 0], [3, 3]],                 // Diagonal Diamond Corridor
+    [[0, 3], [3, 0]],                 // Reverse Diagonal Corridor
+    [[0, 0], [0, 3]],                 // Crown Arch Bridge
+    [[3, 0], [3, 3]],                 // Royal Pedestal
+    [[1, 0], [2, 3]],                 // S-Curve Canyon
+    [[0, 0], [0, 3], [3, 0], [3, 3]]  // Classic Diamond Cross (12 cells!)
+  ];
+
   for (let id = 61; id <= 500; id++) {
     const world = worldForLevel(id);
     const rng = makeSeededRng(id * 2654435761);
@@ -977,6 +998,31 @@ window.KRAL_WORLDS = [
     const layout = [];
     const portals = feat.portal ? PORTAL_PAIRS[Math.floor(rng() * PORTAL_PAIRS.length)] : null;
     const portalSet = new Set(portals ? portals.map(([r, col]) => `${r},${col}`) : []);
+
+    // Shaped Void-Hole Boards (~28% of levels 61..500; never block portals or relic exits!)
+    let holes = null;
+    if (!isIntro && !feat.relic && !feat.pillar && rng() < 0.28) {
+      const candShapes = HOLE_SHAPES.filter((shape) => {
+        if (shape.length > 2 && (feat.vine || isMilestoneBoss)) return false;
+        return shape.every(([hr, hc]) => !portalSet.has(`${hr},${hc}`));
+      });
+      if (candShapes.length) {
+        holes = pick(candShapes).map(([hr, hc]) => [hr, hc]);
+        holes.forEach(([hr, hc]) => occupied.add(`${hr},${hc}`));
+      }
+    }
+
+    // Golden x2 Floor Tiles (~42% of levels 61..500, always on playable non-hole tiles!)
+    let goldTiles = null;
+    if (rng() < 0.42) {
+      const goldPool = [[1, 1], [1, 2], [2, 1], [2, 2], [0, 1], [3, 2]].filter(([gr, gc]) => !occupied.has(`${gr},${gc}`) && !portalSet.has(`${gr},${gc}`));
+      if (goldPool.length >= 2) {
+        const gA = goldPool[Math.floor(rng() * Math.min(4, goldPool.length))];
+        const rest = goldPool.filter(([gr, gc]) => gr !== gA[0] || gc !== gA[1]);
+        const gB = rest[Math.floor(rng() * rest.length)];
+        goldTiles = [gA, gB];
+      }
+    }
 
     function takeCell(candidates) {
       const avail = candidates.filter(([r, col]) => !occupied.has(`${r},${col}`));
@@ -1164,6 +1210,8 @@ window.KRAL_WORLDS = [
       emptySpawnCount: isRelief || isIntro ? 1 : 2,
       difficulty,
       portals,
+      holes,
+      goldTiles,
       objectives,
       layout
     };
@@ -1179,7 +1227,7 @@ window.KRAL_WORLDS = [
     window.KRAL_LEVELS.push(def);
   }
 
-  // Progressive Tactical Rules for Handcrafted Levels 1–60 (61–500 already have maxMoves set!)
+  // Progressive Tactical Rules & Curated Gold x2 / Shaped Boards for Levels 1–60
   window.KRAL_LEVELS.forEach((lv) => {
     if (lv.id <= 60) {
       if (lv.world >= 2) {
@@ -1194,6 +1242,22 @@ window.KRAL_WORLDS = [
         if (lv.id % 10 === 0) lv.difficulty = 'boss';
         else if (lv.id % 10 === 8) lv.difficulty = 'super';
         else if (lv.id % 10 === 4) lv.difficulty = 'hard';
+      }
+      // Sprinkle curated Golden x2 tiles & Shaped Void-Hole boards on Worlds 4..6 (L31..60)
+      if (lv.id >= 31 && !lv.goldTiles && lv.id % 3 === 1) {
+        const pillarKeys = new Set((lv.layout || []).filter((it) => it.kind === 'pillar').map((it) => `${it.r},${it.c}`));
+        const goldCands = [[1, 1], [2, 2], [1, 2], [2, 1]].filter(([r, c]) => !pillarKeys.has(`${r},${c}`));
+        if (goldCands.length >= 2) lv.goldTiles = [goldCands[0], goldCands[1]];
+      }
+      if (lv.id >= 32 && !lv.holes && (lv.id === 32 || lv.id === 37 || lv.id === 43 || lv.id === 48 || lv.id === 54 || lv.id === 58)) {
+        const used = new Set((lv.layout || []).map((it) => `${it.r},${it.c}`));
+        const shapeOpts = [[[0, 0], [3, 3]], [[0, 3], [3, 0]], [[0, 0], [0, 3]], [[3, 0], [3, 3]]];
+        for (let s = 0; s < shapeOpts.length; s++) {
+          if (shapeOpts[s].every(([r, c]) => !used.has(`${r},${c}`))) {
+            lv.holes = shapeOpts[s];
+            break;
+          }
+        }
       }
     }
   });
