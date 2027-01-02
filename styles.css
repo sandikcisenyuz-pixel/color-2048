@@ -3229,6 +3229,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.35); }
   will-change: transform;
 }
 
+/* On desktop / tablet / landscape viewports wider than 9:16, lock Throne Hall height to 100dvh
+   so the Royal Fox, Throne, Carpet, Mirror, Chest, and all build pins never overflow off-screen! */
+@media (min-aspect-ratio: 9/16) {
+  .throne-hall-viewport {
+    background: radial-gradient(ellipse at 50% 45%, #3B1A0D 0%, #1B0A05 64%, #0D0503 100%);
+  }
+  .hall-scene-box {
+    width: calc(100dvh * 0.5625);
+    height: 100dvh;
+    box-shadow: 0 0 64px rgba(0, 0, 0, 0.85);
+  }
+}
+
 .hall-base-img,
 .hall-layer {
   position: absolute;

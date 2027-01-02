@@ -2740,8 +2740,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         // ---- SHARED 500-LEVEL GEM MECHANIC OVERLAYS + CLEARCOAT, GLINT SWEEP & BOOSTER LIGHT ----
         if (uTileType < 0.5) {
           vec3 Nc = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
-          float ndvC = max(dot(Nc, V), 0.0001);
-          // 0a) All-10-World Crisp Wet-Clearcoat Fresnel Rim Highlight
+          float ndvC = clamp(dot(Nc, V), 0.0, 0.9999);
+          // 0a) All-10-World Crisp Wet-Clearcoat Fresnel Rim Highlight (clamped for strict D3D11/ANGLE safety)
           float coatRim = pow(1.0 - ndvC, 3.8) * (0.48 + 0.52 * max(Nc.y, 0.0));
           col += mix(vec3(1.0, 0.985, 0.95), uTrimColor * 1.15, 0.24) * coatRim * 0.24;
 
