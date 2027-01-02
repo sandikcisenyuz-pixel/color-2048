@@ -627,6 +627,30 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSparks(p.x, p.y, 24, ['#FFFFFF', '#FEF08A', '#FACC15', '#F472B6', '#67E8F9'], 90, 310, 'star', 150);
   }
 
+  // ---- 3b) SUBTLE MICRO LANDING DUST PUFFS ON CUBE IMPACT (ZERO GRADIENT ALLOC!) ----
+  const WORLD_DUST_RGB = {
+    1: '238, 206, 148', // Desert golden sand dust
+    2: '205, 242, 255', // Glacier frosty ice mist
+    3: '115, 76, 66',   // Volcano warm volcanic ash
+    4: '165, 243, 238', // Atlantis sea-foam mist
+    5: '252, 242, 224', // Sky Citadel sunlit cloud puff
+    6: '234, 198, 252', // Moonlight pastel mist
+    7: '198, 226, 166', // Forest sunlit pollen mist
+    8: '226, 204, 168', // Clockwork brass steam puff
+    9: '216, 186, 255', // Crystal amethyst dust
+    10: '196, 224, 255' // Cosmos stardust haze
+  };
+
+  function spawnLandingDust(worldX, worldZ, worldId = 1, steps = 1) {
+    if (smokePuffs.length > 26) return;
+    const p = projectWorldPoint(worldX, 0.08, worldZ);
+    if (!p) return;
+    const rgb = WORLD_DUST_RGB[worldId] || WORLD_DUST_RGB[1];
+    const cnt = steps >= 2 ? 3 : 2;
+    const spread = steps >= 2 ? 38 : 26;
+    emitSmoke(p.x, p.y + 4, cnt, rgb, 5, steps >= 2 ? 15 : 11, spread, 270);
+  }
+
   // ---- 4) ROYAL GOLDEN SCEPTER: FULL-VIEWPORT COMET + CELESTIAL RUNE PILLARS ----
   function getKingSourceInGlobal(kingBtnEl) {
     if (!worldSceneEl) return { x: 200, y: 120 };
@@ -2165,6 +2189,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnGemPopFX,
     spawnShellShatterFX,
     spawnChestOpenFX,
+    spawnLandingDust,
     spawnRainbowRibbon,
     spawnCollectOrb,
     spawnFireworkArc,

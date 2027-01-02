@@ -15,6 +15,9 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
   const _zeroFx4 = new Float32Array([0, 0, 0, 0]);
   const _fx4Tmp = new Float32Array(4);
   const _shadowCol = new Float32Array([0.02, 0.02, 0.04]);
+  const _boostLightPos = new Float32Array([0, 0, 0, 0]);
+  const _boostLightCol = new Float32Array([1, 0.6, 0.2]);
+  const _bounceColTmp = new Float32Array(3);
 
   function mat4MultiplyInto(a, b, out) {
     for (let col = 0; col < 4; col++) {
@@ -1660,6 +1663,20 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return b.finish();
   }
 
+  // ---- SCULPTED 3D ROYAL TEMPLE CORNER CAP / GILDED RIVET MESH ----
+  // Stepped octagonal gilded corner clasp + faceted crown boss sitting flush on
+  // all 4 corners of the 3D board tray!
+  function createBoardCornerCapMesh() {
+    const b = makeSculptBuilder();
+    // Recessed bronze socket collar
+    b.addPrismRing(-0.012, 0.024, 0.148, 0.136, 8, 0, Math.PI / 8);
+    // Raised chamfered royal-gold bezel plinth
+    b.addPrismRing(0.024, 0.062, 0.122, 0.094, 8, 0, Math.PI / 8);
+    // Faceted jewel rivet crown cap
+    b.addPrismRing(0.062, 0.092, 0.082, 0.036, 8, 0, 0);
+    return b.finish();
+  }
+
   // ---- WEBGL SHADERS (GLSL ES 1.00 STRICT MOBILE-SAFE) ----
   const cubeVS = `
     attribute vec3 aPos;
@@ -1718,6 +1735,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     uniform float uTime;
     uniform float uWorldId;
     uniform vec4 uFxFlags;
+    uniform vec4 uBoostLightPos;
+    uniform vec3 uBoostLightCol;
     uniform sampler2D uIceTexA;
     uniform sampler2D uIceTexB;
     uniform sampler2D uIceNormA;
@@ -1802,37 +1821,94 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       vec3 col = uColor;
 
       // -------------------------------------------------------------
-      // BOARD TRAY (uTileType < -0.5)
+      // BOARD TRAY (uTileType < -0.5) — 3D Royal Temple Stone Pedestal
       // -------------------------------------------------------------
       if (uTileType < -0.5) {
         vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
         float grain = sin(vLocalPos.x * 4.8 + sin(vLocalPos.z * 3.4) * 1.1) * 0.022
                     + sin(vLocalPos.z * 7.2 - vLocalPos.x * 2.9) * 0.014;
-        vec3 stoneCol = uColor * (1.0 + grain);
+        // Organic diagonal marble / travertine stone veining
+        float vWave = sin(vLocalPos.x * 2.5 + vLocalPos.z * 1.9 + sin(vLocalPos.z * 3.7 - vLocalPos.x * 2.4) * 1.35);
+        float marbleVein = pow(clamp(1.0 - abs(vWave), 0.0, 1.0), 8.0) * 0.13;
+        float vWave2 = sin(vLocalPos.x * 4.4 - vLocalPos.z * 3.2 + cos(vLocalPos.x * 2.8) * 1.1);
+        float fineVein = pow(clamp(1.0 - abs(vWave2), 0.0, 1.0), 11.0) * 0.07;
+        vec3 stoneCol = uColor * (1.0 + grain) + mix(uColor * 0.35 + vec3(0.08), uTrimColor * 0.55, 0.42) * (marbleVein + fineVein);
 
         float topMask = smoothstep(0.78, 0.96, ln.y);
         float dRim = sdRoundBox(vLocalPos.xz, vec2(${(BOARD_SPAN / 2 - 0.165).toFixed(4)}), 0.12);
         float rimTrim = (1.0 - smoothstep(0.014, 0.028, abs(dRim))) * topMask;
-        float rimGroove = (1.0 - smoothstep(0.022, 0.052, abs(dRim))) * (1.0 - rimTrim) * topMask;
+        float rimGroove = (1.0 - smoothstep(0.022, 0.056, abs(dRim))) * (1.0 - rimTrim) * topMask;
+
+        // Subtle recessed inner arena AO bevel framing the 4x4 grid slots
+        float dInner = sdRoundBox(vLocalPos.xz, vec2(${(BOARD_SPAN / 2 - 0.255).toFixed(4)}), 0.10);
+        float innerAO = smoothstep(-0.08, 0.02, dInner) * (1.0 - smoothstep(0.02, 0.12, dInner)) * topMask * 0.24;
+        float innerBead = (1.0 - smoothstep(0.008, 0.018, abs(dInner - 0.012))) * topMask * 0.38;
 
         float sideMask = 1.0 - smoothstep(0.25, 0.55, abs(ln.y));
-        float sideTrim = (1.0 - smoothstep(0.018, 0.036, abs(vLocalPos.y))) * sideMask * 0.78;
-        float trayTrim = clamp(rimTrim + sideTrim, 0.0, 1.0);
+        float sideTrim = (1.0 - smoothstep(0.018, 0.036, abs(vLocalPos.y))) * sideMask * 0.84;
+        float sideLip = (1.0 - smoothstep(0.012, 0.026, abs(vLocalPos.y + ${(BOARD_THICKNESS * 0.32).toFixed(4)}))) * sideMask * 0.42;
+        float trayTrim = clamp(rimTrim + innerBead + sideTrim + sideLip, 0.0, 1.0);
 
         float d1 = clamp((dot(N, L1) + 0.18) / 1.18, 0.0, 1.0);
-        float d2 = max(dot(N, L2), 0.0) * 0.16;
-        float trayLit = clamp(d1 * 0.62 + d2 * 0.32 + 0.34, 0.0, 1.02);
+        float d2 = max(dot(N, L2), 0.0) * 0.18;
+        float trayLit = clamp(d1 * 0.62 + d2 * 0.32 + 0.34, 0.0, 1.04);
 
-        vec3 litStone = mix(stoneCol * 0.60, stoneCol * 1.03, trayLit) * (1.0 - rimGroove * 0.36);
-        float rimEdge = pow(max(1.0 - abs(N.y), 0.0001), 2.0) * max(N.y, 0.0) * 0.13;
-        litStone += uTrimColor * rimEdge * 0.9;
+        vec3 litStone = mix(stoneCol * 0.56, stoneCol * 1.05, trayLit) * (1.0 - rimGroove * 0.40 - innerAO);
+        float rimEdge = pow(max(1.0 - abs(N.y), 0.0001), 2.0) * max(N.y, 0.0) * 0.16;
+        litStone += uTrimColor * rimEdge * 1.05;
 
         vec3 H1 = normalize(L1 + V);
         float ndh1 = max(dot(N, H1), 0.0001);
-        vec3 trimCol = mix(uTrimColor * 0.44, uTrimColor, clamp(d1 * 0.85 + 0.18, 0.0, 1.0))
-                     + vec3(1.0, 0.96, 0.82) * pow(ndh1, 44.0) * 0.52;
+        // Subtle polished stone top sheen
+        litStone += mix(vec3(1.0, 0.96, 0.88), uTrimColor, 0.32) * pow(ndh1, 30.0) * (0.11 * topMask);
+
+        vec3 trimCol = mix(uTrimColor * 0.42, uTrimColor * 1.10, clamp(d1 * 0.86 + 0.18, 0.0, 1.0))
+                     + vec3(1.0, 0.97, 0.84) * pow(ndh1, 48.0) * 0.66;
 
         col = mix(litStone, trimCol, trayTrim);
+
+        // Dynamic Booster point-light bounce across the 3D stone pedestal!
+        if (uBoostLightPos.w > 0.01) {
+          vec3 toBL = uBoostLightPos.xyz - vWorldPos;
+          float blD2 = dot(toBL, toBL);
+          if (blD2 < 16.0) {
+            float blAtt = uBoostLightPos.w / (1.0 + blD2 * 1.18);
+            vec3 blDir = toBL / max(sqrt(blD2), 0.02);
+            float blNd = clamp(dot(N, blDir) * 0.65 + 0.35, 0.0, 1.0);
+            col += uBoostLightCol * blAtt * blNd * 0.36;
+          }
+        }
+
+      // -------------------------------------------------------------
+      // SCULPTED 3D ROYAL TEMPLE CORNER CAP / GILDED RIVET (uTileType 12.0)
+      // -------------------------------------------------------------
+      } else if (uTileType > 11.5) {
+        vec3 N = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+        float d1 = clamp((dot(N, L1) + 0.22) / 1.22, 0.0, 1.0);
+        float d2 = max(dot(N, L2), 0.0) * 0.26;
+        vec3 H1 = normalize(L1 + V);
+        vec3 Htop = normalize(Ltop + V);
+        float ndh1 = max(dot(N, H1), 0.0001);
+        float ndht = max(dot(N, Htop), 0.0001);
+        float nv = max(1.0 - max(dot(N, V), 0.0), 0.0001);
+
+        float isSocket = 1.0 - smoothstep(0.018, 0.028, vLocalPos.y);
+        float isCrown = smoothstep(0.058, 0.068, vLocalPos.y);
+        vec3 baseMetal = mix(uTrimColor * 0.38, uTrimColor * 1.14, clamp(d1 * 0.86 + d2 + 0.16, 0.0, 1.0));
+        vec3 socketCol = mix(uColor * 0.38, uTrimColor * 0.56, clamp(d1 * 0.72 + 0.15, 0.0, 1.0));
+        vec3 crownCol = mix(uTrimColor * 0.72, vec3(1.0, 0.96, 0.78), clamp(d1 * 0.82 + 0.22, 0.0, 1.0));
+        col = mix(baseMetal, socketCol, isSocket);
+        col = mix(col, crownCol, isCrown);
+        col += vec3(1.0, 0.98, 0.86) * (pow(ndh1, 56.0) * 0.95 + pow(ndht, 32.0) * 0.36)
+             + uTrimColor * pow(nv, 2.8) * 0.28;
+        if (uBoostLightPos.w > 0.01) {
+          vec3 toBL = uBoostLightPos.xyz - vWorldPos;
+          float blD2 = dot(toBL, toBL);
+          if (blD2 < 16.0) {
+            float blAtt = uBoostLightPos.w / (1.0 + blD2 * 1.15);
+            col += uBoostLightCol * blAtt * 0.32;
+          }
+        }
 
       // -------------------------------------------------------------
       // PALACE PILLAR / 10-WORLD ARCHITECTURAL OBELISK (uTileType 5.0)
@@ -2661,8 +2737,35 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           }
         }
 
-        // ---- SHARED 500-LEVEL GEM MECHANIC OVERLAYS (CHAINS, CHAMELEON, COUNTDOWN!) ----
+        // ---- SHARED 500-LEVEL GEM MECHANIC OVERLAYS + CLEARCOAT, GLINT SWEEP & BOOSTER LIGHT ----
         if (uTileType < 0.5) {
+          vec3 Nc = normalize(vBasisX * ln.x + vBasisY * ln.y + vBasisZ * ln.z);
+          float ndvC = max(dot(Nc, V), 0.0001);
+          // 0a) All-10-World Crisp Wet-Clearcoat Fresnel Rim Highlight
+          float coatRim = pow(1.0 - ndvC, 3.8) * (0.48 + 0.52 * max(Nc.y, 0.0));
+          col += mix(vec3(1.0, 0.985, 0.95), uTrimColor * 1.15, 0.24) * coatRim * 0.24;
+
+          // 0b) Subtle Periodic Diagonal Specular Glint Sweep Across the Board (~5.2s cycle)
+          float sweepCy = fract(uTime * 0.19);
+          float sweepPos = sweepCy * 4.6 - 1.65;
+          float sweepD = (vWorldPos.x * 0.72 + vWorldPos.z * 0.68) * 0.26 - sweepPos;
+          float glintSweep = exp(-sweepD * sweepD * 18.0) * smoothstep(-0.15, 0.62, Nc.y);
+          col += mix(vec3(1.0, 0.99, 0.92), uTrimColor * 1.25, 0.22) * glintSweep * 0.20;
+
+          // 0c) Dynamic Real-Time Booster Point-Light Illumination on Neighboring Cubes!
+          if (uBoostLightPos.w > 0.01) {
+            vec3 toBL = uBoostLightPos.xyz - vWorldPos;
+            float blD2 = dot(toBL, toBL);
+            if (blD2 > 0.004 && blD2 < 14.0) {
+              vec3 blDir = toBL / sqrt(blD2);
+              float blAtt = uBoostLightPos.w / (1.0 + blD2 * 1.25);
+              float blDiff = clamp(dot(Nc, blDir) * 0.72 + 0.28, 0.0, 1.0);
+              vec3 blH = normalize(blDir + V);
+              float blSpec = pow(max(dot(Nc, blH), 0.0001), 36.0);
+              col += uBoostLightCol * blAtt * (blDiff * 0.34 + blSpec * 0.52);
+            }
+          }
+
           // 1) CHAMELEON SHIFTING PRISM HALO (uFxFlags.y > 0.5)
           if (uFxFlags.y > 0.5) {
             float chPhase = uTime * 0.85 + (fuv.x - fuv.y) * 1.4;
@@ -2721,7 +2824,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
   `;
 
   // uMode: 0.0 = soft shadow, 1.0 = recessed grid slot, 2.0 = shockwave ring, 3.0 = glowing laser beam bar,
-  //        4.0 = carved void-chasm hole, 5.0 = illuminated brushed-gold x2 floor tile!
+  //        4.0 = carved void-chasm hole, 5.0 = illuminated brushed-gold x2 floor tile, 6.0 = colored floor bounce-light!
   const quadFS = `
     #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
@@ -2782,7 +2885,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         vec3 col = mix(wallCol, abyss, innerPit);
         float a = mask * 0.99;
         gl_FragColor = vec4(col * a, a);
-      } else {
+      } else if (uMode < 5.5) {
         // Illuminated brushed-gold x2 multiplier floor tile with animated specular glint!
         float d = sdRoundBox(vUV, vec2(0.94, 0.94), 0.26);
         float mask = 1.0 - smoothstep(-0.018, 0.018, d);
@@ -2799,13 +2902,19 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         col += vec3(1.0, 0.97, 0.82) * glint * 0.34;
         float a = mask * 0.99;
         gl_FragColor = vec4(col * a, a);
+      } else {
+        // Pure additive colored gem / booster ground bounce-light pool (premultiplied a=0!)
+        float r2 = dot(vUV, vUV);
+        float pool = exp(-r2 * 3.0) * (1.0 - smoothstep(0.55, 1.0, r2));
+        float a = pool * uAlpha;
+        gl_FragColor = vec4(uColor * a, 0.0);
       }
     }
   `;
 
   let gl = null, ctx2d = null, renderMode = 'none';
   let cubeProg = null, quadProg = null;
-  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, seekerMeshGL = null, vineMeshGL = null, chestMeshGL = null, chestCrackedMeshGL = null, pillarMeshGL = null, relicMeshGL = null, shell2MeshGL = null, shell1MeshGL = null, chainMeshGL = null, boardMeshGL = null, quadVBO = null;
+  let cubeMeshGL = null, glacierBoosterMeshGL = null, beamHMeshGL = null, beamVMeshGL = null, jokerMeshGL = null, seekerMeshGL = null, vineMeshGL = null, chestMeshGL = null, chestCrackedMeshGL = null, pillarMeshGL = null, relicMeshGL = null, shell2MeshGL = null, shell1MeshGL = null, chainMeshGL = null, boardMeshGL = null, boardCornerCapMeshGL = null, quadVBO = null;
   let worldCubeMeshesGL = {};
   let worldBombMeshesGL = {};
   let worldMatCache = {};
@@ -3104,6 +3213,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       uTime: gl.getUniformLocation(cubeProg, 'uTime'),
       uWorldId: gl.getUniformLocation(cubeProg, 'uWorldId'),
       uFxFlags: gl.getUniformLocation(cubeProg, 'uFxFlags'),
+      uBoostLightPos: gl.getUniformLocation(cubeProg, 'uBoostLightPos'),
+      uBoostLightCol: gl.getUniformLocation(cubeProg, 'uBoostLightCol'),
       uIceTexA: gl.getUniformLocation(cubeProg, 'uIceTexA'),
       uIceTexB: gl.getUniformLocation(cubeProg, 'uIceTexB'),
       uIceNormA: gl.getUniformLocation(cubeProg, 'uIceNormA'),
@@ -3168,6 +3279,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
       10: spikySphereBombMeshGL
     };
     boardMeshGL = uploadMesh(createRoundedBoxMesh(BOARD_SPAN / 2, BOARD_THICKNESS / 2, BOARD_SPAN / 2, 0.11, 5));
+    boardCornerCapMeshGL = uploadMesh(createBoardCornerCapMesh());
 
     quadVBO = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
@@ -3223,13 +3335,14 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
     return cachedSize;
   }
 
-  function computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY) {
+  function computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY, camZoom = 1.0, camLift = 0.0) {
     const aspect = w / Math.max(1, h);
-    const distScale = aspect < 1.08 ? 1.08 / Math.max(0.55, aspect) : 1.0;
+    const distScale = (aspect < 1.08 ? 1.08 / Math.max(0.55, aspect) : 1.0) * (camZoom || 1.0);
+    const lift = camLift || 0;
     const camPos = [
       BASE_CAM[0] + (shakeX || 0),
-      BASE_CAM[1] * distScale + (shakeY || 0),
-      BASE_CAM[2] * distScale
+      BASE_CAM[1] * distScale + lift + (shakeY || 0),
+      BASE_CAM[2] * distScale + lift * 0.42
     ];
     const proj = mat4Perspective((34 * Math.PI) / 180, aspect, 0.5, 45.0);
     const view = mat4LookAt(camPos, [CAM_TARGET[0] + (shakeX || 0) * 0.4, CAM_TARGET[1], CAM_TARGET[2]], [0, 1, 0]);
@@ -3743,8 +3856,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
   // ---- MAIN RENDER ENTRY POINT ----
   function render(scene) {
     const { w, h, dpr } = resizeCanvas();
-    const { world, tiltX, tiltZ, shakeX, shakeY, timeSec, cellXZ, drawQueue, shardAnims, ringAnims, beamAnims } = scene;
-    const { camPos, projView, boardRot } = computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY);
+    const { world, tiltX, tiltZ, shakeX, shakeY, camZoom, camLift, timeSec, cellXZ, drawQueue, shardAnims, ringAnims, beamAnims } = scene;
+    const { camPos, projView, boardRot } = computeCamera(w, h, tiltX, tiltZ, shakeX, shakeY, camZoom, camLift);
     mat4MultiplyInto(projView, boardRot, _mBoardMVP);
     lastCamState = { projView, boardRot, boardMVP: _mBoardMVP, w, h, dpr };
 
@@ -3755,6 +3868,45 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.viewport(0, 0, w, h);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // Find strongest active Booster on board for dynamic real-time point-light glow!
+        let bestBooster = null;
+        let bestPriority = 0;
+        for (let i = 0; i < drawQueue.length; i++) {
+          const it = drawQueue[i];
+          let pri = 0;
+          if (it.kind === 'joker') pri = 4;
+          else if (it.kind === 'bomb') pri = 3;
+          else if (it.kind === 'beam_h' || it.kind === 'beam_v') pri = 2;
+          else if (it.kind === 'seeker') pri = 1;
+          if (pri > bestPriority) {
+            bestPriority = pri;
+            bestBooster = it;
+          }
+        }
+        if (bestBooster) {
+          const bx = bestBooster.x, by = (bestBooster.y || HALF_S) + 0.16, bz = bestBooster.z;
+          // Transform board-local booster light center into world space via boardRot
+          _boostLightPos[0] = boardRot[0] * bx + boardRot[4] * by + boardRot[8] * bz + boardRot[12];
+          _boostLightPos[1] = boardRot[1] * bx + boardRot[5] * by + boardRot[9] * bz + boardRot[13];
+          _boostLightPos[2] = boardRot[2] * bx + boardRot[6] * by + boardRot[10] * bz + boardRot[14];
+          const pulseL = 0.88 + 0.18 * Math.sin(timeSec * 5.2);
+          _boostLightPos[3] = (bestPriority >= 3 ? 1.18 : 0.96) * pulseL;
+          if (bestBooster.kind === 'bomb') {
+            _boostLightCol[0] = 1.00; _boostLightCol[1] = 0.44; _boostLightCol[2] = 0.10;
+          } else if (bestBooster.kind === 'beam_h' || bestBooster.kind === 'beam_v') {
+            _boostLightCol[0] = 0.10; _boostLightCol[1] = 0.96; _boostLightCol[2] = 0.92;
+          } else if (bestBooster.kind === 'joker') {
+            const jt = timeSec * 0.55;
+            _boostLightCol[0] = 0.62 + 0.36 * Math.cos(6.283 * jt);
+            _boostLightCol[1] = 0.58 + 0.36 * Math.cos(6.283 * (jt + 0.33));
+            _boostLightCol[2] = 0.66 + 0.32 * Math.cos(6.283 * (jt + 0.67));
+          } else {
+            _boostLightCol[0] = 1.00; _boostLightCol[1] = 0.84; _boostLightCol[2] = 0.28;
+          }
+        } else {
+          _boostLightPos[3] = 0.0;
+        }
 
         // PASS 0: Grounded drop shadow under 3D tray
         gl.enable(gl.BLEND);
@@ -3771,7 +3923,7 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-        // PASS 1: Carved World 3D Board Slab
+        // PASS 1: Carved World 3D Temple Board Slab + 4 Sculpted Gilded Corner Caps!
         gl.disable(gl.BLEND);
         gl.depthMask(true);
         gl.useProgram(cubeProg);
@@ -3781,6 +3933,8 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         gl.uniform3fv(uCube.uShellColor, world.shellRgb);
         gl.uniform3fv(uCube.uShellDark, world.shellDarkRgb);
         gl.uniform1f(uCube.uTime, timeSec);
+        if (uCube.uBoostLightPos) gl.uniform4fv(uCube.uBoostLightPos, _boostLightPos);
+        if (uCube.uBoostLightCol) gl.uniform3fv(uCube.uBoostLightCol, _boostLightCol);
         const wId = world.id || 1;
         gl.uniform1f(uCube.uWorldId, wId);
         const activeMat = getWorldMatSet(wId);
@@ -3796,6 +3950,20 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
         bindCubeMeshGL(boardMeshGL);
         mat4MultiplyInto(boardRot, mat4TRSInto(0, -BOARD_THICKNESS / 2, 0, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
         drawMeshGL(boardMeshGL, _mModel, world.boardRgb, -1.0, 0, 0);
+
+        // 4 Sculpted 3D Gilded Corner Caps sitting flush on the board corners!
+        if (boardCornerCapMeshGL) {
+          const capOff = BOARD_SPAN / 2 - 0.165;
+          bindCubeMeshGL(boardCornerCapMeshGL);
+          mat4MultiplyInto(boardRot, mat4TRSInto(-capOff, 0.0, -capOff, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
+          drawMeshGL(boardCornerCapMeshGL, _mModel, world.boardRgb, 12.0, 0, 0);
+          mat4MultiplyInto(boardRot, mat4TRSInto( capOff, 0.0, -capOff, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
+          drawMeshGL(boardCornerCapMeshGL, _mModel, world.boardRgb, 12.0, 0, 0);
+          mat4MultiplyInto(boardRot, mat4TRSInto( capOff, 0.0,  capOff, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
+          drawMeshGL(boardCornerCapMeshGL, _mModel, world.boardRgb, 12.0, 0, 0);
+          mat4MultiplyInto(boardRot, mat4TRSInto(-capOff, 0.0,  capOff, 0, 0, 0, 1, 1, 1, _mTRS), _mModel);
+          drawMeshGL(boardCornerCapMeshGL, _mModel, world.boardRgb, 12.0, 0, 0);
+        }
 
         // PASS 2: Recessed 4x4 Slots (+ Void Chasm Holes & Illuminated Gold x2 Floor Tiles!)
         gl.enable(gl.BLEND);
@@ -3844,6 +4012,40 @@ window.createKralRenderer = function createKralRenderer(stageWrap, getCanvas, se
           gl.uniform1f(uQuad.uAlpha, alpha);
           gl.uniform1f(uQuad.uBlur, liftRatio * 0.28);
           mat4MultiplyInto(boardRot, mat4TRSInto(item.x + 0.04, 0.010, item.z + 0.06, 0, 0, 0, sc, 1, sc, _mTRS), _mModel);
+          gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        // Colored Ground Bounce-Light Pools Cast by Cubes & Boosters onto the 3D Board Floor!
+        gl.uniform1f(uQuad.uMode, 6.0);
+        gl.uniform1f(uQuad.uBlur, 0.0);
+        for (let i = 0; i < drawQueue.length; i++) {
+          const item = drawQueue[i];
+          if (item.kind === 'pillar' || item.kind === 'vine' || item.kind === 'chest') continue;
+          const lift = Math.max(0, item.y - HALF_S);
+          const liftRatio = Math.min(1, lift / 1.25);
+          const isBoost = item.kind === 'bomb' || item.kind === 'beam_h' || item.kind === 'beam_v' || item.kind === 'joker' || item.kind === 'seeker';
+          const baseA = isBoost ? (0.56 + 0.10 * Math.sin(timeSec * 5.2 + i)) : 0.34;
+          const alpha = baseA * (1 - liftRatio * 0.65) * Math.min(1, item.sx);
+          if (alpha < 0.02) continue;
+          if (item.kind === 'bomb') {
+            _bounceColTmp[0] = 1.00; _bounceColTmp[1] = 0.44; _bounceColTmp[2] = 0.08;
+          } else if (item.kind === 'beam_h' || item.kind === 'beam_v') {
+            _bounceColTmp[0] = 0.08; _bounceColTmp[1] = 0.96; _bounceColTmp[2] = 0.92;
+          } else if (item.kind === 'joker') {
+            const jt = timeSec * 0.65 + i * 0.2;
+            _bounceColTmp[0] = 0.62 + 0.36 * Math.cos(6.283 * jt);
+            _bounceColTmp[1] = 0.56 + 0.36 * Math.cos(6.283 * (jt + 0.33));
+            _bounceColTmp[2] = 0.68 + 0.30 * Math.cos(6.283 * (jt + 0.67));
+          } else if (item.kind === 'seeker' || item.kind === 'relic') {
+            _bounceColTmp[0] = 1.00; _bounceColTmp[1] = 0.84; _bounceColTmp[2] = 0.26;
+          } else {
+            _bounceColTmp[0] = item.rgb[0]; _bounceColTmp[1] = item.rgb[1]; _bounceColTmp[2] = item.rgb[2];
+          }
+          const gScale = (isBoost ? 1.66 : 1.44) * Math.min(item.sx, item.sz);
+          gl.uniform3fv(uQuad.uColor, _bounceColTmp);
+          gl.uniform1f(uQuad.uAlpha, alpha);
+          mat4MultiplyInto(boardRot, mat4TRSInto(item.x, 0.013, item.z, 0, 0, 0, gScale, 1, gScale, _mTRS), _mModel);
           gl.uniformMatrix4fv(uQuad.uModel, false, _mModel);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }

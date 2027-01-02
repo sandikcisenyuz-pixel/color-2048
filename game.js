@@ -598,6 +598,7 @@
 
   // Animation Queues
   let rollAnims = [];
+  let squashAnims = [];
   let pendingClears = [];
   let vanishAnims = [];
   let spawnAnims = [];
@@ -608,9 +609,12 @@
   let delayedActions = [];
   let pendingPostMoveCheck = false;
 
-  // Camera Tilt, Shake, Micro Hit-Stop & 3D Blast Preview
+  // Camera Tilt, Shake, Intro Swoop, Zoom-Punch, Micro Hit-Stop & 3D Blast Preview
   let tiltX = 0, tiltZ = 0, targetTiltX = 0, targetTiltZ = 0;
   let shakeAmp = 0, shakeX = 0, shakeY = 0;
+  let camIntroStart = 0;
+  const CAM_INTRO_DUR = 420;
+  let camPunchPos = 0, camPunchVel = 0;
   let hitStopRemain = 0;
   let previewBooster = null;
   let rafId = null;
@@ -727,6 +731,17 @@
 
   function triggerHitStop(ms = 44) {
     hitStopRemain = Math.max(hitStopRemain, Math.min(0.065, ms / 1000));
+    ensureLoop();
+  }
+
+  function triggerCamPunch(strength = 0.048) {
+    camPunchVel = Math.max(camPunchVel, strength * 11.5);
+    camPunchPos = Math.max(camPunchPos, strength * 0.35);
+    ensureLoop();
+  }
+
+  function triggerCamIntro() {
+    camIntroStart = performance.now();
     ensureLoop();
   }
 
@@ -2856,6 +2871,7 @@
       renderObjectives();
       showToast(`${bossState.name.toUpperCase()} YENİLDİ!`);
       vfx.spawnFloatingText(0, 0, 'BOSS YENİLDİ!', 'gold', 1.24);
+      triggerCamPunch(0.076);
       playRoyalTrumpet();
     }
   }
@@ -3056,6 +3072,7 @@
         haptic([24, 28, 42]);
         triggerShake(0.32);
         triggerHitStop(58);
+        triggerCamPunch(0.068);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, true);
         vfx.spawnFloatingText(bp.x, bp.z, 'MEGA PATLAMA!', 'fire', 1.20);
@@ -3071,6 +3088,7 @@
         haptic([24, 28, 44]);
         triggerShake(0.34);
         triggerHitStop(58);
+        triggerCamPunch(0.072);
         const bp = cellXZ(r, c);
         for (let d = -1; d <= 1; d++) {
           if (r + d >= 0 && r + d < SIZE) spawnBeamFX(r + d, c, 'h');
@@ -3093,6 +3111,7 @@
         haptic([24, 28, 44]);
         triggerShake(0.36);
         triggerHitStop(60);
+        triggerCamPunch(0.080);
         const originP = cellXZ(r, c);
         vfx.spawnFloatingText(originP.x, originP.z, 'KOZMİK PRİZMA!', 'prism', 1.26);
         vfx.spawnBombBlastFX(originP.x, originP.z, true);
@@ -3116,6 +3135,7 @@
         haptic([22, 26, 38]);
         triggerShake(0.28);
         triggerHitStop(56);
+        triggerCamPunch(0.062);
         vfx.spawnFloatingText(originP.x, originP.z, isBombStorm ? 'PRİZMA BOMBA!' : 'PRİZMA TESLA!', isBombStorm ? 'fire' : 'electric', 1.22);
         damageBoss(34, r, c, ribbonHue);
         showToast(isBombStorm ? 'PRİZMA BOMBA FIRTINASI!' : 'PRİZMA TESLA FIRTINASI!');
@@ -3191,6 +3211,7 @@
         haptic([24, 28, 42]);
         triggerShake(0.28);
         triggerHitStop(54);
+        triggerCamPunch(0.056);
         const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'h');
         spawnBeamFX(r, c, 'v');
@@ -3208,6 +3229,7 @@
         haptic([24, 28, 42]);
         triggerShake(0.24);
         triggerHitStop(46);
+        triggerCamPunch(0.042);
         const bp = cellXZ(r, c);
         vfx.spawnBombBlastFX(bp.x, bp.z, false);
         spawnShatterFX(r, c, [1.0, 0.72, 0.16], 16, 2.9);
@@ -3224,6 +3246,7 @@
         haptic([18, 22, 26]);
         triggerShake(0.18);
         triggerHitStop(44);
+        triggerCamPunch(0.036);
         const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'h');
         damageBoss(18, r, c, 'rgba(45, 212, 191, 0.92)');
@@ -3237,6 +3260,7 @@
         haptic([18, 22, 26]);
         triggerShake(0.18);
         triggerHitStop(44);
+        triggerCamPunch(0.036);
         const bp = cellXZ(r, c);
         spawnBeamFX(r, c, 'v');
         damageBoss(18, r, c, 'rgba(45, 212, 191, 0.92)');
@@ -3255,6 +3279,7 @@
         haptic([18, 22, 26]);
         triggerShake(0.22);
         triggerHitStop(48);
+        triggerCamPunch(0.048);
         vfx.spawnFloatingText(originP.x, originP.z, 'ELMAS PRİZMA!', 'prism', 1.14);
         damageBoss(24, r, c, ribbonHue);
         spawnShatterFX(r, c, [1.0, 0.94, 0.72], 14, 2.6);
@@ -3866,6 +3891,7 @@
 
   function clearAllAnims() {
     rollAnims = [];
+    squashAnims = [];
     pendingClears = [];
     vanishAnims = [];
     spawnAnims = [];
@@ -3876,6 +3902,8 @@
     delayedActions = [];
     pendingPostMoveCheck = false;
     hitStopRemain = 0;
+    camPunchPos = 0;
+    camPunchVel = 0;
     previewBooster = null;
     queuedMoveDir = null;
     queuedMoveAt = 0;
@@ -3887,12 +3915,13 @@
   let queuedMoveAt = 0;
 
   function flushInstantAnims() {
-    if (!rollAnims.length && !pendingClears.length && !vanishAnims.length && !spawnAnims.length && !hopAnims.length) return;
+    if (!rollAnims.length && !squashAnims.length && !pendingClears.length && !vanishAnims.length && !spawnAnims.length && !hopAnims.length) return;
     for (let i = 0; i < pendingClears.length; i++) {
       const pc = pendingClears[i];
       if (pc.onResolve) pc.onResolve();
     }
     rollAnims = [];
+    squashAnims = [];
     pendingClears = [];
     vanishAnims = [];
     spawnAnims = [];
@@ -4119,6 +4148,7 @@
                     // Plain 2-matches give 0 Scepter charge; 3-matches give +3, 4-matches give +5 (+1 with Canopy!)
                     if (runLen >= 3) {
                       addKingCharge(groupColor, (runLen >= 4 ? 5 : 3) + (hasHallUpgrade('canopy') ? 1 : 0));
+                      if (runLen >= 4) triggerCamPunch(0.032);
                     }
                     spawnShatterFX(tr, tc, cRgb, 7 + runLen * 3, 1.7 + runLen * 0.35);
                     vanishAnims.push({
@@ -4220,6 +4250,8 @@
         if (totalClearedGems > 0) {
           playClearChord(totalClearedGems, groupCount, comboStreak);
           haptic(largestGroup >= 4 || groupCount >= 2 ? [18, 22, 26] : 14);
+          const focusCell = turnClearedCells[0];
+          const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
           // Multi-group double/triple combos also award +2 bonus King Scepter charge & League Trophies!
           if (groupCount >= 2) {
             addKingCharge(1, 2);
@@ -4228,8 +4260,6 @@
             addLeagueTrophies(3);
             if (vfx.spawnThemeBurst) vfx.spawnThemeBurst(fp.x, fp.z, largestGroup >= 4 || groupCount >= 2);
           }
-          const focusCell = turnClearedCells[0];
-          const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
           const bossDmg = (largestGroup >= 4 ? 24 : largestGroup === 3 ? 14 : 6) + (groupCount >= 2 ? 12 : 0);
           damageBoss(bossDmg, focusCell ? focusCell.r : 1, focusCell ? focusCell.c : 1, 'rgba(250, 204, 21, 0.92)');
           if (largestGroup >= 4) {
@@ -5211,6 +5241,7 @@
 
     applyWorldTheme(getWorld(levelDef.world));
     clearAllAnims();
+    triggerCamIntro();
     overlayEl.classList.add('hidden');
     tutorialOverlayEl.classList.add('hidden');
     if (overlayContinueBtn) overlayContinueBtn.classList.add('hidden');
@@ -5411,8 +5442,8 @@
       id: 'throne',
       name: 'Kraliyet Tahtı',
       starsReq: 1,
-      pinU: 50,
-      pinV: 57,
+      pinU: 68,
+      pinV: 56,
       icon: 'crown',
       perkShort: 'Taht Gücü',
       perkDesc: '+1 Çekiç & bölüm başı kalıcı +1 Asa şarjı',
@@ -5422,8 +5453,8 @@
       id: 'carpet',
       name: 'Kırmızı Kadife Halı',
       starsReq: 3,
-      pinU: 50,
-      pinV: 74,
+      pinU: 30,
+      pinV: 71,
       icon: 'flame',
       perkShort: 'Kraliyet Serisi',
       perkDesc: 'Galibiyet serisinde +1 ekstra başlangıç Asa şarjı',
@@ -5830,6 +5861,7 @@
     sceneEl.classList.remove('in-lobby');
     if (homeLobbyEl) homeLobbyEl.classList.add('hidden');
     if (preLevelOverlayEl) preLevelOverlayEl.classList.add('hidden');
+    triggerCamIntro();
     syncActiveLoops();
     setTimeout(() => updateCoachGuide(), 420);
   }
@@ -8036,7 +8068,7 @@
     blastPreview: null
   };
 
-  function buildDrawQueue() {
+  function buildDrawQueue(now = performance.now()) {
     _animatedIds.clear();
     _drawQueue.length = 0;
 
@@ -8050,9 +8082,18 @@
       const c = pendingClears[i];
       if (c.anchorStatic) {
         const p = cellXZ(c.row, c.col);
+        // 65ms Pixar anticipation swell right before the merge shatter!
+        const rem = c.at - now;
+        let sc = 1.0;
+        let fl = 0.0;
+        if (rem < 65) {
+          const uAnt = Math.max(0, Math.min(1, (65 - rem) / 65));
+          sc = 1.0 + uAnt * uAnt * 0.16;
+          fl = uAnt * 0.28;
+        }
         _drawQueue.push({
-          x: p.x, y: HALF_S, z: p.z, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1,
-          kind: 'gem', color: c.color, rgb: c.rgb, shell: 0, flash: 0
+          x: p.x, y: HALF_S * sc, z: p.z, rx: 0, ry: 0, rz: 0, sx: sc, sy: sc, sz: sc,
+          kind: 'gem', color: c.color, rgb: c.rgb, shell: 0, flash: fl
         });
       }
     }
@@ -8075,7 +8116,27 @@
       for (let c = 0; c < SIZE; c++) {
         const tile = grid[r][c];
         if (!tile || tile.kind === 'hole' || _animatedIds.has(tile.id)) continue;
-        _drawQueue.push(makeStaticPose(r, c, tile));
+        const pose = makeStaticPose(r, c, tile);
+        if (squashAnims.length) {
+          for (let k = 0; k < squashAnims.length; k++) {
+            const sq = squashAnims[k];
+            if (sq.tile.id === tile.id) {
+              const u = Math.max(0, Math.min(1, (now - sq.start) / sq.duration));
+              const env = Math.sin(u * Math.PI) * (1 - u * 0.35);
+              const amp = (sq.steps >= 2 ? 0.145 : 0.095) * env;
+              const isHoriz = sq.dir === 'left' || sq.dir === 'right';
+              const sComp = 1 - amp * 0.92;
+              const sBulge = 1 + amp * 0.68;
+              const sVert = 1 - amp * 0.56;
+              pose.sx *= isHoriz ? sComp : sBulge;
+              pose.sz *= isHoriz ? sBulge : sComp;
+              pose.sy *= sVert;
+              pose.y = HALF_S * pose.sy;
+              break;
+            }
+          }
+        }
+        _drawQueue.push(pose);
       }
     }
 
@@ -8088,11 +8149,24 @@
   }
 
   function renderNow(now = performance.now()) {
-    const drawQueue = buildDrawQueue();
+    const drawQueue = buildDrawQueue(now);
     const tSec = now * 0.001;
+    let camZoom = 1.0;
+    let camLift = 0.0;
+    if (camIntroStart > 0) {
+      const uIntro = (now - camIntroStart) / CAM_INTRO_DUR;
+      if (uIntro < 1) {
+        const easeInv = Math.pow(1 - Math.max(0, uIntro), 3);
+        camZoom += 0.13 * easeInv;
+        camLift += 0.66 * easeInv;
+      } else {
+        camIntroStart = 0;
+      }
+    }
+    camZoom -= camPunchPos;
     renderer.render({
       world: getEffectiveRenderWorld(tSec),
-      tiltX, tiltZ, shakeX, shakeY,
+      tiltX, tiltZ, shakeX, shakeY, camZoom, camLift,
       timeSec: tSec,
       cellXZ,
       holes: levelDef ? levelDef.holes : null,
@@ -8198,6 +8272,7 @@
       hitStopRemain = Math.max(0, hitStopRemain - step);
       const shiftMs = step * 1000;
       for (let i = 0; i < rollAnims.length; i++) rollAnims[i].start += shiftMs;
+      for (let i = 0; i < squashAnims.length; i++) squashAnims[i].start += shiftMs;
       for (let i = 0; i < vanishAnims.length; i++) vanishAnims[i].start += shiftMs;
       for (let i = 0; i < spawnAnims.length; i++) spawnAnims[i].start += shiftMs;
       for (let i = 0; i < hopAnims.length; i++) hopAnims[i].start += shiftMs;
@@ -8227,9 +8302,16 @@
       ready.forEach((a) => a.fn());
     }
 
-    // 2) Smooth Camera Tilt & Screen Shake
+    // 2) Smooth Camera Tilt, Screen Shake & Dynamic Zoom-Punch Spring
     tiltX += (targetTiltX - tiltX) * Math.min(1, dt * 13);
     tiltZ += (targetTiltZ - tiltZ) * Math.min(1, dt * 13);
+    if (Math.abs(camPunchPos) > 0.0004 || Math.abs(camPunchVel) > 0.002) {
+      const springAcc = -160 * camPunchPos - 15.5 * camPunchVel;
+      camPunchVel += springAcc * dt;
+      camPunchPos = Math.max(-0.025, Math.min(0.11, camPunchPos + camPunchVel * dt));
+    } else {
+      camPunchPos = 0; camPunchVel = 0;
+    }
     if (shakeAmp > 0.002) {
       shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -8238,7 +8320,7 @@
       shakeAmp = 0; shakeX = 0; shakeY = 0;
     }
 
-    // 3) End-Over-End Tumbling Animations
+    // 3) End-Over-End Tumbling Animations + Elastic Squash-Stretch & Landing Dust on Impact!
     for (let i = rollAnims.length - 1; i >= 0; i--) {
       const a = rollAnims[i];
       const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
@@ -8268,7 +8350,27 @@
         chained: Boolean(a.tile.chained), chameleon: Boolean(a.tile.chameleon), countdown: a.tile.countdown || 0,
         flash: 0
       };
-      if (u >= 1) rollAnims.splice(i, 1);
+      if (u >= 1) {
+        rollAnims.splice(i, 1);
+        if (!a.isGhost) {
+          const toR = a.fromR + dr * a.steps;
+          const toC = a.fromC + dc * a.steps;
+          if (grid[toR] && grid[toR][toC] && grid[toR][toC].id === a.tile.id) {
+            squashAnims.push({
+              tile: a.tile, row: toR, col: toC, dir: a.dir, steps: a.steps,
+              start: now, duration: 120
+            });
+            if (squashAnims.length <= 5 && vfx.spawnLandingDust) {
+              const lp = cellXZ(toR, toC);
+              vfx.spawnLandingDust(lp.x, lp.z, worldDef.id, a.steps);
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = squashAnims.length - 1; i >= 0; i--) {
+      if (now - squashAnims[i].start >= squashAnims[i].duration) squashAnims.splice(i, 1);
     }
 
     // 4) Pending Clears
@@ -8279,11 +8381,11 @@
       }
     }
 
-    // 5) Vanish Anims
+    // 5) Vanish Anims (Crisp 1.26x Elastic Anticipation Pop Before Crystal Shatter!)
     for (let i = vanishAnims.length - 1; i >= 0; i--) {
       const a = vanishAnims[i];
       const u = Math.max(0, Math.min(1, (now - a.start) / a.duration));
-      const sc = u < 0.28 ? 1 + (u / 0.28) * 0.22 : 1.22 * (1 - (u - 0.28) / 0.72);
+      const sc = u < 0.28 ? 1 + (u / 0.28) * 0.26 : 1.26 * (1 - (u - 0.28) / 0.72);
       const p = cellXZ(a.row, a.col);
       a.pose = {
         x: p.x, y: HALF_S * Math.max(0.05, sc) + u * 0.24, z: p.z,
@@ -8411,10 +8513,13 @@
     renderNow(now);
 
     const active = !isBoardObscured() && (
-      !settled || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
+      !settled || squashAnims.length || hopAnims.length || shardAnims.length || ringAnims.length || beamAnims.length
       || vfx.hasActive()
       || Boolean(previewBooster)
       || hitStopRemain > 0
+      || camIntroStart > 0
+      || Math.abs(camPunchPos) > 0.0004
+      || Math.abs(camPunchVel) > 0.002
       || shakeAmp > 0.002
       || Math.abs(tiltX - targetTiltX) > 0.001
       || Math.abs(tiltZ - targetTiltZ) > 0.001

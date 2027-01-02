@@ -25,7 +25,79 @@ window.createKralAmbient = function createKralAmbient(canvas) {
 
   // Offscreen radial sprite stamps — eliminates ~1,900 createRadialGradient()/sec!
   const glowStampCache = new Map();
+  const beamStampCache = new Map();
   let steamStamp = null;
+
+  const WORLD_BEAM_THEMES = {
+    1:  { rgb: '255, 224, 146', alpha: 0.13, angle: 0.24, fromBottom: false },
+    2:  { rgb: '148, 236, 255', alpha: 0.14, angle: -0.18, fromBottom: false },
+    3:  { rgb: '255, 134, 62',  alpha: 0.13, angle: 0.14, fromBottom: true },
+    4:  { rgb: '128, 248, 232', alpha: 0.15, angle: 0.22, fromBottom: false },
+    5:  { rgb: '255, 240, 188', alpha: 0.14, angle: 0.26, fromBottom: false },
+    6:  { rgb: '214, 178, 255', alpha: 0.13, angle: -0.20, fromBottom: false },
+    7:  { rgb: '248, 234, 148', alpha: 0.15, angle: 0.28, fromBottom: false },
+    8:  { rgb: '255, 210, 132', alpha: 0.12, angle: 0.20, fromBottom: false },
+    9:  { rgb: '196, 152, 255', alpha: 0.14, angle: -0.22, fromBottom: false },
+    10: { rgb: '176, 220, 255', alpha: 0.12, angle: 0.18, fromBottom: false }
+  };
+
+  function getBeamStamp(rgb) {
+    let stamp = beamStampCache.get(rgb);
+    if (stamp) return stamp;
+    stamp = document.createElement('canvas');
+    stamp.width = 64;
+    stamp.height = 256;
+    const sctx = stamp.getContext('2d');
+    const gh = sctx.createLinearGradient(0, 0, 64, 0);
+    gh.addColorStop(0, `rgba(${rgb}, 0)`);
+    gh.addColorStop(0.26, `rgba(${rgb}, 0.42)`);
+    gh.addColorStop(0.5, `rgba(${rgb}, 1)`);
+    gh.addColorStop(0.74, `rgba(${rgb}, 0.42)`);
+    gh.addColorStop(1, `rgba(${rgb}, 0)`);
+    sctx.fillStyle = gh;
+    sctx.fillRect(0, 0, 64, 256);
+    // Multiply by soft vertical fade so top/bottom edges dissolve seamlessly
+    sctx.globalCompositeOperation = 'destination-in';
+    const gv = sctx.createLinearGradient(0, 0, 0, 256);
+    gv.addColorStop(0, 'rgba(255,255,255,0)');
+    gv.addColorStop(0.14, 'rgba(255,255,255,0.92)');
+    gv.addColorStop(0.56, 'rgba(255,255,255,0.44)');
+    gv.addColorStop(1, 'rgba(255,255,255,0)');
+    sctx.fillStyle = gv;
+    sctx.fillRect(0, 0, 64, 256);
+    if (beamStampCache.size > 12) beamStampCache.clear();
+    beamStampCache.set(rgb, stamp);
+    return stamp;
+  }
+
+  function drawGodRays(tSec) {
+    const theme = WORLD_BEAM_THEMES[worldId] || WORLD_BEAM_THEMES[1];
+    const stamp = getBeamStamp(theme.rgb);
+    const beamH = height * 0.78;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(tSec * (0.28 + i * 0.09) + i * 2.1);
+      const pulse = 0.72 + 0.28 * Math.sin(tSec * (0.45 + i * 0.14) + i * 1.7);
+      const bx = width * (0.18 + i * 0.31) + sway * (width * 0.045);
+      const bw = width * (0.18 + (i % 2) * 0.07);
+      const ang = theme.angle + sway * 0.035;
+      ctx.save();
+      ctx.globalAlpha = theme.alpha * pulse;
+      if (theme.fromBottom) {
+        ctx.translate(bx, height + 24);
+        ctx.rotate(ang);
+        ctx.scale(1, -1);
+        ctx.drawImage(stamp, -bw * 0.5, 0, bw, beamH);
+      } else {
+        ctx.translate(bx, -24);
+        ctx.rotate(ang);
+        ctx.drawImage(stamp, -bw * 0.5, 0, bw, beamH);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 
   function getGlowStamp(col) {
     let stamp = glowStampCache.get(col);
@@ -314,6 +386,7 @@ window.createKralAmbient = function createKralAmbient(canvas) {
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    drawGodRays(tSec);
     ctx.globalCompositeOperation = 'source-over';
 
     for (let i = 0; i < particles.length; i++) {
