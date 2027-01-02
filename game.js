@@ -608,6 +608,7 @@
   let beamAnims = [];
   let delayedActions = [];
   let pendingPostMoveCheck = false;
+  let queuedScepterCast = false;
 
   // Camera Tilt, Shake, Intro Swoop, Zoom-Punch, Micro Hit-Stop & 3D Blast Preview
   let tiltX = 0, tiltZ = 0, targetTiltX = 0, targetTiltZ = 0;
@@ -3329,11 +3330,17 @@
     runStep();
   }
 
-  // ---- KRAL'IN AKTİF ALTIN ASASI (Cinematic Flying Comet + Staggered Celestial Sunbeams!) ----
+  // ---- KRAL'IN AKTİF ALTIN ASASI (Unclipped Full-Screen Forked Lightning Bolts + Celestial Strikes!) ----
   function castKingScepter() {
     if (!kingReady || levelStatus !== 'playing') return;
     if (!tutorialOverlayEl.classList.contains('hidden')) return;
-    if (rollAnims.length || vanishAnims.length || pendingClears.length || delayedActions.length) return;
+    // Never silently drop a Scepter tap while animations are winding down — queue it immediately!
+    if (rollAnims.length || vanishAnims.length || pendingClears.length || delayedActions.length) {
+      queuedScepterCast = true;
+      ensureLoop();
+      return;
+    }
+    queuedScepterCast = false;
 
     saveSnapshot();
     dismissCoach('scepter');
@@ -3343,14 +3350,16 @@
     kingChargeColors = [];
     renderKingMeter(false);
 
-    triggerKingReaction('cast', 'scepter', 2000, 14);
+    triggerKingReaction('cast', 'scepter', 2100, 14);
     spawnFoxStaffFlash();
     clearFoxHint();
     resetIdleHintTimer();
     showToast('KRALIN ALTIN ASASI!');
     recordQuest('scepter', 1);
+    playLightningZap();
     playScepterChime(0);
-    haptic([15, 25, 20]);
+    triggerCamPunch(0.044);
+    haptic([18, 25, 24]);
 
     // Collect ordered magic strike plan: up to 2 chests/vines/chains/shells + up to 3 priority gems (countdown first!)
     const strikes = [];
@@ -3380,27 +3389,29 @@
     }
     urgentCd.concat(candidates, fallback).slice(0, 3).forEach((s) => strikes.push(s));
 
-    // Launch blazing golden royal comet + direct magic beam from Fox's staff crystal to the first strike!
+    // Launch blazing full-screen forked golden lightning bolt + royal comet straight from Fox's Staff / Scepter Orb!
     const firstTarget = strikes.length ? cellXZ(strikes[0].r, strikes[0].c) : { x: 0, z: 0 };
-    vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 230);
-    vfx.spawnFoxStaffBeam(kingBtn, firstTarget.x, firstTarget.z, 'rgba(250, 204, 21, 0.72)', 'rgba(255, 248, 178, 0.96)');
-    vfx.spawnFloatingText(firstTarget.x, firstTarget.z, 'ALTIN ASA!', 'gold', 1.16);
+    vfx.spawnScepterComet(kingBtn, firstTarget.x, firstTarget.z, 210, scepterOrbBtn);
+    vfx.spawnFoxStaffBeam(kingBtn, firstTarget.x, firstTarget.z, 'rgba(250, 204, 21, 0.88)', 'rgba(255, 250, 190, 0.99)', scepterOrbBtn);
+    vfx.spawnFloatingText(firstTarget.x, firstTarget.z, 'ALTIN ASA!', 'gold', 1.18);
     damageBoss(26, strikes.length ? strikes[0].r : 1, strikes.length ? strikes[0].c : 1, 'rgba(250, 204, 21, 0.95)');
 
     const now = performance.now();
     const clearedGemCells = [];
 
-    // Execute staggered celestial golden sunbeam strikes (105ms apart for rhythmic magic feel!)
+    // Execute staggered full-screen forked lightning strikes + celestial ground runes (115ms apart!)
     strikes.forEach((st, idx) => {
-      const fireAt = now + 205 + idx * 105;
+      const fireAt = now + 185 + idx * 115;
       delayedActions.push({
         at: fireAt,
         fn: () => {
           const p = cellXZ(st.r, st.c);
+          vfx.spawnFoxStaffBeam(kingBtn, p.x, p.z, 'rgba(250, 204, 21, 0.86)', 'rgba(255, 250, 192, 0.99)', scepterOrbBtn);
           vfx.spawnScepterStrike(p.x, p.z, false);
+          playLightningZap();
           playScepterChime(idx + 1);
-          haptic(12);
-          triggerShake(0.11);
+          haptic(14);
+          triggerShake(0.14);
           const cur = grid[st.r][st.c];
           if (!cur) return;
           if (st.type === 'chest' && cur.kind === 'chest') {
@@ -3423,8 +3434,8 @@
       });
     });
 
-    // Final celestial beat: splash neighbors + materialize bonus Sun Bomb + push back Rescue hazard!
-    const finaleAt = now + 235 + strikes.length * 105;
+    // Final celestial beat: splash neighbors + lightning-forge bonus Sun Bomb + push back Rescue hazard!
+    const finaleAt = now + 225 + strikes.length * 115;
     delayedActions.push({
       at: finaleAt,
       fn: () => {
@@ -3433,10 +3444,13 @@
         if (empty.length > 0) {
           const slot = empty[Math.floor(rand() * empty.length)];
           const p = cellXZ(slot.r, slot.c);
+          vfx.spawnFoxStaffBeam(kingBtn, p.x, p.z, 'rgba(249, 115, 22, 0.88)', 'rgba(255, 248, 178, 0.99)', scepterOrbBtn);
           vfx.spawnScepterStrike(p.x, p.z, true);
+          playLightningZap();
           playFanfare(true);
           haptic([15, 25, 20]);
-          triggerShake(0.15);
+          triggerShake(0.18);
+          triggerCamPunch(0.036);
           const bombTile = { id: nextTileId++, kind: 'bomb', color: 0, shell: 0, row: slot.r, col: slot.c };
           grid[slot.r][slot.c] = bombTile;
           spawnHopAnim(bombTile, slot.r, slot.c, 30);
@@ -3901,6 +3915,7 @@
     beamAnims = [];
     delayedActions = [];
     pendingPostMoveCheck = false;
+    queuedScepterCast = false;
     hitStopRemain = 0;
     camPunchPos = 0;
     camPunchVel = 0;
@@ -8498,9 +8513,12 @@
       }
     }
 
-    // Drain Mobile Input Buffer immediately once the active roll/clear sequence completes!
+    // Drain Mobile Input Buffer & Queued Golden Scepter Cast immediately once animations settle!
     const coreBusy = rollAnims.length > 0 || pendingClears.length > 0 || delayedActions.length > 0;
-    if (!coreBusy && queuedMoveDir && levelStatus === 'playing' && tutorialOverlayEl.classList.contains('hidden')) {
+    if (!coreBusy && !vanishAnims.length && queuedScepterCast && kingReady && levelStatus === 'playing' && tutorialOverlayEl.classList.contains('hidden')) {
+      queuedScepterCast = false;
+      castKingScepter();
+    } else if (!coreBusy && queuedMoveDir && levelStatus === 'playing' && tutorialOverlayEl.classList.contains('hidden')) {
       const age = now - queuedMoveAt;
       const nextDir = queuedMoveDir;
       queuedMoveDir = null;

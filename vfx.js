@@ -11,6 +11,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   const gCtx = globalFxCanvas ? globalFxCanvas.getContext('2d') : null;
 
   let bolts = [];        // Multi-layer high-voltage Tesla lightning arcs + plasma rail beams
+  let globalBolts = [];  // Full-viewport unclipped Scepter & Fox Staff forked lightning bolts!
   let comets = [];       // Stage-local curved energy ribbons (rainbow prism, portal, seeker)
   let globalComets = []; // Full-viewport unclipped flying comets (objective orbs, scepter, boss, fireworks!)
   let globalSparks = []; // Full-viewport arrival burst sparks right over top HUD objective slots!
@@ -651,28 +652,39 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     emitSmoke(p.x, p.y + 4, cnt, rgb, 5, steps >= 2 ? 15 : 11, spread, 270);
   }
 
-  // ---- 4) ROYAL GOLDEN SCEPTER: FULL-VIEWPORT COMET + CELESTIAL RUNE PILLARS ----
-  function getKingSourceInGlobal(kingBtnEl) {
+  // ---- 4) ROYAL GOLDEN SCEPTER: FULL-VIEWPORT LIGHTNING BOLTS + COMET + CELESTIAL RUNE PILLARS ----
+  function getKingSourceInGlobal(kingBtnEl, fallbackEl = null) {
     if (!worldSceneEl) return { x: 200, y: 120 };
     const wr = worldSceneEl.getBoundingClientRect();
-    if (kingBtnEl) {
+    if (kingBtnEl && !kingBtnEl.classList.contains('fox-away')) {
       const kr = kingBtnEl.getBoundingClientRect();
-      if (kr.width > 0 && kr.height > 0) {
+      const inViewX = kr.right > wr.left + 12 && kr.left < wr.right - 12;
+      const inViewY = kr.bottom > wr.top + 8 && kr.top < wr.bottom - 8;
+      if (kr.width > 12 && kr.height > 12 && inViewX && inViewY) {
         return {
-          x: kr.left + kr.width * 0.28 - wr.left,
-          y: kr.top + kr.height * 0.28 - wr.top
+          x: kr.left + kr.width * 0.25 - wr.left,
+          y: kr.top + kr.height * 0.26 - wr.top
         };
       }
     }
-    return { x: wr.width * 0.5, y: wr.height * 0.88 };
+    if (fallbackEl) {
+      const fr = fallbackEl.getBoundingClientRect();
+      if (fr.width > 8 && fr.height > 8) {
+        return {
+          x: fr.left + fr.width * 0.5 - wr.left,
+          y: fr.top + fr.height * 0.45 - wr.top
+        };
+      }
+    }
+    return { x: wr.width * 0.5, y: 74 };
   }
 
-  function spawnScepterComet(kingBtnEl, targetWorldX, targetWorldZ, durationMs = 260) {
+  function spawnScepterComet(kingBtnEl, targetWorldX, targetWorldZ, durationMs = 260, fallbackEl = null) {
     const now = performance.now();
     const dstLocal = projectWorldPoint(targetWorldX, 0.62, targetWorldZ);
     if (!dstLocal) return;
     const dst = stageToGlobal(dstLocal.x, dstLocal.y);
-    const src = getKingSourceInGlobal(kingBtnEl);
+    const src = getKingSourceInGlobal(kingBtnEl, fallbackEl);
 
     const ctrlX = (src.x + dst.x) * 0.5 + (src.x > dst.x ? -46 : 46);
     const ctrlY = Math.min(src.y, dst.y) - 72;
@@ -701,51 +713,68 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     }
   }
 
-  function spawnFoxStaffBeam(kingBtnEl, targetWorldX, targetWorldZ, colorOuter = 'rgba(250, 204, 21, 0.76)', colorMid = 'rgba(255, 245, 168, 0.98)') {
+  function spawnFoxStaffBeam(kingBtnEl, targetWorldX, targetWorldZ, colorOuter = 'rgba(250, 204, 21, 0.86)', colorMid = 'rgba(255, 248, 178, 0.99)', fallbackEl = null) {
     const now = performance.now();
-    const stageRect = stageWrap.getBoundingClientRect();
-    let src = { x: stageRect.width * 0.5, y: 12 };
-    if (kingBtnEl) {
-      const kr = kingBtnEl.getBoundingClientRect();
-      if (kr.width > 0 && kr.height > 0) {
-        src = {
-          x: kr.left + kr.width * 0.28 - stageRect.left,
-          y: kr.top + kr.height * 0.28 - stageRect.top
-        };
-      }
+    const dstLocal = projectWorldPoint(targetWorldX, 0.56, targetWorldZ);
+    if (!dstLocal) return;
+
+    if (gCtx) {
+      // Unclipped full-viewport high-voltage forked golden lightning bolt straight from Scepter to cube!
+      const srcG = getKingSourceInGlobal(kingBtnEl, fallbackEl);
+      const dstG = stageToGlobal(dstLocal.x, dstLocal.y);
+      const spanPx = Math.hypot(dstG.x - srcG.x, dstG.y - srcG.y);
+      const mainJag = Math.max(16, Math.min(34, spanPx * 0.085));
+      const mainPts = buildLightningPath(srcG.x, srcG.y, dstG.x, dstG.y, mainJag, 18);
+      const subPts = buildLightningPath(srcG.x, srcG.y, dstG.x, dstG.y, mainJag * 1.35, 14);
+      const violetPts = buildLightningPath(srcG.x, srcG.y, dstG.x, dstG.y, mainJag * 1.6, 12);
+      const forks = buildForks(mainPts, 6, Math.max(24, spanPx * 0.16));
+
+      globalBolts.push({
+        pStart: srcG, pEnd: dstG,
+        mainJag, spanPx,
+        mainPts, subPts, violetPts, forks,
+        railBeam: true,
+        lastJitter: now,
+        start: now,
+        duration: 460,
+        outerColor: colorOuter,
+        midColor: colorMid,
+        violetColor: 'rgba(251, 146, 60, 0.78)',
+        coreColor: '#FFFFFF'
+      });
+      emitGlobalArrivalBurst(srcG.x, srcG.y, colorMid);
+      emitGlobalArrivalBurst(dstG.x, dstG.y, colorMid);
+    } else {
+      const stageRect = stageWrap.getBoundingClientRect();
+      const src = { x: stageRect.width * 0.5, y: 8 };
+      const spanPx = Math.hypot(dstLocal.x - src.x, dstLocal.y - src.y);
+      const mainJag = Math.max(14, Math.min(28, spanPx * 0.08));
+      const mainPts = buildLightningPath(src.x, src.y, dstLocal.x, dstLocal.y, mainJag, 16);
+      const subPts = buildLightningPath(src.x, src.y, dstLocal.x, dstLocal.y, mainJag * 1.3, 12);
+      const forks = buildForks(mainPts, 5, Math.max(20, spanPx * 0.14));
+      bolts.push({
+        pStart: src, pEnd: dstLocal, pOrigin: dstLocal,
+        mainJag, spanPx,
+        mainPts, subPts, violetPts: null, forks,
+        railBeam: true,
+        lastJitter: now,
+        start: now,
+        duration: 450,
+        outerColor: colorOuter,
+        midColor: colorMid,
+        violetColor: 'rgba(251, 146, 60, 0.72)',
+        coreColor: '#FFFFFF'
+      });
     }
-    const dst = projectWorldPoint(targetWorldX, 0.56, targetWorldZ);
-    if (!dst) return;
-
-    const spanPx = Math.hypot(dst.x - src.x, dst.y - src.y);
-    const mainJag = Math.max(10, Math.min(24, spanPx * 0.052));
-    const mainPts = buildLightningPath(src.x, src.y, dst.x, dst.y, mainJag, 16);
-    const subPts = buildLightningPath(src.x, src.y, dst.x, dst.y, mainJag * 1.28, 12);
-    const violetPts = buildLightningPath(src.x, src.y, dst.x, dst.y, mainJag * 1.5, 10);
-    const forks = buildForks(mainPts, 4, Math.max(18, spanPx * 0.12));
-
-    bolts.push({
-      pStart: src, pEnd: dst, pOrigin: dst,
-      mainJag, spanPx,
-      mainPts, subPts, violetPts, forks,
-      railBeam: true,
-      lastJitter: now,
-      start: now,
-      duration: 430,
-      outerColor: colorOuter,
-      midColor: colorMid,
-      violetColor: 'rgba(251, 146, 60, 0.65)',
-      coreColor: '#FFFFFF'
-    });
 
     flashes.push({
-      x: dst.x, y: dst.y, r: 78,
-      colorInner: 'rgba(255, 254, 232, 0.94)',
+      x: dstLocal.x, y: dstLocal.y, r: 86,
+      colorInner: 'rgba(255, 254, 236, 0.96)',
       colorMid: colorOuter,
-      flareAng: 0, start: now, duration: 220
+      flareAng: 0, start: now, duration: 240
     });
-    rings.push({ x: dst.x, y: dst.y, r0: 8, r1: 64, color: colorMid, core: '#FFFFFF', star: true, start: now, duration: 360 });
-    emitSparks(dst.x, dst.y, 18, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 75, 250, 'star', 140);
+    rings.push({ x: dstLocal.x, y: dstLocal.y, r0: 8, r1: 68, color: colorMid, core: '#FFFFFF', star: true, start: now, duration: 380 });
+    emitSparks(dstLocal.x, dstLocal.y, 18, ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C'], 80, 260, 'star', 140);
   }
 
   function spawnScepterStrike(worldX, worldZ, isBombGift = false) {
@@ -753,6 +782,27 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     const pFloor = projectWorldPoint(worldX, 0.08, worldZ);
     const pTop = projectWorldPoint(worldX, 0.60, worldZ);
     if (!pFloor || !pTop) return;
+
+    // Sky-to-tile crackling golden-white forked lightning strike right into the targeted cell!
+    const skyStart = { x: pTop.x + (Math.random() - 0.5) * 34, y: 0 };
+    const skySpan = Math.hypot(pTop.x - skyStart.x, pTop.y - skyStart.y);
+    const skyJag = Math.max(14, skySpan * 0.09);
+    const mainPts = buildLightningPath(skyStart.x, skyStart.y, pTop.x, pTop.y, skyJag, 16);
+    const subPts = buildLightningPath(skyStart.x, skyStart.y, pTop.x, pTop.y, skyJag * 1.32, 12);
+    const forks = buildForks(mainPts, 5, Math.max(22, skySpan * 0.16));
+    bolts.push({
+      pStart: skyStart, pEnd: pTop, pOrigin: pTop,
+      mainJag: skyJag, spanPx: skySpan,
+      mainPts, subPts, violetPts: null, forks,
+      railBeam: true,
+      lastJitter: now,
+      start: now,
+      duration: isBombGift ? 480 : 390,
+      outerColor: isBombGift ? 'rgba(249, 115, 22, 0.80)' : 'rgba(250, 204, 21, 0.82)',
+      midColor: '#FEF08A',
+      violetColor: 'rgba(251, 146, 60, 0.72)',
+      coreColor: '#FFFFFF'
+    });
 
     pillars.push({
       x: pFloor.x,
@@ -1149,7 +1199,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   }
 
   function clear() {
-    bolts = []; comets = []; globalComets = []; globalSparks = []; globalRings = [];
+    bolts = []; globalBolts = []; comets = []; globalComets = []; globalSparks = []; globalRings = [];
     pillars = []; runes = []; smokePuffs = []; fireballs = [];
     rings = []; flashes = []; shards = []; sparks = []; speedLines = []; floatTexts = [];
     localWasDirty = false;
@@ -1159,7 +1209,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   }
 
   function hasActive() {
-    return bolts.length > 0 || comets.length > 0 || globalComets.length > 0 || globalSparks.length > 0 || globalRings.length > 0
+    return bolts.length > 0 || globalBolts.length > 0 || comets.length > 0 || globalComets.length > 0 || globalSparks.length > 0 || globalRings.length > 0
       || pillars.length > 0 || runes.length > 0 || smokePuffs.length > 0 || fireballs.length > 0
       || rings.length > 0 || flashes.length > 0 || shards.length > 0 || sparks.length > 0 || speedLines.length > 0 || floatTexts.length > 0;
   }
@@ -1273,7 +1323,7 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
   function renderGlobalLayer(now, dt) {
     if (!gCtx) return;
-    const hasGlobal = globalComets.length > 0 || globalSparks.length > 0 || globalRings.length > 0;
+    const hasGlobal = globalBolts.length > 0 || globalComets.length > 0 || globalSparks.length > 0 || globalRings.length > 0;
     if (!hasGlobal) {
       if (globalWasDirty) {
         const dims = resizeGlobal();
@@ -1294,6 +1344,55 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
 
     gCtx.save();
     gCtx.globalCompositeOperation = 'lighter';
+
+    // Full-Viewport Unclipped Golden Scepter Forked Lightning Bolts!
+    for (let i = globalBolts.length - 1; i >= 0; i--) {
+      const b = globalBolts[i];
+      const u = (now - b.start) / b.duration;
+      if (u >= 1) { globalBolts.splice(i, 1); continue; }
+
+      if (now - b.lastJitter > 28) {
+        b.lastJitter = now;
+        const amp = b.mainJag * (1 - u * 0.28);
+        b.mainPts = buildLightningPath(b.pStart.x, b.pStart.y, b.pEnd.x, b.pEnd.y, amp, 18);
+        b.subPts = buildLightningPath(b.pStart.x, b.pStart.y, b.pEnd.x, b.pEnd.y, amp * 1.35, 14);
+        b.violetPts = buildLightningPath(b.pStart.x, b.pStart.y, b.pEnd.x, b.pEnd.y, amp * 1.6, 12);
+        b.forks = buildForks(b.mainPts, 6, Math.max(24, b.spanPx * 0.16));
+      }
+
+      const flicker = u < 0.78 ? (0.84 + 0.16 * Math.sin(u * 60)) : (1 - (u - 0.78) / 0.22);
+      const alpha = Math.max(0, Math.min(1, flicker * (1 - u * 0.40)));
+      const thick = 1 - u * 0.36;
+
+      if (b.railBeam && u < 0.42) {
+        const railA = (1 - u / 0.42) * 0.78;
+        gCtx.save();
+        gCtx.globalAlpha = railA;
+        gCtx.strokeStyle = b.outerColor;
+        gCtx.lineWidth = 28 * (1 - u);
+        gCtx.lineCap = 'round';
+        gCtx.beginPath();
+        gCtx.moveTo(b.pStart.x, b.pStart.y);
+        gCtx.lineTo(b.pEnd.x, b.pEnd.y);
+        gCtx.stroke();
+        gCtx.strokeStyle = b.coreColor;
+        gCtx.lineWidth = 7 * (1 - u);
+        gCtx.stroke();
+        gCtx.restore();
+      }
+
+      drawPolyline(gCtx, b.mainPts, b.outerColor, 20 * thick, alpha * 0.62);
+      if (b.violetPts) drawPolyline(gCtx, b.violetPts, b.violetColor || 'rgba(251,146,60,0.72)', 3.6 * thick, alpha * 0.78);
+      drawPolyline(gCtx, b.subPts, b.midColor, 4.8 * thick, alpha * 0.84);
+      for (let f = 0; f < b.forks.length; f++) {
+        const fk = b.forks[f];
+        const w = fk.weight || 1.0;
+        drawPolyline(gCtx, fk.pts, b.midColor, 3.6 * w * thick, alpha * 0.88);
+        drawPolyline(gCtx, fk.pts, b.coreColor, 1.5 * w * thick, alpha * 0.94);
+      }
+      drawPolyline(gCtx, b.mainPts, b.midColor, 8.6 * thick, alpha * 0.98);
+      drawPolyline(gCtx, b.mainPts, b.coreColor, 3.4 * thick, alpha);
+    }
 
     for (let i = globalComets.length - 1; i >= 0; i--) {
       const cm = globalComets[i];
