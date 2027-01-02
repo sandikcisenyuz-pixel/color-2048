@@ -302,10 +302,14 @@
   const questsChestBtnEl = document.getElementById('questsChestBtn');
   const questsListEl = document.getElementById('questsList');
 
-  // Royal Fox Wardrobe Modal DOM
+  // Royal Collection Studio Modal DOM (Fox Skins + 3D Board Frames + Celebration VFX!)
   const wardrobeModalEl = document.getElementById('wardrobeModal');
   const wardrobeCloseBtn = document.getElementById('wardrobeCloseBtn');
+  const wardrobeTabsEl = document.getElementById('wardrobeTabs');
+  const wardrobeCoinIconEl = document.getElementById('wardrobeCoinIcon');
+  const wardrobeCoinsNumEl = document.getElementById('wardrobeCoinsNum');
   const wardrobePreviewImgEl = document.getElementById('wardrobePreviewImg');
+  const wardrobePreviewCustomEl = document.getElementById('wardrobePreviewCustom');
   const wardrobePreviewNameEl = document.getElementById('wardrobePreviewName');
   const wardrobePreviewDescEl = document.getElementById('wardrobePreviewDesc');
   const wardrobePerkPillEl = document.getElementById('wardrobePerkPill');
@@ -366,7 +370,11 @@
     haptics: true,
     calendar: { streak: 0, lastClaimKey: '' },
     league: { weekKey: '', tier: 0, trophies: 0, pendingReward: null },
-    onboarding: { swipe: false, booster: false, scepter: false }
+    onboarding: { swipe: false, booster: false, scepter: false },
+    boardTheme: 'world',
+    ownedBoards: { world: true },
+    fxTheme: 'classic',
+    ownedFx: { classic: true }
   };
 
   function loadProgress() {
@@ -437,6 +445,14 @@
             booster: Boolean(d.onboarding.booster),
             scepter: Boolean(d.onboarding.scepter)
           };
+        }
+        if (typeof d.boardTheme === 'string') progress.boardTheme = d.boardTheme;
+        if (d.ownedBoards && typeof d.ownedBoards === 'object') {
+          progress.ownedBoards = { world: true, ...d.ownedBoards };
+        }
+        if (typeof d.fxTheme === 'string') progress.fxTheme = d.fxTheme;
+        if (d.ownedFx && typeof d.ownedFx === 'object') {
+          progress.ownedFx = { classic: true, ...d.ownedFx };
         }
       }
     } catch (_) {}
@@ -4210,6 +4226,7 @@
           }
           if (largestGroup >= 3 || groupCount >= 2) {
             addLeagueTrophies(3);
+            if (vfx.spawnThemeBurst) vfx.spawnThemeBurst(fp.x, fp.z, largestGroup >= 4 || groupCount >= 2);
           }
           const focusCell = turnClearedCells[0];
           const fp = focusCell ? cellXZ(focusCell.r, focusCell.c) : { x: 0, z: 0 };
@@ -4879,6 +4896,7 @@
           const p = cellXZ(tr, tc);
           haptic(18);
           triggerShake(0.19);
+          if (vfx.spawnThemeBurst) vfx.spawnThemeBurst(p.x, p.z, true);
           if (isBomb) {
             playBoomSound(false);
             vfx.spawnBombBlastFX(p.x, p.z, false);
@@ -6513,66 +6531,443 @@
     showToast(`${skin.name.toUpperCase()} GİYİLDİ!`);
   }
 
+  // ---- Gold-Unlockable 3D Board Frames & Celebration VFX Collection ----
+  const BOARD_THEMES = [
+    {
+      id: 'world',
+      name: 'Dünya Teması',
+      desc: 'Her krallığın kendi özgün 3D taş ve çerçeve tasarımı',
+      tag: 'Otomatik 10 Dünya',
+      cost: 0,
+      boardRgb: [0.255, 0.190, 0.138],
+      slotRgb: [0.122, 0.086, 0.058],
+      borderRgb: [0.560, 0.415, 0.255],
+      trimRgb: [0.95, 0.74, 0.25],
+      shimmer: false
+    },
+    {
+      id: 'obsidian',
+      name: 'Kraliyet Obsidyeni',
+      desc: 'Cilalı kara obsidyen gövde ve 24 ayar som altın çerçeve',
+      tag: 'Yüksek Kontrast',
+      cost: 300,
+      boardRgb: [0.085, 0.078, 0.112],
+      slotRgb: [0.036, 0.034, 0.052],
+      borderRgb: [0.880, 0.680, 0.240],
+      trimRgb: [1.00, 0.86, 0.34],
+      shimmer: false
+    },
+    {
+      id: 'glacier',
+      name: 'Saf Buzul Kristali',
+      desc: 'Yarı saydam elmas buzul tahtası ve gümüş-turkuaz kenar',
+      tag: 'Kristal Buzul',
+      cost: 450,
+      boardRgb: [0.160, 0.340, 0.500],
+      slotRgb: [0.055, 0.155, 0.265],
+      borderRgb: [0.640, 0.900, 1.000],
+      trimRgb: [0.84, 0.97, 1.00],
+      shimmer: false
+    },
+    {
+      id: 'emerald',
+      name: 'Zümrüt Mermer',
+      desc: 'Kraliyet zümrüt taşı yatağı ve antika pirinç kabartma',
+      tag: 'İmparator Mermeri',
+      cost: 600,
+      boardRgb: [0.075, 0.265, 0.200],
+      slotRgb: [0.032, 0.128, 0.095],
+      borderRgb: [0.860, 0.720, 0.300],
+      trimRgb: [1.00, 0.88, 0.42],
+      shimmer: false
+    },
+    {
+      id: 'ivory',
+      name: 'Altın Fildişi Taht',
+      desc: 'Oyma krem mermer gövde, sıcak bronz yuvalar ve taç altını',
+      tag: 'Saray Mermeri',
+      cost: 750,
+      boardRgb: [0.560, 0.485, 0.385],
+      slotRgb: [0.175, 0.125, 0.088],
+      borderRgb: [0.960, 0.780, 0.300],
+      trimRgb: [1.00, 0.92, 0.52],
+      shimmer: true
+    },
+    {
+      id: 'cosmos',
+      name: 'Kozmos Nebulası',
+      desc: 'Yıldızlı ametist-çivit tahta ve canlı parlayan nebula çerçeve',
+      tag: 'Canlı Parıltılı',
+      cost: 1000,
+      boardRgb: [0.140, 0.090, 0.340],
+      slotRgb: [0.055, 0.035, 0.165],
+      borderRgb: [0.820, 0.480, 1.000],
+      trimRgb: [1.00, 0.82, 0.48],
+      shimmer: true
+    }
+  ];
+
+  const FX_THEMES = [
+    {
+      id: 'classic',
+      name: 'Kraliyet Fişeği',
+      desc: 'Klasik sıcak altın-yakut patlamalar ve zafer havai fişekleri',
+      tag: 'Klasik Efekt',
+      cost: 0,
+      colors: ['#FACC15', '#F97316', '#EF4444']
+    },
+    {
+      id: 'goldrain',
+      name: 'Altın Sikke Yağmuru',
+      desc: '3’lü/4’lü kombolarda ve zaferlerde dönen Altın Sikkeler yağar!',
+      tag: 'Altın Yağmuru',
+      cost: 350,
+      colors: ['#FFFBEB', '#FDE047', '#D97706']
+    },
+    {
+      id: 'aurora',
+      name: 'Kuzey Işıkları',
+      desc: 'Turkuaz-mor buzul kristalleri ve çift halkalı aurora dalgaları!',
+      tag: 'Aurora Dalga',
+      cost: 500,
+      colors: ['#5EEAD4', '#38BDF8', '#C084FC']
+    },
+    {
+      id: 'supernova',
+      name: 'Kozmik Süpernova',
+      desc: 'Dönen astral rünler, prizma ışınları ve yıldız patlaması şöleni!',
+      tag: 'Astral Patlama',
+      cost: 800,
+      colors: ['#FEF08A', '#E879F9', '#67E8F9']
+    }
+  ];
+
+  let activeWardrobeTab = 'fox'; // 'fox' | 'board' | 'fx'
+  const _effectiveWorld = {};
+  const _dynTrimRgb = [0.95, 0.74, 0.25];
+
+  function getBoardThemeDef(id) {
+    return BOARD_THEMES.find((b) => b.id === id) || BOARD_THEMES[0];
+  }
+
+  function getFxThemeDef(id) {
+    return FX_THEMES.find((f) => f.id === id) || FX_THEMES[0];
+  }
+
+  function isBoardOwned(id) {
+    const def = getBoardThemeDef(id);
+    if (def.cost <= 0) return true;
+    return Boolean(progress.ownedBoards && progress.ownedBoards[id]);
+  }
+
+  function isFxOwned(id) {
+    const def = getFxThemeDef(id);
+    if (def.cost <= 0) return true;
+    return Boolean(progress.ownedFx && progress.ownedFx[id]);
+  }
+
+  function getEffectiveRenderWorld(timeSec) {
+    const themeId = progress.boardTheme || 'world';
+    if (themeId === 'world' || !isBoardOwned(themeId)) return worldDef;
+    const bt = getBoardThemeDef(themeId);
+    Object.assign(_effectiveWorld, worldDef);
+    _effectiveWorld.boardRgb = bt.boardRgb;
+    _effectiveWorld.slotRgb = bt.slotRgb;
+    _effectiveWorld.borderRgb = bt.borderRgb;
+    if (bt.shimmer) {
+      const pulse = 0.88 + 0.14 * Math.sin(timeSec * 2.8);
+      _dynTrimRgb[0] = Math.min(1, bt.trimRgb[0] * pulse);
+      _dynTrimRgb[1] = Math.min(1, bt.trimRgb[1] * pulse);
+      _dynTrimRgb[2] = Math.min(1, bt.trimRgb[2] * (bt.id === 'cosmos' ? (0.86 + 0.22 * Math.cos(timeSec * 2.2)) : pulse));
+      _effectiveWorld.trimRgb = _dynTrimRgb;
+    } else {
+      _effectiveWorld.trimRgb = bt.trimRgb;
+    }
+    return _effectiveWorld;
+  }
+
+  function rgb3Css(rgb) {
+    return `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})`;
+  }
+
+  function renderBoardSwatchSvg(bt, size = 66) {
+    const useRef = bt.id === 'world' && worldDef ? worldDef : bt;
+    const bodyCol = rgb3Css(useRef.boardRgb);
+    const slotCol = rgb3Css(useRef.slotRgb);
+    const rimCol = rgb3Css(useRef.borderRgb);
+    const trimCol = rgb3Css(useRef.trimRgb);
+    return `<svg width="${size}" height="${Math.round(size * 0.82)}" viewBox="0 0 88 72" fill="none" aria-hidden="true">
+      <rect x="6" y="14" width="76" height="52" rx="12" fill="#160B06" opacity="0.55"/>
+      <rect x="6" y="8" width="76" height="52" rx="11" fill="${bodyCol}" stroke="${trimCol}" stroke-width="3.2"/>
+      <rect x="11" y="13" width="66" height="42" rx="7" fill="none" stroke="${rimCol}" stroke-width="1.3" opacity="0.72"/>
+      <rect x="16" y="17" width="12" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="31" y="17" width="12" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="46" y="17" width="12" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="61" y="17" width="11" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="16" y="30" width="12" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="31" y="30" width="12" height="10" rx="2.6" fill="#F5B82E" stroke="#FFF4B8" stroke-width="1.1"/>
+      <rect x="46" y="30" width="12" height="10" rx="2.6" fill="#E11D38" stroke="#FFD6DC" stroke-width="1.1"/>
+      <rect x="61" y="30" width="11" height="10" rx="2.6" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="16" y="43" width="12" height="9" rx="2.4" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="31" y="43" width="12" height="9" rx="2.4" fill="#38BDF8" stroke="#E0F7FF" stroke-width="1.1"/>
+      <rect x="46" y="43" width="12" height="9" rx="2.4" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+      <rect x="61" y="43" width="11" height="9" rx="2.4" fill="${slotCol}" stroke="${rimCol}" stroke-width="1.1"/>
+    </svg>`;
+  }
+
+  function renderFxSwatchSvg(fx, size = 56) {
+    const [c0, c1, c2] = fx.colors;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <circle cx="32" cy="32" r="24" fill="${c2}" fill-opacity="0.22" stroke="${c1}" stroke-width="2.4" stroke-dasharray="6 4"/>
+      <circle cx="32" cy="32" r="15" fill="${c1}" fill-opacity="0.34" stroke="${c0}" stroke-width="2"/>
+      <path d="M32 7L35.8 23.2L52 27L35.8 30.8L32 47L28.2 30.8L12 27L28.2 23.2L32 7Z" fill="${c0}" stroke="#3D1705" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="48" cy="16" r="4.5" fill="${c1}" stroke="#3D1705" stroke-width="1.5"/>
+      <circle cx="16" cy="46" r="3.8" fill="${c2}" stroke="#3D1705" stroke-width="1.5"/>
+      <circle cx="49" cy="45" r="3.2" fill="${c0}" stroke="#3D1705" stroke-width="1.3"/>
+    </svg>`;
+  }
+
+  function selectOrBuyBoardTheme(themeId) {
+    const bt = getBoardThemeDef(themeId);
+    if (!isBoardOwned(bt.id)) {
+      if ((progress.coins || 0) < bt.cost) {
+        playBumpSound();
+        haptic(14, 'warning');
+        showToast(`YETERSİZ ALTIN! (${progress.coins || 0}/${bt.cost})`);
+        return;
+      }
+      progress.coins = Math.max(0, (progress.coins || 0) - bt.cost);
+      if (!progress.ownedBoards) progress.ownedBoards = { world: true };
+      progress.ownedBoards[bt.id] = true;
+      progress.boardTheme = bt.id;
+      saveProgress();
+      playRoyalTrumpet();
+      playGoldCoinDrop();
+      haptic([18, 26, 36], 'success');
+      syncLobbyCoinsUI();
+      if (!isBoardObscured()) renderNow();
+      if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) triggerLobbyFoxCelebrate(true, 1600);
+      renderWardrobeModal();
+      showToast(`${bt.name.toUpperCase()} AÇILDI VE SEÇİLDİ!`);
+      return;
+    }
+    progress.boardTheme = bt.id;
+    saveProgress();
+    playQuestClaim();
+    haptic([12, 18, 22], 'select');
+    if (!isBoardObscured()) renderNow();
+    renderWardrobeModal();
+    showToast(`${bt.name.toUpperCase()} SEÇİLDİ!`);
+  }
+
+  function selectOrBuyFxTheme(themeId) {
+    const fx = getFxThemeDef(themeId);
+    if (!isFxOwned(fx.id)) {
+      if ((progress.coins || 0) < fx.cost) {
+        playBumpSound();
+        haptic(14, 'warning');
+        showToast(`YETERSİZ ALTIN! (${progress.coins || 0}/${fx.cost})`);
+        return;
+      }
+      progress.coins = Math.max(0, (progress.coins || 0) - fx.cost);
+      if (!progress.ownedFx) progress.ownedFx = { classic: true };
+      progress.ownedFx[fx.id] = true;
+      progress.fxTheme = fx.id;
+      if (vfx.setFxTheme) vfx.setFxTheme(fx.id);
+      saveProgress();
+      playRoyalTrumpet();
+      playGoldCoinDrop();
+      haptic([18, 26, 36], 'success');
+      syncLobbyCoinsUI();
+      if (!isBoardObscured() && vfx.spawnThemeBurst) {
+        vfx.spawnThemeBurst(0, 0, true);
+        ensureLoop();
+      }
+      if (homeLobbyEl && !homeLobbyEl.classList.contains('hidden')) triggerLobbyFoxCelebrate(true, 1600);
+      renderWardrobeModal();
+      showToast(`${fx.name.toUpperCase()} AÇILDI!`);
+      return;
+    }
+    progress.fxTheme = fx.id;
+    if (vfx.setFxTheme) vfx.setFxTheme(fx.id);
+    saveProgress();
+    playQuestClaim();
+    haptic([12, 18, 22], 'select');
+    if (!isBoardObscured() && vfx.spawnThemeBurst) {
+      vfx.spawnThemeBurst(0, 0, true);
+      ensureLoop();
+    }
+    renderWardrobeModal();
+    showToast(`${fx.name.toUpperCase()} AKTİF!`);
+  }
+
   function renderWardrobeModal() {
     if (!wardrobeModalEl) return;
-    const cur = getFoxSkinDef(progress.foxSkin);
-    const totalStars = getTotalStars();
-    if (wardrobePreviewImgEl) wardrobePreviewImgEl.src = cur.sprites.idle;
-    if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = cur.name;
-    if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = cur.desc;
-    if (wardrobePerkPillEl) wardrobePerkPillEl.textContent = `${cur.perkTitle}: ${cur.perkDesc}`;
+    if (wardrobeCoinsNumEl) wardrobeCoinsNumEl.textContent = `${(progress.coins || 0).toLocaleString('tr-TR')}`;
+    if (wardrobeTabsEl) {
+      wardrobeTabsEl.querySelectorAll('.collection-tab').forEach((btn) => {
+        const active = btn.dataset.wtab === activeWardrobeTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
+    if (activeWardrobeTab === 'fox') {
+      const cur = getFoxSkinDef(progress.foxSkin);
+      const totalStars = getTotalStars();
+      if (wardrobePreviewImgEl) { wardrobePreviewImgEl.src = cur.sprites.idle; wardrobePreviewImgEl.classList.remove('hidden'); }
+      if (wardrobePreviewCustomEl) wardrobePreviewCustomEl.classList.add('hidden');
+      if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = cur.name;
+      if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = cur.desc;
+      if (wardrobePerkPillEl) wardrobePerkPillEl.textContent = `${cur.perkTitle}: ${cur.perkDesc}`;
+
+      if (wardrobeGridEl) {
+        wardrobeGridEl.innerHTML = '';
+        FOX_SKINS.forEach((sk) => {
+          const unlocked = isFoxSkinUnlocked(sk);
+          const equipped = progress.foxSkin === sk.id;
+          const card = document.createElement('div');
+          card.className = `wardrobe-card ${equipped ? 'skin-equipped' : ''} ${!unlocked ? 'skin-locked' : ''}`;
+
+          const img = document.createElement('img');
+          img.className = 'wardrobe-thumb';
+          img.src = sk.sprites.idle;
+          img.alt = sk.name;
+          card.appendChild(img);
+
+          const nm = document.createElement('div');
+          nm.className = 'wardrobe-card-name';
+          nm.textContent = sk.name;
+          card.appendChild(nm);
+
+          const pk = document.createElement('div');
+          pk.className = 'wardrobe-card-perk';
+          pk.textContent = sk.perkShort;
+          card.appendChild(pk);
+
+          if (equipped) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'royal-btn btn-green wardrobe-card-btn txt-outline';
+            btn.textContent = 'GİYİLİ';
+            btn.disabled = true;
+            card.appendChild(btn);
+          } else if (unlocked) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'royal-btn btn-gold wardrobe-card-btn txt-outline';
+            btn.textContent = 'GİY';
+            btn.addEventListener('click', () => equipFoxSkin(sk.id));
+            card.appendChild(btn);
+          } else {
+            const lock = document.createElement('div');
+            lock.className = 'wardrobe-lock-tag';
+            lock.innerHTML = `${ICONS.star(true, 13)}<span>${Math.min(totalStars, sk.starsReq)} / ${sk.starsReq}</span>`;
+            card.appendChild(lock);
+          }
+          wardrobeGridEl.appendChild(card);
+        });
+      }
+      return;
+    }
+
+    if (activeWardrobeTab === 'board') {
+      const cur = getBoardThemeDef(progress.boardTheme);
+      if (wardrobePreviewImgEl) wardrobePreviewImgEl.classList.add('hidden');
+      if (wardrobePreviewCustomEl) {
+        wardrobePreviewCustomEl.innerHTML = renderBoardSwatchSvg(cur, 86);
+        wardrobePreviewCustomEl.classList.remove('hidden');
+      }
+      if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = cur.name;
+      if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = cur.desc;
+      if (wardrobePerkPillEl) wardrobePerkPillEl.textContent = `Aktif 3D Tahta · ${cur.tag}`;
+
+      if (wardrobeGridEl) {
+        wardrobeGridEl.innerHTML = '';
+        BOARD_THEMES.forEach((bt) => {
+          const owned = isBoardOwned(bt.id);
+          const equipped = (progress.boardTheme || 'world') === bt.id;
+          const canAfford = (progress.coins || 0) >= bt.cost;
+          const card = document.createElement('div');
+          card.className = `wardrobe-card ${equipped ? 'skin-equipped' : owned ? 'cosmetic-owned' : 'skin-locked'}`;
+          card.innerHTML = `
+            <div class="cosmetic-thumb-wrap">${renderBoardSwatchSvg(bt, 66)}</div>
+            <div class="wardrobe-card-name">${bt.name}</div>
+            <div class="wardrobe-card-perk">${bt.tag}</div>
+          `;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (equipped) {
+            btn.className = 'royal-btn btn-green wardrobe-card-btn txt-outline';
+            btn.textContent = 'SEÇİLİ';
+            btn.disabled = true;
+          } else if (owned) {
+            btn.className = 'royal-btn btn-gold wardrobe-card-btn txt-outline';
+            btn.textContent = 'SEÇ';
+            btn.addEventListener('click', () => selectOrBuyBoardTheme(bt.id));
+          } else {
+            btn.className = `royal-btn btn-gold wardrobe-buy-btn txt-outline${canAfford ? '' : ' is-short'}`;
+            btn.innerHTML = `${ICONS.coin(13)}<span>${bt.cost}</span>`;
+            btn.addEventListener('click', () => selectOrBuyBoardTheme(bt.id));
+          }
+          card.appendChild(btn);
+          wardrobeGridEl.appendChild(card);
+        });
+      }
+      return;
+    }
+
+    // Tab 3: Celebration & Combo VFX Themes!
+    const curFx = getFxThemeDef(progress.fxTheme);
+    if (wardrobePreviewImgEl) wardrobePreviewImgEl.classList.add('hidden');
+    if (wardrobePreviewCustomEl) {
+      wardrobePreviewCustomEl.innerHTML = renderFxSwatchSvg(curFx, 76);
+      wardrobePreviewCustomEl.classList.remove('hidden');
+    }
+    if (wardrobePreviewNameEl) wardrobePreviewNameEl.textContent = curFx.name;
+    if (wardrobePreviewDescEl) wardrobePreviewDescEl.textContent = curFx.desc;
+    if (wardrobePerkPillEl) wardrobePerkPillEl.textContent = `Aktif Efekt · ${curFx.tag}`;
 
     if (wardrobeGridEl) {
       wardrobeGridEl.innerHTML = '';
-      FOX_SKINS.forEach((sk) => {
-        const unlocked = isFoxSkinUnlocked(sk);
-        const equipped = progress.foxSkin === sk.id;
+      FX_THEMES.forEach((fx) => {
+        const owned = isFxOwned(fx.id);
+        const equipped = (progress.fxTheme || 'classic') === fx.id;
+        const canAfford = (progress.coins || 0) >= fx.cost;
         const card = document.createElement('div');
-        card.className = `wardrobe-card ${equipped ? 'skin-equipped' : ''} ${!unlocked ? 'skin-locked' : ''}`;
-
-        const img = document.createElement('img');
-        img.className = 'wardrobe-thumb';
-        img.src = sk.sprites.idle;
-        img.alt = sk.name;
-        card.appendChild(img);
-
-        const nm = document.createElement('div');
-        nm.className = 'wardrobe-card-name';
-        nm.textContent = sk.name;
-        card.appendChild(nm);
-
-        const pk = document.createElement('div');
-        pk.className = 'wardrobe-card-perk';
-        pk.textContent = sk.perkShort;
-        card.appendChild(pk);
-
+        card.className = `wardrobe-card ${equipped ? 'skin-equipped' : owned ? 'cosmetic-owned' : 'skin-locked'}`;
+        card.innerHTML = `
+          <div class="cosmetic-thumb-wrap">${renderFxSwatchSvg(fx, 54)}</div>
+          <div class="wardrobe-card-name">${fx.name}</div>
+          <div class="wardrobe-card-perk">${fx.tag}</div>
+        `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
         if (equipped) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
           btn.className = 'royal-btn btn-green wardrobe-card-btn txt-outline';
-          btn.textContent = 'GİYİLİ';
+          btn.textContent = 'AKTİF';
           btn.disabled = true;
-          card.appendChild(btn);
-        } else if (unlocked) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
+        } else if (owned) {
           btn.className = 'royal-btn btn-gold wardrobe-card-btn txt-outline';
-          btn.textContent = 'GİY';
-          btn.addEventListener('click', () => equipFoxSkin(sk.id));
-          card.appendChild(btn);
+          btn.textContent = 'SEÇ';
+          btn.addEventListener('click', () => selectOrBuyFxTheme(fx.id));
         } else {
-          const lock = document.createElement('div');
-          lock.className = 'wardrobe-lock-tag';
-          lock.innerHTML = `${ICONS.star(true, 13)}<span>${Math.min(totalStars, sk.starsReq)} / ${sk.starsReq}</span>`;
-          card.appendChild(lock);
+          btn.className = `royal-btn btn-gold wardrobe-buy-btn txt-outline${canAfford ? '' : ' is-short'}`;
+          btn.innerHTML = `${ICONS.coin(13)}<span>${fx.cost}</span>`;
+          btn.addEventListener('click', () => selectOrBuyFxTheme(fx.id));
         }
+        card.appendChild(btn);
         wardrobeGridEl.appendChild(card);
       });
     }
   }
 
-  function openWardrobeModal() {
+  function openWardrobeModal(initialTab = 'fox') {
     closeRoyalMenu();
+    hideCoachGuide();
+    if (initialTab === 'fox' || initialTab === 'board' || initialTab === 'fx') {
+      activeWardrobeTab = initialTab;
+    }
     renderWardrobeModal();
     if (wardrobeModalEl) wardrobeModalEl.classList.remove('hidden');
   }
@@ -7091,7 +7486,9 @@
   // INTERACTIVE FIRST-3-LEVEL HAND-POINTER ONBOARDING COACH!
   // ============================================================================
   function syncLobbyCoinsUI() {
-    if (lobbyCoinsNumEl) lobbyCoinsNumEl.textContent = `${(progress.coins || 0).toLocaleString('tr-TR')}`;
+    const fmt = `${(progress.coins || 0).toLocaleString('tr-TR')}`;
+    if (lobbyCoinsNumEl) lobbyCoinsNumEl.textContent = fmt;
+    if (wardrobeCoinsNumEl) wardrobeCoinsNumEl.textContent = fmt;
   }
 
   function addCoins(amount) {
@@ -7692,10 +8089,11 @@
 
   function renderNow(now = performance.now()) {
     const drawQueue = buildDrawQueue();
+    const tSec = now * 0.001;
     renderer.render({
-      world: worldDef,
+      world: getEffectiveRenderWorld(tSec),
       tiltX, tiltZ, shakeX, shakeY,
-      timeSec: now * 0.001,
+      timeSec: tSec,
       cellXZ,
       holes: levelDef ? levelDef.holes : null,
       goldTiles: levelDef ? levelDef.goldTiles : null,
@@ -8308,7 +8706,15 @@
     menuLeagueBtn.addEventListener('click', () => openLeagueModal());
   }
   if (lobbyCoinChipBtn) {
-    lobbyCoinChipBtn.addEventListener('click', () => openCalendarModal());
+    lobbyCoinChipBtn.addEventListener('click', () => openWardrobeModal('board'));
+  }
+  if (wardrobeTabsEl) {
+    wardrobeTabsEl.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('.collection-tab');
+      if (!tabBtn || !tabBtn.dataset.wtab) return;
+      activeWardrobeTab = tabBtn.dataset.wtab;
+      renderWardrobeModal();
+    });
   }
   if (lobbyCalendarBtn) {
     lobbyCalendarBtn.addEventListener('click', () => openCalendarModal());
@@ -8554,6 +8960,7 @@
   if (menuCalendarIconEl) menuCalendarIconEl.innerHTML = ICONS.calendarGift(18);
   if (menuLeagueIconEl) menuLeagueIconEl.innerHTML = ICONS.leagueShield('gold', 18);
   if (lobbyCoinIconEl) lobbyCoinIconEl.innerHTML = ICONS.coin(17);
+  if (wardrobeCoinIconEl) wardrobeCoinIconEl.innerHTML = ICONS.coin(15);
   if (lobbyCalendarIconEl) lobbyCalendarIconEl.innerHTML = ICONS.calendarGift(26);
   if (lobbyLeagueIconEl) lobbyLeagueIconEl.innerHTML = ICONS.leagueShield('bronze', 26);
   if (calendarCloseBtn) calendarCloseBtn.innerHTML = ICONS.close(14);
@@ -8608,6 +9015,7 @@
   loadProgress();
   ensureQuestsState();
   ensureLeagueWeek();
+  if (vfx.setFxTheme) vfx.setFxTheme(progress.fxTheme || 'classic');
   syncLobbyCoinsUI();
   syncCalendarAndLeagueBadges();
   applyFoxSkin(progress.foxSkin);

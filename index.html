@@ -682,15 +682,28 @@
     </div>
   </div>
 
-  <!-- Royal Fennec Fox Wardrobe / Costume Locker Modal -->
-  <div id="wardrobeModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Kraliyet Tilkisi Gardırobu">
-    <div class="royal-dialog wardrobe-dialog">
+  <!-- Royal Collection Studio Modal: Fox Skins + 3D Board Frames + Celebration Effects -->
+  <div id="wardrobeModal" class="stage-overlay quests-modal hidden" role="dialog" aria-modal="true" aria-label="Kraliyet Koleksiyonu">
+    <div class="royal-dialog wardrobe-dialog collection-dialog">
       <button id="wardrobeCloseBtn" type="button" class="royal-btn btn-red btn-circle prelevel-close-btn" aria-label="Kapat"></button>
-      <div class="dialog-ribbon ribbon-boss txt-outline">TİLKİ GARDIROBU</div>
+      <div class="dialog-ribbon ribbon-boss txt-outline">KRALİYET KOLEKSİYONU</div>
+
+      <div class="collection-top-bar">
+        <div id="wardrobeTabs" class="collection-tabs" role="tablist" aria-label="Koleksiyon kategorileri">
+          <button type="button" class="collection-tab is-active" data-wtab="fox" role="tab" aria-selected="true">TİLKİ</button>
+          <button type="button" class="collection-tab" data-wtab="board" role="tab" aria-selected="false">3D TAHTA</button>
+          <button type="button" class="collection-tab" data-wtab="fx" role="tab" aria-selected="false">EFEKTLER</button>
+        </div>
+        <div class="collection-coins-pill" title="Mevcut Kraliyet Altının">
+          <span id="wardrobeCoinIcon"></span>
+          <span id="wardrobeCoinsNum" class="txt-outline">250</span>
+        </div>
+      </div>
 
       <div class="wardrobe-preview-stage">
         <span class="wardrobe-stage-halo" aria-hidden="true"></span>
         <img id="wardrobePreviewImg" class="wardrobe-preview-img" src="assets/king_idle.png?v=fox2" alt="Seçili Tilki Kostümü" />
+        <div id="wardrobePreviewCustom" class="wardrobe-preview-custom hidden" aria-hidden="true"></div>
         <div class="wardrobe-preview-meta">
           <div id="wardrobePreviewName" class="wardrobe-preview-name txt-outline">Kraliyet Kaşifi</div>
           <div id="wardrobePreviewDesc" class="wardrobe-preview-desc">Krallığın efsanevi yakut pelerini</div>

@@ -26,6 +26,58 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
   let speedLines = [];   // Radial kinetic impact action lines
   let floatTexts = [];   // 3D-projected comic floating combo callouts
   let lastTs = 0;
+  let activeFxTheme = 'classic';
+
+  function setFxTheme(themeKey) {
+    activeFxTheme = themeKey || 'classic';
+  }
+
+  function spawnThemeBurst(worldX, worldZ, big = false) {
+    if (activeFxTheme === 'classic') return;
+    const now = performance.now();
+    const p = projectWorldPoint(worldX, 0.52, worldZ);
+    if (!p) return;
+
+    if (activeFxTheme === 'goldrain') {
+      rings.push({
+        x: p.x, y: p.y, r0: 8, r1: big ? 112 : 66,
+        color: 'rgba(250, 204, 21, 0.96)', core: '#FFFBEB',
+        star: true, start: now, duration: big ? 430 : 310
+      });
+      emitShards(p.x, p.y, big ? 13 : 6, 'coin', '#FACC15', '#FFFBEB', '#854D0E', 95, big ? 315 : 225);
+      emitSparks(p.x, p.y, big ? 20 : 10, ['#FFFFFF', '#FEF08A', '#FACC15', '#F59E0B'], 85, big ? 300 : 210, 'star', 145);
+      if (big) emitSpeedLines(p.x, p.y, 12, 16, 98, 'rgba(254, 240, 138, 0.90)', 250);
+    } else if (activeFxTheme === 'aurora') {
+      rings.push({
+        x: p.x, y: p.y, r0: 8, r1: big ? 118 : 70,
+        color: 'rgba(45, 212, 191, 0.95)', core: '#ECFEFF',
+        star: true, start: now, duration: big ? 440 : 320
+      });
+      if (big) {
+        rings.push({
+          x: p.x, y: p.y, r0: 6, r1: 88,
+          color: 'rgba(192, 132, 252, 0.92)', core: '#FFFFFF',
+          star: false, start: now + 55, duration: 360
+        });
+      }
+      emitShards(p.x, p.y, big ? 12 : 6, 'ice', '#38BDF8', '#ECFEFF', '#4C1D95', 90, big ? 295 : 215);
+      emitSparks(p.x, p.y, big ? 22 : 11, ['#FFFFFF', '#5EEAD4', '#38BDF8', '#C084FC', '#4ADE80'], 85, big ? 310 : 220, 'star', 120);
+    } else if (activeFxTheme === 'supernova') {
+      runes.push({
+        x: p.x, y: p.y, r0: 12, r1: big ? 96 : 56,
+        color: '#E879F9', core: '#FEF08A',
+        points: big ? 10 : 6, dir: 1, start: now, duration: big ? 500 : 350
+      });
+      rings.push({
+        x: p.x, y: p.y, r0: 10, r1: big ? 126 : 74,
+        color: 'rgba(217, 70, 239, 0.96)', core: '#FFFBEB',
+        star: true, start: now, duration: big ? 450 : 330
+      });
+      emitShards(p.x, p.y, big ? 11 : 5, 'crystal', '#E879F9', '#FEF08A', '#4C1D95', 95, big ? 320 : 230);
+      emitSparks(p.x, p.y, big ? 24 : 12, ['#FFFFFF', '#FDE047', '#E879F9', '#67E8F9'], 95, big ? 330 : 235, 'star', 135);
+      if (big) emitSpeedLines(p.x, p.y, 16, 18, 114, 'rgba(245, 208, 254, 0.92)', 270);
+    }
+  }
 
   // Cached layout & offscreen radial stamps — zero per-frame layout reflows & minimal gradient GC!
   let layoutDirty = true;
@@ -823,12 +875,19 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     const dst = stageToGlobal(dstLocal.x, dstLocal.y);
     const src = elCenterInGlobal(sourceEl, 0.84, 34);
     if (gCtx) {
+      const fwCol = activeFxTheme === 'goldrain'
+        ? 'rgba(250, 204, 21, 0.96)'
+        : activeFxTheme === 'aurora'
+          ? 'rgba(45, 212, 191, 0.96)'
+          : activeFxTheme === 'supernova'
+            ? 'rgba(217, 70, 239, 0.96)'
+            : 'rgba(251, 146, 60, 0.92)';
       globalComets.push({
         x0: src.x, y0: src.y,
         cx: (src.x + dst.x) * 0.5 + (Math.random() - 0.5) * 64,
         cy: Math.min(src.y, dst.y) - 36,
         x1: dst.x, y1: dst.y,
-        colorOuter: 'rgba(251, 146, 60, 0.92)',
+        colorOuter: fwCol,
         colorCore: '#FFFBEB',
         radius: 16,
         trail: [],
@@ -2120,6 +2179,8 @@ window.createKralVFX = function createKralVFX(fxCanvas, stageWrap, projectWorldP
     spawnBossCounterBolt,
     spawnFeverBurst,
     spawnFloatingText,
+    setFxTheme,
+    spawnThemeBurst,
     updateAndRender,
     invalidateLayout,
     hasActive,
